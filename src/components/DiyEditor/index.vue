@@ -191,7 +191,6 @@ import { cloneDeep, includes } from 'lodash-es'
 import { component as PAGE_CONFIG_COMPONENT } from '@/components/DiyEditor/components/mobile/PageConfig/config'
 import {
   component as NAVIGATION_BAR_COMPONENT,
-  isNavigationBarAlwaysShow,
   isNavigationBarShowType,
   NavigationBarProperty
 } from './components/mobile/NavigationBar/config'
@@ -237,16 +236,18 @@ const props = defineProps({
   previewUrl: propTypes.string.def('')
 })
 
-// 兼容历史装修数据：旧版只有 alwaysShow，新增 showType 后统一转成枚举并继续输出 alwaysShow。
-const normalizeNavigationBarProperty = (property: NavigationBarProperty) => {
-  const navigationBarProperty = cloneDeep(property)
-  if (!isNavigationBarShowType(navigationBarProperty.showType)) {
-    navigationBarProperty.showType = isNavigationBarAlwaysShow(navigationBarProperty)
-      ? 'always'
-      : 'scroll'
-  }
-  navigationBarProperty.alwaysShow = navigationBarProperty.showType === 'always'
-  return navigationBarProperty
+const navigationBarProperty = (property: NavigationBarProperty): NavigationBarProperty => {
+  const { bgType, bgColor, bgImg, styleType, showType, mpCells, otherCells, _local } = property
+  return cloneDeep({
+    bgType,
+    bgColor,
+    bgImg,
+    styleType,
+    showType: isNavigationBarShowType(showType) ? showType : 'always',
+    mpCells,
+    otherCells,
+    _local
+  })
 }
 
 // 监听传入的页面配置
@@ -260,7 +261,7 @@ watch(
         : props.modelValue
     pageConfigComponent.value.property =
       (typeof modelValue !== 'string' && modelValue?.page) || PAGE_CONFIG_COMPONENT.property
-    navigationBarComponent.value.property = normalizeNavigationBarProperty(
+    navigationBarComponent.value.property = navigationBarProperty(
       (typeof modelValue !== 'string' && modelValue?.navigationBar) ||
         NAVIGATION_BAR_COMPONENT.property
     )

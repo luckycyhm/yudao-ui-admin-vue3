@@ -2,13 +2,6 @@ import type { LayoutRenderMode, LayoutType, VbenLayoutType } from '@/types/layou
 
 const DEFAULT_LAYOUT: VbenLayoutType = 'sidebar-nav'
 
-const LEGACY_LAYOUT_MAP: Record<string, VbenLayoutType> = {
-  classic: 'sidebar-nav',
-  cutMenu: 'sidebar-mixed-nav',
-  top: 'header-nav',
-  topLeft: 'header-sidebar-nav'
-}
-
 const RENDER_MODE_MAP: Record<VbenLayoutType, LayoutRenderMode> = {
   'header-mixed-nav': 'cutMenu',
   'header-nav': 'top',
@@ -27,7 +20,7 @@ export const normalizeLayout = (layout?: LayoutType | string | null): VbenLayout
   if (VBEN_LAYOUTS.includes(layout)) {
     return layout as VbenLayoutType
   }
-  return LEGACY_LAYOUT_MAP[layout] || DEFAULT_LAYOUT
+  return DEFAULT_LAYOUT
 }
 
 export const getLayoutRenderMode = (layout?: LayoutType | string | null): LayoutRenderMode => {

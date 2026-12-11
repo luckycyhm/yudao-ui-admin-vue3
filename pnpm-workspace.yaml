@@ -1,0 +1,8 @@
+# 本项目仅对上游确实需要的安装脚本逐包放行，不修改任何全局配置。
+packages:
+  - '.'
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  core-js-pure: false
+  es5-ext: false

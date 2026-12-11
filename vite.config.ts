@@ -27,23 +27,28 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
         env = loadEnv(mode, root)
     }
     const variablesScssPath = pathResolve('src/styles/variables.scss')
+    // 本地联调：admin 由 vite dev server 提供，API 请求统一同源转发到 business。
+    const apiProxyTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:48168'
     return {
         base: env.VITE_BASE_PATH,
+        // 本地联调：axios 的 baseURL = VITE_BASE_URL + VITE_API_URL（src/config/axios/config.ts:10）。
+        // env 里的 VITE_BASE_URL 指向外部域或旧端口（http://localhost:48080），浏览器直连会 Network Error；
+        // dev 下置空使其变成相对路径 /admin-api，交给下面的 server.proxy 转发；构建产物仍由 nginx 同源反代。
+        define: isBuild ? {} : {'import.meta.env.VITE_BASE_URL': JSON.stringify('')},
         root: root,
         // 服务端渲染
         server: {
             port: env.VITE_PORT, // 端口号
-            host: "0.0.0.0",
+            host: "127.0.0.1",
+            // Windows 下编辑器原子临时目录可能触发原生 watcher EBUSY；仅局部开发使用轮询。
+            watch: { usePolling: true, interval: 1000, ignored: ['**/*.tmpdir/**', '**/.pnpm-store/**'] },
             open: env.VITE_OPEN === 'true',
-            // 本地跨域代理. 目前注释的原因：暂时没有用途，server 端已经支持跨域
-            // proxy: {
-            //   ['/admin-api']: {
-            //     target: env.VITE_BASE_URL,
-            //     ws: false,
-            //     changeOrigin: true,
-            //     rewrite: (path) => path.replace(new RegExp(`^/admin-api`), ''),
-            //   },
-            // },
+            // 本地联调：/admin-api、/app-api 同源转发到 business。
+            // business 的路由自身带 /admin-api 前缀，故不做 rewrite。
+            proxy: {
+                ['/admin-api']: {target: apiProxyTarget, changeOrigin: true, ws: false},
+                ['/app-api']: {target: apiProxyTarget, changeOrigin: true, ws: false},
+            },
         },
         // 项目使用的vite插件。 单独提取到build/vite/plugin中管理
         plugins: createVitePlugins(isBuild, env),

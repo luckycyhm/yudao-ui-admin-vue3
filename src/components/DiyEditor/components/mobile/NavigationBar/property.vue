@@ -72,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { isNavigationBarAlwaysShow, isNavigationBarShowType, NavigationBarProperty } from './config'
+import type { NavigationBarProperty } from './config'
 import { useVModel } from '@vueuse/core'
 import NavigationBarCellProperty from '@/components/DiyEditor/components/mobile/NavigationBar/components/CellProperty.vue'
 // 导航栏属性面板
@@ -85,21 +85,9 @@ const rules = {
 const props = defineProps<{ modelValue: NavigationBarProperty }>()
 const emit = defineEmits(['update:modelValue'])
 const formData = useVModel(props, 'modelValue', emit)
-if (!isNavigationBarShowType(formData.value.showType)) {
-  formData.value.showType = isNavigationBarAlwaysShow(formData.value) ? 'always' : 'scroll'
-}
-formData.value.alwaysShow = formData.value.showType === 'always'
 if (!formData.value._local) {
   formData.value._local = { previewMp: true, previewOther: false }
 }
-
-watch(
-  () => formData.value.showType,
-  (showType) => {
-    formData.value.alwaysShow = showType === 'always'
-  },
-  { immediate: true }
-)
 </script>
 
 <style scoped lang="scss"></style>

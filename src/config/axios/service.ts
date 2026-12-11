@@ -229,7 +229,17 @@ service.interceptors.response.use(
     console.log('err' + error) // for debug
     let { message } = error
     const { t } = useI18n()
-    if (message === 'Network Error') {
+    const businessData = error.response?.data as { message?: unknown; msg?: unknown } | undefined
+    const businessMessage = businessData?.message || businessData?.msg
+    if (
+      error.response &&
+      error.response.status >= 400 &&
+      error.response.status < 500 &&
+      typeof businessMessage === 'string' &&
+      businessMessage
+    ) {
+      message = businessMessage
+    } else if (message === 'Network Error') {
       message = t('sys.api.errorMessage')
     } else if (message.includes('timeout')) {
       message = t('sys.api.apiTimeoutMessage')

@@ -1,5 +1,3 @@
-export type LegacyLayoutType = 'classic' | 'topLeft' | 'top' | 'cutMenu'
-
 export type VbenLayoutType =
   | 'header-mixed-nav'
   | 'header-nav'
@@ -8,6 +6,6 @@ export type VbenLayoutType =
   | 'sidebar-mixed-nav'
   | 'sidebar-nav'
 
-export type LayoutType = LegacyLayoutType | VbenLayoutType
+export type LayoutType = VbenLayoutType
 
-export type LayoutRenderMode = LegacyLayoutType
+export type LayoutRenderMode = 'classic' | 'topLeft' | 'top' | 'cutMenu'

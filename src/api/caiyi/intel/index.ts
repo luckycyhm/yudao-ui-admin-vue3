@@ -1,0 +1,301 @@
+import request from '@/config/axios'
+
+export interface ContextPlanSave {
+  id?: string
+  fixtureId: string
+  name: string
+  sourceKeys: string[]
+  beforeKickoffMinutes: number
+  windowMinutes: number
+  intervalMinutes: number
+  enabled: boolean
+}
+export interface ContextPlanSource {
+  endpoint: string
+  ok: boolean
+  revision?: number
+  rawRef?: string
+  runId?: string
+  reason?: string
+  state?: string
+}
+export interface ContextPlanRun {
+  id: string
+  state: string
+  generation: number
+  started_at?: string
+  finished_at?: string
+  error?: string
+  input: { match: { fixtureId: string }; [key: string]: unknown }
+  result: { sources?: ContextPlanSource[]; activeSource?: string; checkpoint?: string }
+  sourceTasks: { id: string; source: string; state: string; raw_id?: string; error?: string }[]
+}
+export interface ContextPlan extends ContextPlanSave {
+  id: string
+  revision: number
+  window: { windowFrom: string; windowTo: string; state: string }
+  latestRun: ContextPlanRun[]
+}
+export const getContextPlans = (fixtureId?: string): Promise<{ list: ContextPlan[] }> =>
+  request.get({ url: '/caiyi/intel/context/plans', params: { fixtureId } })
+export const saveContextPlan = (data: ContextPlanSave): Promise<ContextPlan> =>
+  request.post({ url: '/caiyi/intel/context/plans/save', data })
+export const dispatchContextPlan = (id: string): Promise<{ queued: string[]; plans: { state: string }[] }> =>
+  request.post({ url: '/caiyi/intel/context/plans/dispatch', params: { id } })
+export const getContextPlanRuns = (params: { id: string; pageNo: number; pageSize: number }): Promise<{ list: ContextPlanRun[]; total: number }> =>
+  request.get({ url: '/caiyi/intel/context/plans/runs', params })
+
+export interface ReportCheckRun {
+  id: number
+  jobId: number
+  handler: string
+  parameter: string | null
+  executeIndex: number
+  status: number
+  result: string | null
+  elapsedMs: number | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+export interface ReportNotice {
+  id: string
+  ownerId: string
+  reportId: string
+  reportVersion: number
+  checkId: string | null
+  eventKind: 'EVIDENCE_CHANGE' | 'REPORT_VERSION'
+  sourceTaskId: string | null
+  eventId: string
+  fixtureId: string
+  changes: number | null
+  createdAt: string
+  readAt: string | null
+  channel: 'IN_APP'
+  check?: unknown
+  input?: unknown
+  report?: unknown
+  generation?: unknown
+}
+export interface ReportCheckJobs {
+  jobs: {
+    id: number
+    name: string
+    status: number
+    handler: string
+    parameter: string | null
+    cron: string
+  }[]
+  subscriptions: {
+    reportId: string
+    ownerId: string
+    enabled: boolean
+    checkedAt: string | null
+    error: string | null
+  }[]
+}
+export const getReportCheckJobs = (): Promise<ReportCheckJobs> =>
+  request.get({ url: '/caiyi/intel/notifications/jobs' })
+export const getReportCheckRuns = (params: {
+  pageNo: number
+  pageSize: number
+  state?: number
+}): Promise<{ list: ReportCheckRun[]; total: number }> =>
+  request.get({ url: '/caiyi/intel/notifications/runs/page', params })
+export const getReportNotices = (params: {
+  pageNo: number
+  pageSize: number
+  ownerId?: string
+  reportId?: string
+}): Promise<{ list: ReportNotice[]; total: number }> =>
+  request.get({ url: '/caiyi/intel/notifications/page', params })
+export const getReportNotice = (id: string): Promise<ReportNotice> =>
+  request.get({ url: '/caiyi/intel/notifications/detail', params: { id } })
+export const retryReportCheck = (data: {
+  logId: number
+  reason: string
+}): Promise<{
+  jobId: number
+  sourceLogId: number
+  lastLogIdBefore: number
+  accepted: boolean
+  requestedAt: string
+}> => request.post({ url: '/caiyi/intel/notifications/retry', data })
+
+export const getVenuePage = (params: any) => request.get({ url: '/caiyi/intel/venue/page', params })
+export const saveVenue = (data: any) => request.post({ url: '/caiyi/intel/venue/save', data })
+export const collectContext = (fixtureId: string) =>
+  request.post({ url: '/caiyi/intel/context/collect', params: { fixtureId }, timeout: 170000 })
+export const getContext = (fixtureId: string, revision?: number) =>
+  request.get({ url: '/caiyi/intel/context', params: { fixtureId, revision } })
+export const getContextSource = (fixtureId: string, revision: number) =>
+  request.get({ url: '/caiyi/intel/context/source', params: { fixtureId, revision } })
+export interface FactLocator { fixtureId: string; revision: number; documentId: string; sourceSpan: string }
+export interface FactRevision { id: number; version: number; previous_value: unknown; corrected_value: unknown; reason: string }
+export interface FactReport { reportId: string; version: number; current: boolean }
+
+export const factHistory = (params: FactLocator) =>
+  request.get<FactRevision[]>({ url: '/caiyi/intel/context/corrections', params })
+export const factReports = (params: FactLocator & { pageNo: number }) =>
+  request.get<{ list: FactReport[]; total: number }>({ url: '/caiyi/intel/context/affected-reports', params })
+export const correctFact = (data: FactLocator & { expectedVersion: number; correctedValue: unknown; reason: string }) =>
+  request.post<FactRevision>({ url: '/caiyi/intel/context/corrections', data })
+
+export const getModel = () => request.get({ url: '/caiyi/intel/model' })
+export interface ModelTask {
+  id: string
+  reportId: string
+  ownerId: string
+  fixtureId: string
+  kind: string
+  state: string
+  reportVersion: number | null
+  currentReportVersion: number
+  businessRequestId: string
+  retryOf: string | null
+  scope: string
+  sourceCheckId: string | null
+  error: string | null
+  provider: string | null
+  responseStatus: string | null
+  billingSource: string | null
+  model: string | null
+  billingRuleVersion: string | null
+  entitlementId: number | null
+  baseVersion: number | null
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  elapsedMs: number | null
+}
+export interface ModelTaskDetail extends ModelTask {
+  question: string | null
+  input: unknown
+  request: unknown
+  modelResponse: unknown
+  result: unknown
+  attempts: ModelTask[]
+  canRetry: boolean
+}
+export const getModelTaskPage = (params: {
+  pageNo: number
+  pageSize: number
+  state?: string
+  kind?: string
+  reportId?: string
+}): Promise<{ list: ModelTask[]; total: number }> =>
+  request.get({ url: '/caiyi/intel/model/tasks/page', params })
+export const getModelTask = (id: string): Promise<ModelTaskDetail> =>
+  request.get({ url: '/caiyi/intel/model/tasks/detail', params: { id } })
+export const retryModelTask = (data: {
+  taskId: string
+  reason: string
+}): Promise<{ id: string; task: { id: string; state: string } }> =>
+  request.post({ url: '/caiyi/intel/model/tasks/retry', data })
+export const getFactPage = (params: any) => request.get({ url: '/caiyi/intel/fact/page', params })
+
+export interface ReportCorrection {
+  id: number
+  reportId: string
+  reportVersion: number
+  questionId?: string | null
+  originalClaims: { path: string; text: string }[]
+  citationIds: string[]
+  explanation: string
+  operatorId: string
+  createdAt: string
+  ref: string
+}
+export interface ManagedReport {
+  id: string
+  ownerId: string
+  fixtureId: string
+  version: number
+  title: string | null
+}
+export interface ManagedReportDetail extends ManagedReport {
+  currentVersion: number
+  versions: number[]
+  payload: Record<string, any>
+  corrections: ReportCorrection[]
+  questions: {
+    businessRequestId: string
+    question: string
+    answer: string
+    scope: string
+    citations: string[]
+    corrections: ReportCorrection[]
+  }[]
+}
+export const getReports = (params: {
+  pageNo: number
+  pageSize: number
+  id?: string
+  fixtureId?: string
+}): Promise<{ list: ManagedReport[]; total: number }> =>
+  request.get({ url: '/caiyi/intel/reports', params })
+export const getReport = (id: string, version: number): Promise<ManagedReportDetail> =>
+  request.get({ url: '/caiyi/intel/reports/detail', params: { id, version } })
+export const correctReport = (data: {
+  reportId: string
+  version: number
+  paths: string[]
+  explanation: string
+  questionId?: string
+}): Promise<ReportCorrection> => request.post({ url: '/caiyi/intel/reports/correct', data })
+
+export interface PublicationLink {
+  token: string
+  reportId: string
+  reportVersion: number
+  title: string
+  summary: string
+  path: string
+  url: string
+  imagePath: string
+  state: 'ACTIVE' | 'HIDDEN' | 'EXPIRED' | 'REVOKED'
+  expiresAt: string | null
+  revokedAt: string | null
+}
+export interface ReportPublication {
+  id: string
+  reportId: string
+  reportVersion: number
+  ownerId: string
+  state: 'PUBLISHED' | 'HIDDEN'
+  revision: number
+  reason: string
+  snapshot: { title: string; summary: string; fixtureId: string; reportVersion: number }
+  imageFileId: number
+  imageObjectKey: string
+  imageHash: string
+  links: PublicationLink[]
+  history: {
+    revision: number
+    snapshot: { state: string; public_snapshot: { title: string; summary: string } }
+    operation: string
+    actorId: string
+    actorType: string
+    reason: string
+    createdAt: string
+    ref: string
+  }[]
+}
+export const getPublications = (params: {
+  pageNo: number
+  pageSize: number
+}): Promise<{ list: ReportPublication[]; total: number }> =>
+  request.get({ url: '/caiyi/intel/publications', params })
+export const getPublication = (id: string): Promise<ReportPublication> =>
+  request.get({ url: '/caiyi/intel/publications/detail', params: { id } })
+export const moderatePublication = (data: {
+  id: string
+  action: 'HIDE' | 'RESTORE'
+  reason: string
+}): Promise<ReportPublication> => request.post({ url: '/caiyi/intel/publications/moderate', data })
+
+export const bindFixtureVenue = (data: {fixtureId:string;entityId:string;reason:string;rawRef?:string}) =>
+  request.post({url:'/caiyi/intel/context/venue',data})
+export const collectVenueWeather = (fixtureId:string) =>
+  request.post({url:'/caiyi/intel/weather/collect',params:{fixtureId}})
+export const bindVenueArticle = (data: {fixtureId:string;url:string;reason:string;rawRef?:string}) =>
+  request.post({url:'/caiyi/intel/context/venue-article',data})
