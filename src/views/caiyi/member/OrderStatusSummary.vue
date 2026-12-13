@@ -20,10 +20,16 @@ const labels: Record<string, string> = {
 }
 export const statusText = (value: string) => labels[value] ?? value
 
-// 已生成支付单也可能没有收款渠道。此列只展示收款事实，是否关联支付单看独立列。
+export const orderStateLabel = (order: OrderView) =>
+  order.status === 'CREATED' && order.payState === 'CLOSED' ? '关单待核实' : statusText(order.status)
+
+// 有支付记录但尚未核清时，不能凭空渠道认定未收款。
 export function collectionChannel(order: OrderView) {
   if (order.channel && order.channel !== 'NONE') return order.channel === 'mock' ? '模拟支付' : order.channel
   if (order.paidAt || order.status === 'PAID' || order.status === 'REFUNDED') return '未记录'
+  if (order.status === 'CREATED' && (order.payOrderId || order.cancellationBlock === 'PAYMENT')) {
+    return order.payState === 'WAITING' ? '等待付款' : '收款待核实'
+  }
   return '未收款'
 }
 </script>
@@ -33,7 +39,7 @@ defineProps<{ order: OrderView }>()
 </script>
 
 <template>
-  <div>{{ order.status === 'CREATED' && order.payState === 'CLOSED' ? '关单待核实' : statusText(order.status) }}</div>
+  <div>{{ orderStateLabel(order) }}</div>
   <template v-if="order.status === 'SETTLED'">
     <div>系统自动结清时间（北京）</div>
     <div>{{ beijingTime(order.settledAt) }}</div>

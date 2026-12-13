@@ -1,7 +1,7 @@
 <script setup lang="ts">
-defineProps<{
-  request?: { operationId: number; operatorId: number; reason: string; requestedAt: string } | null
-}>()
+import type { OrderView } from '@/api/caiyi/member'
+
+defineProps<{ request: OrderView['refundRequest'] }>()
 </script>
 
 <template>

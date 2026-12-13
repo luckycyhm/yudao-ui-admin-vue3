@@ -16,6 +16,7 @@ export interface OrderPageQuery {
   id?: number
   status?: OrderStatus
 }
+export type OrderFilters = Omit<OrderPageQuery, 'pageNo' | 'pageSize'>
 export const getOrderPage = (params: OrderPageQuery): Promise<{ list: OrderView[]; total: number }> =>
   request.get({ url: '/caiyi/member/order/page', params })
 export type RefundState = 'WAITING' | 'SUCCESS' | 'FAILURE'
@@ -100,6 +101,8 @@ export interface OrderView {
   memberId: number
   packageId: number
   packageName: string
+  operation: 'PURCHASE' | 'RENEW'
+  renewalEntitlementId: number | null
   packageVersion: number | null
   packageSnapshot: { durationDays: number; quotaTotal: number } | null
   status: OrderStatus
@@ -115,11 +118,12 @@ export interface OrderView {
   createdAt: string
   paidAt: string | null
   payOrderId: number | null
-  payState: string | null
+  payState: 'UNLINKED' | 'UNKNOWN' | 'WAITING' | 'SUCCESS' | 'REFUND' | 'CLOSED'
   payOrderNo: string | null
   channelOrderNo: string | null
   channelUserId: string | null
-  refundState: string | null
+  refundState: 'NONE' | 'PARTIAL' | 'FULL' | null
+  refundRequest?: { operationId: number; operatorId: number; reason: string; requestedAt: string }
   payRefundId: number | null
   refundOrderStatus: RefundState | null
   entitlementId: number | null
