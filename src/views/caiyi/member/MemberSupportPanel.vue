@@ -2,6 +2,7 @@
 import * as MemberApi from '@/api/caiyi/member'
 import EntitlementHistory from './EntitlementHistory.vue'
 import RefundRequestSummary from './RefundRequestSummary.vue'
+import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
 const message = useMessage()
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const query = reactive({ pageNo: 1, pageSize: 10, search: '' })
@@ -56,28 +57,7 @@ const select = async (id: number) => {
 const refresh = async () => {
   if (selected.value) await select(selected.value.member.id)
 }
-const refundPending = shallowRef(false)
-const refundLabels: Record<string, string> = { WAITING: '处理中', SUCCESS: '已确认', FAILURE: '失败' }
-const refund = async (order: { id: number; amount: string }) => {
-  let reason: string
-  try {
-    const { value } = await message.prompt(`原订单金额 ${order.amount} 元。请输入退款原因。`, '确认全额退款')
-    reason = value?.trim() ?? ''
-  } catch {
-    return
-  }
-  if (!reason || reason.length > 128) {
-    message.error('请输入 1 至 128 字的退款原因')
-    return
-  }
-  refundPending.value = true
-  try {
-    await MemberApi.refundOrder({ orderId: order.id, reason })
-    await refresh()
-  } finally {
-    refundPending.value = false
-  }
-}
+const refundDialog = ref<InstanceType<typeof RefundGroupDialog>>()
 const historyId = ref<number>(),
   historyVisible = ref(false)
 const showHistory = (id: number) => {
@@ -304,17 +284,11 @@ onMounted(load)
           row.packageVersion ? `下单时第${row.packageVersion}版` : '创建时版本未留存'
         }}</template></el-table-column
       ><el-table-column prop="note" label="订单备注" />
-      <el-table-column label="退款" min-width="150">
+      <el-table-column label="退款" fixed="right" min-width="155">
         <template #default="{ row }">
-          <span v-if="row.payRefundId">{{ refundLabels[row.refundOrderStatus] }} · {{ row.payRefundId }}</span>
-          <el-button
-            v-if="row.status === 'PAID' && row.entitlementId && row.refundOrderStatus !== 'SUCCESS'"
-            v-hasPermi="['caiyi:member:refund']"
-            :disabled="refundPending"
-            link
-            type="danger"
-            @click="refund(row)"
-          >全额退款</el-button>
+          <div v-if="row.payRefundId">{{ refundStatusText(row.refundOrderStatus) }} · {{ row.payRefundId }}</div>
+          <el-button v-if="canPreviewRefund(row)" v-hasPermi="['caiyi:member:refund']"
+            link type="primary" @click="refundDialog?.open(row.id)">核对整组退款</el-button>
         </template>
       </el-table-column>
       <el-table-column label="退款申请" min-width="230">
@@ -429,4 +403,5 @@ onMounted(load)
   <Dialog v-model="historyVisible" title="权益操作记录" width="1000"
     ><EntitlementHistory v-if="historyVisible && historyId" :id="historyId"
   /></Dialog>
+  <RefundGroupDialog ref="refundDialog" @changed="refresh" />
 </template>

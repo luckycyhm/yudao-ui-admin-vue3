@@ -10,7 +10,42 @@ export const getEntitlementPage = (params: any) =>
   request.get({ url: '/caiyi/member/entitlement/page', params })
 export const getOrderPage = (params: { pageNo: number; pageSize: number; memberId?: number; id?: number }): Promise<{ list: OrderView[]; total: number }> =>
   request.get({ url: '/caiyi/member/order/page', params })
-export const refundOrder = (data: { orderId: number; reason: string }) =>
+export type RefundState = 'WAITING' | 'SUCCESS' | 'FAILURE'
+export interface RefundPreview {
+  orderId: number
+  memberId: number
+  memberNickname: string | null
+  entitlementId: number
+  entitlementRevision: number
+  entitlementStatus: string
+  quotaTotal: number
+  quotaUsed: number
+  expireAt: string | null
+  currency: string | null
+  totalAmount: string
+  confirmedAmount: string
+  unconfirmedAmount: string
+  previewVersion: string
+  orders: {
+    orderId: number
+    orderNo: string
+    operation: 'PURCHASE' | 'RENEW'
+    packageName: string
+    amount: string
+    currency: string | null
+    payOrderId: number
+    channel: string | null
+    status: string
+    payState: string
+    refundState: string | null
+    payRefundId: number | null
+    refundOrderStatus: RefundState | null
+  }[]
+}
+
+export const getRefundPreview = (orderId: number): Promise<RefundPreview> =>
+  request.get({ url: '/caiyi/member/order/refund-preview', params: { orderId } })
+export const refundOrder = (data: { orderId: number; reason: string; previewVersion: string }): Promise<OrderView> =>
   request.post({ url: '/caiyi/member/order/refund', data })
 
 export interface EntitlementView {
@@ -67,7 +102,7 @@ export interface OrderView {
   channelUserId: string | null
   refundState: string | null
   payRefundId: number | null
-  refundOrderStatus: string | null
+  refundOrderStatus: RefundState | null
   entitlementId: number | null
   canPreparePayment: boolean
 }
