@@ -39,7 +39,7 @@
           <button class="stat-link text-danger" @click="filterProblems('FAILING')">失败 {{ channelCount.FAILING ?? 0 }}</button>
           · <button class="stat-link" @click="filterProblems('DEGRADED')">部分异常 {{ channelCount.DEGRADED ?? 0 }}</button>
           · 有成功且无失败 {{ channelCount.HEALTHY ?? 0 }}
-          <div>停滞 {{ channelCount.STALE ?? 0 }} · 暂无成功记录 {{ channelCount.NOT_COLLECTED ?? 0 }}</div>
+          <div>仅往期成功 {{ channelCount.STALE ?? 0 }} · 无成功记录 {{ channelCount.NOT_COLLECTED ?? 0 }}</div>
           <button class="stat-link" @click="filterProblems('PARTIAL')">有部分完成记录 {{ partialChannels.length }}</button>
         </div>
       </section>
@@ -319,7 +319,7 @@ type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
 const statusType = (s: string): TagType =>
   (({ HEALTHY: 'success', DEGRADED: 'warning', FAILING: 'danger', STALE: 'info', NOT_COLLECTED: 'info' } as Record<string, TagType>)[s] || 'info')
 const statusLabel = (s: string) =>
-  (({ HEALTHY: '有成功且无失败', DEGRADED: '部分异常', FAILING: '失败', STALE: '停滞', NOT_COLLECTED: '暂无成功记录' } as Record<string, string>)[s] || s)
+  (({ HEALTHY: '有成功且无失败', DEGRADED: '部分异常', FAILING: '失败', STALE: '仅往期成功', NOT_COLLECTED: '无成功记录' } as Record<string, string>)[s] || s)
 const severityType = (s?: string | null): TagType =>
   (({ INFO: 'info', WARN: 'warning', ERROR: 'danger', CRITICAL: 'danger' } as Record<string, TagType>)[s || ''] || 'info')
 const checkLabel = (s: MonitorApi.ExpectationCheck['status']) =>
