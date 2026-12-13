@@ -241,7 +241,7 @@ onMounted(load)
       <el-table-column prop="note" label="支持说明" min-width="150" />
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <span v-if="row.orderStatus === 'SETTLED'">订单已结清，不能调整</span>
+          <span v-if="row.settlementLocked">原发放已结清，不能调整</span>
           <el-button v-else-if="row.status !== 'REFUNDED'" v-hasPermi="['caiyi:member:update']"
             link type="primary" @click="adjust(row)">调整</el-button>
           <el-button link @click="showHistory(row.id)">记录</el-button>

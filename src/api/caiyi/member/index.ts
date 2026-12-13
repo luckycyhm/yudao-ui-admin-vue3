@@ -68,6 +68,7 @@ export interface EntitlementView {
   /** 订单号：权益关联的软件订单可读标识（orderId 为裸主键）。 */
   orderNo: string | null
   orderStatus: OrderStatus | null
+  settlementLocked: boolean
   packageName: string
   planCode: string
   quotaTotal: number
