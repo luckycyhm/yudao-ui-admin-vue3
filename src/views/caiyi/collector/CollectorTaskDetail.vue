@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import * as CollectorApi from '@/api/caiyi/collector'
+import { stateLabel, sourceLabel, checkpointLabel, collectorTime as fmt } from './collectorLabels'
 import SourceTransferRows from './SourceTransferRows.vue'
 
 const emit = defineEmits<{ changed: [] }>()
@@ -38,10 +39,6 @@ const searchOutputs = async () => {
   outputQuery.pageNo = 1
   await readOutputs()
 }
-const fmt = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
-    : '—'
 const pauseReasons: Record<string, string> = {
   USER: '人工暂停',
   GLOBAL: '全局暂停',
@@ -112,13 +109,14 @@ const operate = async (action: () => Promise<any>) => {
   }
 }
 const pause = () => operate(() => CollectorApi.pauseTask(task.value.id))
-const resume = () =>
-  operate(() =>
-    CollectorApi.resumeTask(task.value.id, {
-      checkpoint: task.value.checkpoint,
-      generation: task.value.generation
-    })
-  )
+const resume = async () => {
+  const row = task.value
+  await message.confirm(`继续执行「${sourceLabel(row.source)}」的第 ${row.generation} 版任务？恢复后可能请求外部数据。`)
+  if (row === task.value && visible.value) await operate(() => CollectorApi.resumeTask(row.id, {
+    checkpoint: row.checkpoint,
+    generation: row.generation
+  }))
+}
 const reprocess = (raw: any) =>
   operate(() =>
     CollectorApi.reprocessRaw(raw.id, versions.value[raw.id])
@@ -139,7 +137,7 @@ defineExpose({ open })
         />
         <el-descriptions :column="2" border>
           <el-descriptions-item label="任务">{{ task.id }}</el-descriptions-item>
-          <el-descriptions-item label="来源">{{ task.source }}</el-descriptions-item>
+          <el-descriptions-item label="来源">{{ sourceLabel(task.source) }}</el-descriptions-item>
           <el-descriptions-item
             v-if="task.source === '500-H5-FOOTBALL:events_statistics' && task.parent_task_id"
             label="配套比分任务"
@@ -148,9 +146,9 @@ defineExpose({ open })
               {{ task.parent_task_id }}
             </el-button>
           </el-descriptions-item>
-          <el-descriptions-item label="状态">{{ task.state }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ stateLabel(task.state) }}</el-descriptions-item>
           <el-descriptions-item v-if="!task.externalBatch" label="检查点">{{
-            task.checkpoint
+            checkpointLabel(task.checkpoint)
           }}</el-descriptions-item>
           <el-descriptions-item v-else label="来源批次"
             >{{ task.externalBatch.batch }} ·
@@ -178,15 +176,15 @@ defineExpose({ open })
           <el-descriptions-item label="比赛 / 市场"
             >{{ task.fixture_id || '—' }} / {{ task.market || '—' }}</el-descriptions-item
           >
-          <el-descriptions-item label="请求地址" :span="2">{{
-            task.request_url
+          <el-descriptions-item label="请求主机" :span="2">{{
+            task.request_url || '—'
           }}</el-descriptions-item>
         </el-descriptions>
         <el-alert
           v-if="task.error || task.failure_code"
           class="mt-12px"
           type="error"
-          :title="task.error || '未记录原始错误文本'"
+          :title="task.error || '该任务未完成，请查看失败分类'"
           :description="task.failure_code || ''"
           :closable="false"
         />
@@ -215,7 +213,7 @@ defineExpose({ open })
             <el-table-column label="来源" prop="source" min-width="180" />
             <el-table-column label="结果" width="120"
               ><template #default="{ row }">{{
-                row.ok ? '已生成' : row.state === 'RAW_ONLY' ? '仅原件' : row.state
+                row.ok ? '已生成' : stateLabel(row.state)
               }}</template></el-table-column
             >
             <el-table-column label="版本" prop="revision" width="80" />
@@ -232,7 +230,7 @@ defineExpose({ open })
                   >{{ row.bucket }}/{{ row.object_key }}</el-descriptions-item
                 >
                 <el-descriptions-item label="SHA256">{{ row.sha256 }}</el-descriptions-item>
-                <el-descriptions-item label="来源地址">{{ row.request_url }}</el-descriptions-item>
+                <el-descriptions-item label="来源主机">{{ row.request_url || '—' }}</el-descriptions-item>
                 <el-descriptions-item label="字节数 / 类型"
                   >{{ row.bytes }} / {{ row.content_type }}</el-descriptions-item
                 >
@@ -484,7 +482,9 @@ defineExpose({ open })
             prop="state"
             width="105"
           />
-          <el-table-column label="检查点" prop="checkpoint" min-width="140" /><el-table-column
+          <el-table-column label="检查点" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">{{ checkpointLabel(row.checkpoint) }}</template>
+          </el-table-column><el-table-column
             label="原件"
             prop="rawId"
             min-width="200"
@@ -495,7 +495,7 @@ defineExpose({ open })
               row.scheduleBinding ? fmt(row.scheduleBinding.dueAt) : '—'
             }}</template>
           </el-table-column>
-          <el-table-column label="原错误" prop="error" min-width="240" />
+          <el-table-column label="失败说明" prop="error" min-width="240" />
           <el-table-column v-if="task.source === '500-SP-HISTORY'" label="原请求时限" width="120">
             <template #default="{ row }">{{
               row.fetchTimeoutSeconds == null ? '未记录' : `${row.fetchTimeoutSeconds} 秒`

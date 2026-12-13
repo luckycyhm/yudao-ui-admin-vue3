@@ -1,70 +1,124 @@
 <template>
   <ContentWrap>
-    <el-row :gutter="12" class="mb-10px">
-      <el-col :span="6">
-        <el-card shadow="never">
-          <div style="font-size: 12px; color: #888">已发布比赛</div>
-          <div style="font-size: 22px; font-weight: 700">{{
-            status.published?.fixtureCount ?? '-'
-          }}</div>
-        </el-card>
-      </el-col>
-      <el-col :span="10">
-        <el-card shadow="never">
-          <div style="font-size: 12px; color: #888">最近发布</div>
-          <div style="font-size: 13px">{{ fmt(status.published?.publishedAt) }}</div>
-          <div style="font-size: 11px; color: #aaa">{{
-            status.published?.publicationId || '—'
-          }}</div>
-        </el-card>
-      </el-col>
-      <el-col :span="8">
-        <el-card shadow="never">
-          <div style="font-size: 12px; color: #888">数据服务</div>
-          <div style="font-size: 13px"
-            >{{ status.health?.status || '不可用' }} · 解析器
-            {{ status.health?.parserVersion || '—' }}</div
+    <header class="collector-header">
+      <div>
+        <h2>采集管理</h2>
+        <span role="status" class="secondary">
+          {{
+            loadingOverview
+              ? '正在读取调度与发布情况…'
+              : readAt
+                ? '读取于 ' + fmt(readAt) + '（北京时间）'
+                : '尚未取得概况'
+          }}
+        </span>
+      </div>
+      <el-button :loading="loadingOverview" @click="load">刷新状态</el-button>
+    </header>
+    <el-alert
+      v-if="overviewProblem"
+      type="warning"
+      show-icon
+      :closable="false"
+      :title="overviewProblem"
+      class="mb-12px"
+    />
+    <div class="collector-overview" :aria-busy="loadingOverview">
+      <div
+        ><span>已发布比赛</span><strong>{{ published?.fixtureCount ?? '—' }}</strong></div
+      >
+      <div
+        ><span>当前缺口</span
+        ><strong :class="{ warning: published?.gapLinks?.length }">
+          {{ published?.gapLinks?.length ?? '—' }}
+        </strong></div
+      >
+      <div>
+        <span>最近发布</span>
+        <strong>{{ fmt(published?.publishedAt) }}</strong>
+        <span v-if="published?.publicationId" class="publication-id">{{
+          published.publicationId
+        }}</span>
+      </div>
+      <div>
+        <span>数据服务</span>
+        <strong>{{
+          status?.health.status === 'UP' ? '连接正常' : status?.health.status || '状态未知'
+        }}</strong>
+      </div>
+    </div>
+    <div class="section-heading">
+      <h3>调度与资源</h3>
+      <el-tag v-if="resources" :type="resources.paused ? 'warning' : 'success'">
+        {{ resources.paused ? '队列已暂停' : '队列已开启' }}
+      </el-tag>
+      <div v-if="resources" v-hasPermi="['caiyi:collector:update']" class="control-button">
+        <el-button
+          v-if="resources.paused"
+          type="primary"
+          :disabled="loadingOverview"
+          @click="handleResumeAll"
+          >恢复采集</el-button
+        >
+        <el-button v-else :disabled="loadingOverview" @click="handlePauseAll">暂停采集</el-button>
+      </div>
+    </div>
+    <div class="resources-grid">
+      <template v-if="resources">
+        <div>
+          <b>比赛列表</b>
+          <span
+            >每 {{ resources.listRefreshIntervalMs / 1000 }} 秒{{
+              resources.listRefreshUsesDefault ? '（默认）' : ''
+            }}</span
           >
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <div v-if="resources" class="mb-10px">
-      <span>列表刷新间隔 {{ resources.listRefreshIntervalMs / 1000 }} 秒</span>
-      <span v-if="resources.listRefreshUsesDefault">（默认）</span>
-      <el-button
-        link
-        type="primary"
-        v-hasPermi="['caiyi:collector:update']"
-        @click="editResource('list')"
-        >调整间隔</el-button
-      >
-      <span v-if="!resources.listScheduleEnabled">未启用</span>
-      <span v-else-if="resources.paused">已暂停</span>
-      <span v-else-if="resources.nextListRefreshAt"
-        >下次 {{ fmt(resources.nextListRefreshAt) }}</span
-      >
-    </div>
-    <div v-if="resources" class="mb-10px">
-      <span class="mr-12px">采集队列并发 {{ resources.workerThreads }}</span>
-      历史回填请求时限 {{ resources.historyFetchTimeoutSeconds }} 秒
-      <el-button
-        link
-        type="primary"
-        v-hasPermi="['caiyi:collector:update']"
-        @click="editResource('history')"
-        >调整时限</el-button
-      >
-    </div>
-    <div v-if="capacity" class="mb-10px">
-      计算并发上限 {{ capacity.limit }}，使用中 {{ capacity.inUse }}
-      <el-button
-        link
-        type="primary"
-        v-hasPermi="['caiyi:collector:update']"
-        @click="editResource('calculation')"
-        >调整上限</el-button
-      >
+          <el-button
+            link
+            type="primary"
+            v-hasPermi="['caiyi:collector:update']"
+            :disabled="loadingOverview"
+            @click="editResource('list')"
+            >调整间隔</el-button
+          >
+          <small v-if="!resources.listScheduleEnabled">自动刷新未启用</small>
+          <small v-else-if="resources.paused">自动刷新已暂停</small>
+          <small v-else>下次刷新 {{ fmt(resources.nextListRefreshAt) }}</small>
+        </div>
+        <div>
+          <b>比分刷新</b
+          ><span>{{
+            !resources.scoreScheduleEnabled ? '未启用' : resources.paused ? '已暂停' : '已启用'
+          }}</span>
+          <small
+            >每轮间隔 {{ resources.scoreRefreshDelayMs / 1000 }} 秒 ·
+            {{ scoreScopes }}及在赛详情</small
+          >
+        </div>
+        <div>
+          <b>采集队列</b><span>{{ resources.workerThreads }} 路并发</span>
+          <el-button
+            link
+            type="primary"
+            v-hasPermi="['caiyi:collector:update']"
+            :disabled="loadingOverview"
+            @click="editResource('history')"
+            >调整时限</el-button
+          >
+          <small>历史回填单次请求上限 {{ resources.historyFetchTimeoutSeconds }} 秒</small>
+        </div>
+      </template>
+      <div v-if="capacity">
+        <b>计算并发</b><span>{{ capacity.inUse }} / {{ capacity.limit }}</span>
+        <el-button
+          link
+          type="primary"
+          v-hasPermi="['caiyi:collector:update']"
+          :disabled="loadingOverview"
+          @click="editResource('calculation')"
+          >调整上限</el-button
+        >
+        <small>当前可用 {{ capacity.available }} 路</small>
+      </div>
     </div>
     <el-alert
       v-if="resourceError"
@@ -106,24 +160,41 @@
       </template>
     </el-dialog>
 
-    <div class="mb-10px">
-      <el-button v-hasPermi="['caiyi:collector:update']" @click="handlePauseAll"
-        >暂停队列与定时采集</el-button
-      >
-      <el-button type="primary" v-hasPermi="['caiyi:collector:update']" @click="handleResumeAll"
-        >恢复队列与定时采集</el-button
-      >
-      <el-button @click="load">刷新</el-button>
+    <div class="section-heading"
+      ><h3>来源批次</h3>
+      <span v-if="externalStatus" class="secondary">
+        {{
+          externalStatus.scheduleEnabled
+            ? '定时批次 · ' + batchName(externalStatus.scheduledBatch)
+            : '定时批次未启用'
+        }}
+      </span>
     </div>
-
+    <div v-if="externalStatus" class="batch-state">
+      <span :class="{ warning: externalStatus.oddsQuotaEmpty }">{{
+        externalStatus.oddsQuotaEmpty
+          ? '赔率接口额度已用尽，请核实配额后再采集'
+          : '赔率接口未报告额度耗尽'
+      }}</span>
+      <span>读取时冷却剩余</span>
+      <span v-if="!cooldowns.length">无</span>
+      <el-tag v-for="[name, seconds] in cooldowns" :key="name" type="warning"
+        >{{ name }} · {{ seconds }} 秒</el-tag
+      >
+    </div>
+    <p v-if="resources?.paused" class="secondary">全局暂停中，手动采集请在恢复后操作。</p>
     <el-form :inline="true" @submit.prevent="startExternalBatch">
-      <el-form-item label="来源批次">
-        <el-select v-model="externalBatch" style="width: 240px" :disabled="!externalStatus">
+      <el-form-item label="手动选择">
+        <el-select
+          v-model="externalBatch"
+          style="width: 240px"
+          :disabled="loadingOverview || !externalStatus"
+        >
           <el-option
             v-for="batch in externalStatus?.batches || []"
             :key="batch"
             :value="batch"
-            :label="batchLabels[batch] || batch"
+            :label="batchName(batch)"
           />
         </el-select>
       </el-form-item>
@@ -132,7 +203,7 @@
           type="primary"
           native-type="submit"
           :loading="startingExternal"
-          :disabled="!externalStatus"
+          :disabled="!canEnqueue"
           v-hasPermi="['caiyi:collector:update']"
           >开始采集</el-button
         >
@@ -146,13 +217,17 @@
       class="mb-10px"
     />
 
+    <div class="section-heading"
+      ><h3>采集任务</h3
+      ><span v-if="!taskError && !loading" class="secondary">共 {{ total }} 条</span></div
+    >
     <el-form :inline="true" @submit.prevent="search">
       <el-form-item label="来源"
         ><el-select v-model="query.source" clearable filterable style="width: 260px"
           ><el-option
             v-for="source in sources"
             :key="source"
-            :label="source"
+            :label="sourceLabel(source)"
             :value="source" /></el-select
       ></el-form-item>
       <el-form-item label="状态"
@@ -160,7 +235,7 @@
           ><el-option
             v-for="state in states"
             :key="state"
-            :label="state"
+            :label="stateLabel(state)"
             :value="state" /></el-select
       ></el-form-item>
       <el-form-item label="盘口 / 玩法">
@@ -169,7 +244,12 @@
         </el-select>
       </el-form-item>
       <el-form-item label="比赛 ID">
-        <el-input v-model.trim="query.fixtureId" clearable placeholder="例如 f500-1428063" style="width: 160px" />
+        <el-input
+          v-model.trim="query.fixtureId"
+          clearable
+          placeholder="例如 f500-1428063"
+          style="width: 160px"
+        />
       </el-form-item>
       <el-form-item label="创建时间（北京时间）">
         <el-date-picker
@@ -183,26 +263,41 @@
       <el-form-item><el-button type="primary" native-type="submit">查询</el-button></el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="tasks" :stripe="true" max-height="520">
-      <el-table-column label="任务ID" prop="id" min-width="260" show-overflow-tooltip />
-      <el-table-column label="来源" prop="source" width="90" />
-      <el-table-column label="状态" prop="state" width="120" />
-      <el-table-column label="比赛 ID" prop="fixture_id" width="140" />
-      <el-table-column label="盘口 / 玩法" prop="market" width="135" />
-      <el-table-column label="进度" width="160" show-overflow-tooltip>
-        <template #default="{ row }">{{
-          row.externalBatch
-            ? `已生成 ${row.externalBatch.sourcePublishedCount || 0} 份来源数据`
-            : row.checkpoint
-        }}</template>
+    <el-alert
+      v-if="taskError"
+      :title="taskError"
+      type="warning"
+      class="mb-12px"
+      :closable="false"
+    />
+    <el-table
+      v-loading="loading"
+      :data="tasks"
+      row-key="id"
+      stripe
+      max-height="520"
+      :empty-text="taskError ? '任务暂不可读' : '没有符合条件的任务'"
+    >
+      <el-table-column label="状态" width="118">
+        <template #default="{ row }">
+          <el-tag :type="stateTone(row.state)">{{ stateLabel(row.state) }}</el-tag>
+        </template>
       </el-table-column>
-      <el-table-column label="比赛数" prop="fixtures_count" width="90" />
-      <el-table-column label="解析版本" prop="parser_version" width="150" />
-      <el-table-column label="创建时间" width="170">
+      <el-table-column label="来源" min-width="170" show-overflow-tooltip>
+        <template #default="{ row }">{{ sourceLabel(row.source) }}</template>
+      </el-table-column>
+      <el-table-column label="创建时间" width="172">
         <template #default="{ row }">{{ fmt(row.created_at) }}</template>
       </el-table-column>
-      <el-table-column label="错误" prop="error" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" width="200" fixed="right">
+      <el-table-column label="进度 / 异常" min-width="194" show-overflow-tooltip>
+        <template #default="{ row }">{{ progress(row) }}</template>
+      </el-table-column>
+      <el-table-column label="比赛数" prop="fixtures_count" width="84" align="right" />
+      <el-table-column label="比赛 ID" prop="fixture_id" width="144" show-overflow-tooltip />
+      <el-table-column label="盘口 / 玩法" prop="market" width="124" show-overflow-tooltip />
+      <el-table-column label="任务 ID" prop="id" min-width="168" show-overflow-tooltip />
+      <el-table-column label="解析版本" prop="parser_version" width="146" show-overflow-tooltip />
+      <el-table-column label="操作" width="116" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="detailRef?.open(row.id)">详情</el-button>
           <el-button
@@ -232,23 +327,27 @@
     />
     <CollectorTaskDetail ref="detailRef" @changed="load" />
 
-    <el-divider content-position="left">按来源最近成功</el-divider>
+    <el-divider content-position="left">按来源最近发布</el-divider>
     <el-table v-if="perSource.length" :data="perSource" size="small" border max-height="240">
       <el-table-column prop="source" label="来源" min-width="260" />
-      <el-table-column prop="finishedAt" label="最近成功时间" width="220">
+      <el-table-column prop="finishedAt" label="最近发布时间" width="220">
         <template #default="{ row }">{{ fmt(row.finishedAt) }}</template>
       </el-table-column>
     </el-table>
-    <div v-else style="color: #999; font-size: 12px">暂无成功运行记录</div>
+    <div v-else class="secondary">{{
+      published?.sourceLastSuccess ? '尚无已发布记录' : '最近发布暂不可读'
+    }}</div>
     <el-divider content-position="left">数据缺口</el-divider>
-    <div v-if="(status.published?.gapLinks || []).length === 0" style="color: #999; font-size: 12px"
-      >无缺口记录</div
-    >
-    <el-table v-else :data="status.published?.gapLinks || []" size="small" border max-height="320">
+    <div v-if="!published?.gapLinks?.length" class="secondary">{{
+      published?.gapLinks ? '当前无缺口记录' : '缺口暂不可读'
+    }}</div>
+    <el-table v-else :data="published.gapLinks" size="small" border max-height="320">
       <el-table-column prop="scope" label="范围" min-width="220" />
       <el-table-column prop="reason" label="原因" min-width="320" show-overflow-tooltip />
       <el-table-column prop="sourceTimeMin" label="来源时间起" width="180">
-        <template #default="{ row }">{{ row.sourceTimeMin ? fmt(row.sourceTimeMin) : '—' }}</template>
+        <template #default="{ row }">{{
+          row.sourceTimeMin ? fmt(row.sourceTimeMin) : '—'
+        }}</template>
       </el-table-column>
       <el-table-column label="任务" width="260">
         <template #default="{ row }">
@@ -268,6 +367,7 @@
 
 <script setup lang="ts">
 import * as CollectorApi from '@/api/caiyi/collector'
+import { stateLabel, sourceLabel, checkpointLabel, collectorTime as fmt } from './collectorLabels'
 import DerivedMetrics from './DerivedMetrics.vue'
 import CollectorTaskDetail from './CollectorTaskDetail.vue'
 
@@ -286,19 +386,80 @@ const batchLabels: Record<string, string> = {
   'italy-current': '意甲当前',
   'spain-current': '西甲当前'
 }
+const batchName = (name: string) => batchLabels[name] ?? name
+const loadingOverview = ref(false)
+const readAt = ref('')
+const failedOverview = ref(false)
+const published = computed(() => status.value?.published)
+const overviewProblem = computed(() => {
+  if (failedOverview.value) return '发布概况暂不可读，请刷新状态。'
+  const info = published.value
+  return info && [info.channelError, info.gapError, info.scheduleError].some(Boolean)
+    ? '部分发布数据暂不可读，缺失项以横线标出。请刷新后再判断是否需要补采。'
+    : ''
+})
+const scoreScopes = computed(() =>
+  resources.value?.scoreRefreshScopes
+    .map((s) => (s === 'jczq' ? '竞彩' : s === 'all' ? '全部赛事' : s))
+    .join('、')
+)
+const cooldowns = computed(() =>
+  Object.entries(externalStatus.value?.cooldownRemainingSeconds ?? {})
+    .filter(([, seconds]) => seconds > 0)
+    .sort((a, b) => b[1] - a[1])
+)
+const canEnqueue = computed(
+  () =>
+    !loadingOverview.value &&
+    resources.value?.paused === false &&
+    externalStatus.value?.batches.includes(externalBatch.value)
+)
+const stateTone = (state: string) =>
+  ['PUBLISHED', 'COMPLETED', 'SUCCESS'].includes(state)
+    ? 'success'
+    : state === 'FAILED'
+      ? 'danger'
+      : ['PAUSED', 'PARTIAL'].includes(state)
+        ? 'warning'
+        : 'info'
+const progress = (row: CollectorApi.CollectorTask) => {
+  if (row.error) return row.error
+  const count = row.externalBatch?.sourcePublishedCount
+  if (count != null) return `已生成 ${count} 份来源数据`
+  return checkpointLabel(row.checkpoint)
+}
 const loadExternalStatus = async () => {
   try {
-    externalStatus.value = await CollectorApi.getExternalSourceStatus()
+    const next = await CollectorApi.getExternalSourceStatus()
+    externalStatus.value = next
+    if (!next.batches.includes(externalBatch.value)) externalBatch.value = next.batches[0] ?? ''
     externalError.value = ''
   } catch (error: any) {
+    externalStatus.value = undefined
     externalError.value = error?.message || '读取来源批次失败'
   }
 }
 const startExternalBatch = async () => {
-  if (startingExternal.value) return
+  if (startingExternal.value || !canEnqueue.value) return
+  const name = externalBatch.value
   startingExternal.value = true
   try {
-    const task = await CollectorApi.enqueueExternalBatch(externalBatch.value)
+    const limits = [
+      externalStatus.value?.oddsQuotaEmpty && '当前赔率接口额度已用尽',
+      cooldowns.value.length && '部分渠道仍在冷却'
+    ]
+      .filter(Boolean)
+      .join('，')
+    const ok = await message
+      .confirm(
+        `采集“${batchName(name)}”会占用渠道配额。${limits ? limits + '。' : ''}确认加入队列？`
+      )
+      .then(
+        () => true,
+        () => false
+      )
+    if (!ok || !canEnqueue.value || name !== externalBatch.value) return
+    const task = await CollectorApi.enqueueExternalBatch(name)
     message.success('已加入采集队列')
     await load()
     await detailRef.value?.open(task.id)
@@ -311,7 +472,7 @@ const startExternalBatch = async () => {
 /** AD-01.c：缺口与来源成功时间都按后端已保存的身份读取，界面只做展示与跳转。 */
 const perSource = computed(() =>
   Object.entries(status.value?.published?.sourceLastSuccess || {}).map(([source, finishedAt]) => ({
-    source,
+    source: sourceLabel(source),
     finishedAt
   }))
 )
@@ -319,14 +480,23 @@ const openGapTask = (taskId: string) => {
   void detailRef.value?.open(taskId)
 }
 const loading = ref(false)
-const status = ref<any>({})
-const tasks = ref<any[]>([])
+const status = ref<CollectorApi.CollectorStatus>()
+const tasks = ref<CollectorApi.CollectorTask[]>([])
+const taskError = ref('')
+let tasksRequest = 0
 const total = ref(0)
 const sources = ref<string[]>([])
 const states = ref<string[]>([])
 const markets = ref<string[]>([])
 const createdRange = ref<[string, string] | null>(null)
-const query = reactive({ state: '', source: '', market: '', fixtureId: '', pageNo: 1, pageSize: 20 })
+const query = reactive({
+  state: '',
+  source: '',
+  market: '',
+  fixtureId: '',
+  pageNo: 1,
+  pageSize: 20
+})
 const detailRef = ref<InstanceType<typeof CollectorTaskDetail>>()
 const resources = ref<CollectorApi.CollectorResources>()
 const resourceError = ref('')
@@ -382,7 +552,7 @@ const saveResource = async (listDefault = false) => {
           break
       }
     resourceDialog.value = false
-    await loadResources()
+    await load()
     if (editingResource.value === 'calculation' ? capacity.value : resources.value)
       message.success('设置已保存')
   } catch (error: any) {
@@ -392,30 +562,32 @@ const saveResource = async (listDefault = false) => {
   }
 }
 
-const fmt = (value?: string) =>
-  value
-    ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
-    : '—'
-
 const loadTasks = async () => {
+  const requestId = ++tasksRequest
   loading.value = true
   try {
     const [since, before] = createdRange.value ?? []
-    const beijingOffset = (value?: string) => value ? value.replace(' ', 'T') + '+08:00' : undefined
+    const beijingOffset = (value?: string) =>
+      value ? value.replace(' ', 'T') + '+08:00' : undefined
     const page = await CollectorApi.getCollectorTaskPage({
       ...query,
       since: beijingOffset(since),
       before: beijingOffset(before)
     })
+    if (requestId !== tasksRequest) return
+    taskError.value = ''
     tasks.value = page.list
     total.value = Number(page.total)
     sources.value = page.sources
     states.value = page.states
-    markets.value = page.markets ?? []
+    markets.value = page.markets
   } catch (error: any) {
-    message.error(error?.message || '读取采集任务失败')
+    if (requestId !== tasksRequest) return
+    tasks.value = []
+    total.value = 0
+    taskError.value = error?.message || '读取采集任务失败，请重新查询'
   } finally {
-    loading.value = false
+    if (requestId === tasksRequest) loading.value = false
   }
 }
 const search = async () => {
@@ -424,16 +596,24 @@ const search = async () => {
 }
 
 const load = async () => {
-  void loadResources()
-  void loadExternalStatus()
+  if (loadingOverview.value) return
+  loadingOverview.value = true
   const overview = CollectorApi.getCollectorStatus()
     .then((data) => {
       status.value = data
+      failedOverview.value = false
+      readAt.value = new Date().toISOString()
     })
-    .catch((error) => {
-      message.error(error?.message || '读取采集概况失败')
+    .catch(() => {
+      status.value = undefined
+      readAt.value = ''
+      failedOverview.value = true
     })
-  await Promise.all([overview, loadTasks()])
+  try {
+    await Promise.all([overview, loadResources(), loadExternalStatus(), loadTasks()])
+  } finally {
+    loadingOverview.value = false
+  }
 }
 
 const handlePauseAll = async () => {
@@ -443,16 +623,20 @@ const handlePauseAll = async () => {
   await load()
 }
 const handleResumeAll = async () => {
+  await message.confirm('恢复全局暂停的队列与定时刷新？此前手动暂停的任务将保持暂停。')
   await CollectorApi.resumeAll()
-  message.success('已恢复全局暂停的队列与定时刷新；人工暂停仍保留')
+  message.success('已恢复全局调度，手动暂停的任务仍保持暂停')
   await load()
 }
-const handlePause = async (row: any) => {
+const handlePause = async (row: CollectorApi.CollectorTask) => {
   await CollectorApi.pauseTask(row.id)
   message.success('已暂停该任务')
   await load()
 }
-const handleResume = async (row: any) => {
+const handleResume = async (row: CollectorApi.CollectorTask) => {
+  await message.confirm(
+    `继续执行「${sourceLabel(row.source)}」的第 ${row.generation} 版任务？恢复后可能请求外部数据。`
+  )
   await CollectorApi.resumeTask(row.id, { checkpoint: row.checkpoint, generation: row.generation })
   message.success('已恢复该任务')
   await load()
@@ -462,3 +646,96 @@ onMounted(() => {
   load()
 })
 </script>
+
+<style scoped>
+.collector-header,
+.section-heading,
+.batch-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.collector-header {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.section-heading {
+  margin: 20px 0 12px;
+}
+.control-button {
+  margin-left: auto;
+}
+.collector-header h2,
+.section-heading h3 {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+  font-size: 16px;
+  margin: 0;
+}
+.collector-header h2 {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+.secondary,
+.resources-grid small,
+.collector-overview span {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+.resources-grid,
+.collector-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 6px;
+  gap: 1px;
+  background: var(--el-border-color-light);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.collector-overview {
+  grid-template-columns: 1fr 1fr minmax(280px, 2fr) 1fr;
+}
+.resources-grid > div,
+.collector-overview > div {
+  background: var(--el-bg-color);
+  padding: 14px 16px;
+  min-width: 0;
+}
+.collector-overview strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 18px;
+  line-height: 25px;
+}
+.collector-overview .publication-id {
+  font-size: 12px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.resources-grid b {
+  margin-right: 10px;
+  font-weight: 600;
+}
+.resources-grid .el-button {
+  margin-left: 6px;
+}
+.resources-grid small {
+  display: block;
+  line-height: 20px;
+  margin-top: 5px;
+}
+.batch-state {
+  font-size: 13px;
+  padding: 0 0 14px;
+}
+.warning {
+  color: #a84909;
+}
+@media (max-width: 960px) {
+  .collector-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

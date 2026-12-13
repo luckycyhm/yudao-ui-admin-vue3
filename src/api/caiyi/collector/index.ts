@@ -1,10 +1,36 @@
 import request from '@/config/axios'
 
-export const getCollectorStatus = () => request.get({ url: '/caiyi/collector/status' })
+export interface CollectorStatus {
+  health: { status: string }
+  published: {
+    fixtureCount?: number
+    publishedAt?: string | null
+    publicationId?: string | null
+    sourceLastSuccess?: Record<string, string>
+    gapLinks?: Array<{
+      scope: string
+      reason: string
+      fixtureId: string
+      taskId: string
+      taskState: string
+      taskFinishedAt: string
+      sourceTimeMin: string
+      sourceTimeMax: string
+    }>
+    scheduleError?: 'SCHEDULE_UNAVAILABLE'
+    channelError?: 'CHANNELS_UNAVAILABLE'
+    gapError?: 'GAPS_UNAVAILABLE'
+  }
+}
+export const getCollectorStatus = (): Promise<CollectorStatus> =>
+  request.get({ url: '/caiyi/collector/status' })
 export interface CollectorResources {
   historyFetchTimeoutSeconds: number
   paused: boolean
   listScheduleEnabled: boolean
+  scoreScheduleEnabled: boolean
+  scoreRefreshDelayMs: number
+  scoreRefreshScopes: string[]
   listRefreshIntervalMs: number
   listRefreshUsesDefault: boolean
   nextListRefreshAt: string | null
@@ -25,6 +51,27 @@ export const getCalculationCapacity = (): Promise<CalculationCapacity> =>
   request.get({ url: '/caiyi/collector/resources/calculation' })
 export const setCalculationCapacity = (limit: number) =>
   request.post({ url: '/caiyi/collector/resources/calculation', data: { limit } })
+export interface CollectorTask {
+  id: string
+  generation: number
+  state: string
+  source: string
+  checkpoint: string | null
+  allowedActions: Array<'PAUSE' | 'RESUME'>
+  externalBatch?: { sourcePublishedCount?: number }
+  fixture_id: string | null
+  market: string | null
+  fixtures_count: number | null
+  created_at: string
+  error: string | null
+}
+export interface CollectorTaskPage {
+  list: CollectorTask[]
+  total: number
+  sources: string[]
+  states: string[]
+  markets: string[]
+}
 export const getCollectorTaskPage = (params: {
   state?: string
   source?: string
@@ -34,7 +81,7 @@ export const getCollectorTaskPage = (params: {
   before?: string
   pageNo: number
   pageSize: number
-}) => request.get({ url: '/caiyi/collector/tasks/page', params })
+}): Promise<CollectorTaskPage> => request.get({ url: '/caiyi/collector/tasks/page', params })
 export const getCollectorTask = (id: string) =>
   request.get({ url: `/caiyi/collector/tasks/${encodeURIComponent(id)}` })
 export interface CollectionOutput {
@@ -65,7 +112,7 @@ export const getCollectorOutputs = (
 ): Promise<CollectionOutputPage> =>
   request.get({ url: `/caiyi/collector/tasks/${encodeURIComponent(id)}/outputs`, params })
 export const pauseTask = (id: string) => request.post({ url: `/caiyi/collector/tasks/${id}/pause` })
-export const resumeTask = (id: string, data?: { checkpoint: string; generation: number }) =>
+export const resumeTask = (id: string, data: Pick<CollectorTask, 'checkpoint' | 'generation'>) =>
   request.post({ url: `/caiyi/collector/tasks/${encodeURIComponent(id)}/resume`, data })
 export const pauseAll = () => request.post({ url: '/caiyi/collector/pause-all' })
 export const resumeAll = () => request.post({ url: '/caiyi/collector/resume-all' })
