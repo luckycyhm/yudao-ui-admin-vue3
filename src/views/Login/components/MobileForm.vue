@@ -47,22 +47,19 @@
                 :placeholder="t('login.codePlaceholder')"
                 :prefix-icon="iconCircleCheck"
               >
-                <!-- <el-button class="w-[100%]"> -->
                 <template #append>
-                  <span
+                  <el-button
                     v-if="mobileCodeTimer <= 0"
-                    class="getMobileCode"
-                    style="cursor: pointer"
+                    :disabled="loginLoading"
                     @click="getSmsCode"
                   >
                     {{ t('login.getSmsCode') }}
-                  </span>
-                  <span v-if="mobileCodeTimer > 0" class="getMobileCode" style="cursor: pointer">
+                  </el-button>
+                  <span v-else>
                     {{ mobileCodeTimer }}秒后可重新获取
                   </span>
                 </template>
               </el-input>
-              <!-- </el-button> -->
             </el-col>
           </el-row>
         </el-form-item>
@@ -77,7 +74,7 @@
       </el-col>
       <el-col :span="24" class="px-10px">
         <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" @click="handleBackLogin()">
+          <el-button :disabled="loginLoading" class="w-full" @click="handleBackLogin()">
             {{ t('login.backLogin') }}
           </el-button>
         </el-form-item>
@@ -91,20 +88,17 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useIcon } from '@/hooks/web/useIcon'
 
 import { setTenantId, setToken } from '@/utils/auth'
-import { usePermissionStore } from '@/store/modules/permission'
 import { getTenantIdByName, sendSmsCode, smsLogin } from '@/api/login'
 import LoginFormTitle from './LoginFormTitle.vue'
-import { LoginStateEnum, useFormValid, useLoginState } from './useLogin'
-import { ElLoading } from 'element-plus'
+import { LoginStateEnum, useFormValid, useLoginState, useLoginSubmission } from './useLogin'
 
 defineOptions({ name: 'MobileForm' })
 
 const { t } = useI18n()
 const message = useMessage()
-const permissionStore = usePermissionStore()
 const { currentRoute, push } = useRouter()
 const formSmsLogin = ref()
-const loginLoading = ref(false)
+const { loginLoading, submit } = useLoginSubmission()
 const iconHouse = useIcon({ icon: 'ep:house' })
 const iconCellphone = useIcon({ icon: 'ep:cellphone' })
 const iconCircleCheck = useIcon({ icon: 'ep:circle-check' })
@@ -126,7 +120,7 @@ const loginData = reactive({
   },
   loginForm: {
     uuid: '',
-    tenantName: '芋道源码',
+    tenantName: import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || '',
     mobileNumber: '',
     code: ''
   }
@@ -143,7 +137,7 @@ const smsVO = reactive({
 })
 const mobileCodeTimer = ref(0)
 const redirect = ref<string>('')
-const getSmsCode = async () => {
+const getSmsCode = () => submit(async () => {
   await getTenantId()
   smsVO.smsCode.mobile = loginData.loginForm.mobileNumber
   await sendSmsCode(smsVO.smsCode).then(async () => {
@@ -157,7 +151,7 @@ const getSmsCode = async () => {
       }
     }, 1000)
   })
-}
+})
 watch(
   () => currentRoute.value,
   (route: RouteLocationNormalizedLoaded) => {
@@ -171,49 +165,21 @@ watch(
 const getTenantId = async () => {
   if (loginData.tenantEnable === 'true') {
     const res = await getTenantIdByName(loginData.loginForm.tenantName)
+    if (res == null) throw new Error(t('login.invalidTenantName'))
     setTenantId(res)
   }
 }
 // 登录
-const signIn = async () => {
-  await getTenantId()
-  const data = await validForm()
-  if (!data) return
-  ElLoading.service({
-    lock: true,
-    text: '正在加载系统中...',
-    background: 'rgba(0, 0, 0, 0.7)'
+const signIn = () =>
+  submit(async (showOverlay) => {
+    if (!(await validForm())) return
+    await getTenantId()
+    smsVO.loginSms.mobile = loginData.loginForm.mobileNumber
+    smsVO.loginSms.code = loginData.loginForm.code
+    const res = await smsLogin(smsVO.loginSms)
+    if (!res) return
+    showOverlay()
+    setToken(res)
+    await push(redirect.value || '/')
   })
-  loginLoading.value = true
-  smsVO.loginSms.mobile = loginData.loginForm.mobileNumber
-  smsVO.loginSms.code = loginData.loginForm.code
-  await smsLogin(smsVO.loginSms)
-    .then(async (res) => {
-      setToken(res)
-      if (!redirect.value) {
-        redirect.value = '/'
-      }
-      push({ path: redirect.value || permissionStore.addRouters[0].path })
-    })
-    .catch(() => {})
-    .finally(() => {
-      loginLoading.value = false
-      setTimeout(() => {
-        const loadingInstance = ElLoading.service()
-        loadingInstance.close()
-      }, 400)
-    })
-}
 </script>
-
-<style lang="scss" scoped>
-:deep(.anticon) {
-  &:hover {
-    color: var(--el-color-primary) !important;
-  }
-}
-
-.smsbtn {
-  margin-top: 33px;
-}
-</style>

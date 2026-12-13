@@ -13,7 +13,7 @@
       <el-descriptions-item label="是否已读">
         <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="detailData.readStatus" />
       </el-descriptions-item>
-      <el-descriptions-item v-if="detailData.readStatus" label="阅读时间">
+      <el-descriptions-item v-if="detailData.readStatus && detailData.readTime" label="阅读时间">
         {{ formatDate(detailData.readTime) }}
       </el-descriptions-item>
       <el-descriptions-item label="内容">

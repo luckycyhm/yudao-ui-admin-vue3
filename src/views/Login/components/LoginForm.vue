@@ -58,6 +58,7 @@
             <el-col :offset="6" :span="12">
               <el-link
                 class="float-right"
+                :disabled="loginLoading"
                 type="primary"
                 @click="setLoginState(LoginStateEnum.RESET_PASSWORD)"
               >
@@ -86,69 +87,51 @@
         <el-form-item>
           <el-row :gutter="5" justify="space-between" style="width: 100%">
             <el-col :span="8">
-              <el-button class="w-full" @click="setLoginState(LoginStateEnum.MOBILE)">
+              <el-button class="w-full" :disabled="loginLoading" @click="setLoginState(LoginStateEnum.MOBILE)">
                 {{ t('login.btnMobile') }}
               </el-button>
             </el-col>
             <el-col :span="8">
-              <el-button class="w-full" @click="handleQrcodeLogin">
+              <el-button class="w-full" :disabled="loginLoading" @click="handleQrcodeLogin">
                 {{ t('login.btnQRCode') }}
               </el-button>
             </el-col>
             <el-col :span="8">
-              <el-button class="w-full" @click="setLoginState(LoginStateEnum.REGISTER)">
+              <el-button class="w-full" :disabled="loginLoading" @click="setLoginState(LoginStateEnum.REGISTER)">
                 {{ t('login.btnRegister') }}
               </el-button>
             </el-col>
           </el-row>
         </el-form-item>
       </el-col>
-      <el-divider content-position="center">{{ t('login.otherLogin') }}</el-divider>
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <div class="w-full flex justify-between">
-            <Icon
-              v-for="(item, key) in socialList"
-              :key="key"
-              :icon="item.icon"
-              :size="30"
-              class="anticon cursor-pointer"
-              color="#999"
-              @click="doSocialLogin(item.type)"
-            />
+      <template v-if="enabledSocialProviders.length">
+        <el-divider content-position="center">{{ t('login.otherLogin') }}</el-divider>
+        <el-col :span="24" class="px-10px">
+          <div class="social-options">
+            <el-button
+              v-for="provider in enabledSocialProviders"
+              :key="provider.type"
+              :disabled="loginLoading"
+              @click="doSocialLogin(provider.type)"
+            >
+              {{ provider.title }}{{ t('login.login') }}
+            </el-button>
           </div>
-        </el-form-item>
-      </el-col>
-      <el-divider content-position="center">萌新必读</el-divider>
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <div class="w-full flex justify-between">
-            <el-link href="https://doc.iocoder.cn/" target="_blank">📚开发指南</el-link>
-            <el-link href="https://doc.iocoder.cn/video/" target="_blank">🔥视频教程</el-link>
-            <el-link href="https://www.iocoder.cn/Interview/good-collection/" target="_blank">
-              ⚡面试手册
-            </el-link>
-            <el-link href="http://static.yudao.iocoder.cn/mp/Aix9975.jpeg" target="_blank">
-              🤝外包咨询
-            </el-link>
-          </div>
-        </el-form-item>
-      </el-col>
+        </el-col>
+      </template>
     </el-row>
   </el-form>
 </template>
 <script lang="ts" setup>
-import { ElLoading } from 'element-plus'
 import LoginFormTitle from './LoginFormTitle.vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import { useIcon } from '@/hooks/web/useIcon'
 
 import * as authUtil from '@/utils/auth'
-import { buildSocialRedirectUri } from '@/utils/social'
-import { usePermissionStore } from '@/store/modules/permission'
+import { buildSocialRedirectUri, enabledSocialProviders } from '@/utils/social'
 import * as LoginApi from '@/api/login'
-import { LoginStateEnum, useFormValid, useLoginState } from './useLogin'
+import { LoginStateEnum, useFormValid, useLoginState, useLoginSubmission } from './useLogin'
 
 defineOptions({ name: 'LoginForm' })
 
@@ -161,9 +144,8 @@ const formLogin = ref()
 const { validForm } = useFormValid(formLogin)
 const { setLoginState, getLoginState } = useLoginState()
 const { currentRoute, push, resolve } = useRouter()
-const permissionStore = usePermissionStore()
 const redirect = ref<string>('')
-const loginLoading = ref(false)
+const { loginLoading, submit } = useLoginSubmission()
 const verify = ref()
 const captchaType = ref('blockPuzzle') // blockPuzzle 滑块 clickWord 点击文字 pictureWord 文字验证码
 
@@ -187,15 +169,9 @@ const loginData = reactive({
   }
 })
 
-const socialList = [
-  { icon: 'ant-design:wechat-filled', type: 30 },
-  { icon: 'ant-design:dingtalk-circle-filled', type: 20 },
-  { icon: 'ant-design:github-filled', type: 0 },
-  { icon: 'ant-design:alipay-circle-filled', type: 0 }
-]
-
 // 获取验证码
 const getCode = async () => {
+  if (loginLoading.value) return
   // 情况一，未开启：则直接登录
   if (loginData.captchaEnable === 'false') {
     await handleLogin({})
@@ -209,14 +185,16 @@ const getCode = async () => {
 const getTenantId = async () => {
   if (loginData.tenantEnable === 'true') {
     const res = await LoginApi.getTenantIdByName(loginData.loginForm.tenantName)
+    if (res == null) throw new Error(t('login.invalidTenantName'))
     authUtil.setTenantId(res)
   }
 }
 // 扫码登录与账号登录一样，先确定租户。
-const handleQrcodeLogin = async () => {
-  await getTenantId()
-  setLoginState(LoginStateEnum.QR_CODE)
-}
+const handleQrcodeLogin = () =>
+  submit(async () => {
+    await getTenantId()
+    setLoginState(LoginStateEnum.QR_CODE)
+  })
 // 记住我
 const getLoginFormCache = () => {
   const loginForm = authUtil.getLoginForm()
@@ -233,77 +211,50 @@ const getLoginFormCache = () => {
 // 根据域名，获得租户信息
 const getTenantByWebsite = async () => {
   if (loginData.tenantEnable === 'true') {
-    const website = location.host
-    const res = await LoginApi.getTenantByWebsite(website)
-    if (res) {
+    const tenant = loginData.loginForm.tenantName
+    const res = await LoginApi.getTenantByWebsite(location.host).catch(() => undefined)
+    if (res && getShow.value && !loginLoading.value && loginData.loginForm.tenantName === tenant) {
       loginData.loginForm.tenantName = res.name
       authUtil.setTenantId(res.id)
     }
   }
 }
-const loading = ref() // ElLoading.service 返回的实例
 // 登录
-const handleLogin = async (params: any) => {
-  loginLoading.value = true
-  try {
+const handleLogin = (params: any) =>
+  submit(async (showOverlay) => {
+    if (!(await validForm())) return
     await getTenantId()
-    const data = await validForm()
-    if (!data) {
-      return
-    }
     const loginDataLoginForm = { ...loginData.loginForm }
     loginDataLoginForm.captchaVerification = params.captchaVerification
     const res = await LoginApi.login(loginDataLoginForm)
     if (!res) {
       return
     }
-    loading.value = ElLoading.service({
-      lock: true,
-      text: '正在加载系统中...',
-      background: 'rgba(0, 0, 0, 0.7)'
-    })
+    showOverlay()
     if (loginDataLoginForm.rememberMe) {
       authUtil.setLoginForm(loginDataLoginForm)
     } else {
       authUtil.removeLoginForm()
     }
     authUtil.setToken(res)
-    if (!redirect.value) {
-      redirect.value = '/'
-    }
-    // 判断是否为SSO登录
-    if (redirect.value.indexOf('sso') !== -1) {
-      window.location.href = window.location.href.replace('/login?redirect=', '')
-    } else {
-      await push({ path: redirect.value || permissionStore.addRouters[0].path })
-    }
-  } finally {
-    loginLoading.value = false
-    loading.value.close()
-  }
-}
+    // 按完整站内路径回跳，保留 SSO 等页面的查询参数与锚点。
+    await push(redirect.value || '/')
+  })
 
 // 社交登录
-const doSocialLogin = async (type: number) => {
-  if (type === 0) {
-    message.error('此方式未配置')
-  } else {
-    loginLoading.value = true
+const doSocialLogin = (type: number) =>
+  submit(async () => {
     if (loginData.tenantEnable === 'true') {
-      // 尝试先通过 tenantName 获取租户
-      await getTenantId()
-      // 如果获取不到，则需要弹出提示，进行处理
-      if (!authUtil.getTenantId()) {
-        try {
-          const data = await message.prompt('请输入租户名称', t('common.reminder'))
-          if (data?.action !== 'confirm') throw 'cancel'
-          const res = await LoginApi.getTenantIdByName(data.value)
-          authUtil.setTenantId(res)
-        } catch (error) {
-          if (error === 'cancel') return
-        } finally {
-          loginLoading.value = false
+      if (loginData.loginForm.tenantName.trim()) await getTenantId()
+      if (!loginData.loginForm.tenantName.trim() || !authUtil.getTenantId()) {
+        const data = await message.prompt('请输入租户名称', t('common.reminder'))
+        if (data?.action !== 'confirm') return
+        const tenantId = await LoginApi.getTenantIdByName(data.value)
+        if (!tenantId) {
+          message.error(t('login.invalidTenantName'))
+          return
         }
+        authUtil.setTenantId(tenantId)
       }
     }
     // 计算 redirectUri
@@ -316,8 +267,7 @@ const doSocialLogin = async (type: number) => {
 
     // 进行跳转
     window.location.href = await LoginApi.socialAuthRedirect(type, encodeURIComponent(redirectUri))
-  }
-}
+  })
 watch(
   () => currentRoute.value,
   (route: RouteLocationNormalizedLoaded) => {
@@ -333,24 +283,15 @@ onMounted(() => {
 })
 </script>
 
-<style lang="scss" scoped>
-:deep(.anticon) {
-  &:hover {
-    color: var(--el-color-primary) !important;
-  }
+<style scoped>
+.social-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.login-code {
-  float: right;
-  width: 100%;
-  height: 38px;
-
-  img {
-    width: 100%;
-    height: auto;
-    max-width: 100px;
-    vertical-align: middle;
-    cursor: pointer;
-  }
+.social-options .el-button {
+  flex: 1;
+  margin: 0;
 }
 </style>

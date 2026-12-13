@@ -8,6 +8,7 @@ defineOptions({ name: 'ThemeSwitch' })
 const { getPrefixCls } = useDesign()
 
 const prefixCls = getPrefixCls('theme-switch')
+const { t } = useI18n()
 
 const Sun = useIcon({ icon: 'emojione-monotone:sun', color: '#fde047' })
 
@@ -29,6 +30,7 @@ const themeChange = (val: boolean) => {
 <template>
   <ElSwitch
     v-model="isDark"
+    :aria-label="t('setting.darkTheme')"
     :active-color="blackColor"
     :active-icon="Sun"
     :border-color="blackColor"

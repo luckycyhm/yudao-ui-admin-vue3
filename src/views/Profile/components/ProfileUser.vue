@@ -15,12 +15,12 @@
         <div class="pull-right">{{ userInfo?.mobile }}</div>
       </li>
       <li class="list-group-item">
-        <Icon class="mr-5px" icon="fontisto:email" />
+        <Icon class="mr-5px" icon="ep:message" />
         {{ t('profile.user.email') }}
         <div class="pull-right">{{ userInfo?.email }}</div>
       </li>
       <li class="list-group-item">
-        <Icon class="mr-5px" icon="carbon:tree-view-alt" />
+        <Icon class="mr-5px" icon="ep:office-building" />
         {{ t('profile.user.dept') }}
         <div v-if="userInfo?.dept" class="pull-right">{{ userInfo?.dept.name }}</div>
       </li>
@@ -32,7 +32,7 @@
         </div>
       </li>
       <li class="list-group-item">
-        <Icon class="mr-5px" icon="icon-park-outline:peoples" />
+        <Icon class="mr-5px" icon="ep:user-filled" />
         {{ t('profile.user.roles') }}
         <div v-if="userInfo?.roles" class="pull-right">
           {{ userInfo?.roles.map((role) => role.name).join(',') }}
@@ -105,6 +105,11 @@ onMounted(async () => {
 }
 
 .list-group-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 4px;
+  line-height: 1.6;
   padding: 11px 0;
   margin-bottom: -1px;
   font-size: 13px;
@@ -112,7 +117,13 @@ onMounted(async () => {
   border-bottom: 1px solid #e7eaec;
 }
 
+.list-group-item :deep(.el-icon) {
+  margin-top: 3px;
+}
+
 .pull-right {
-  float: right !important;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 </style>

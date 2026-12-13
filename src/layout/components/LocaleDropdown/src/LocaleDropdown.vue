@@ -9,6 +9,7 @@ defineOptions({ name: 'LocaleDropdown' })
 const { getPrefixCls } = useDesign()
 
 const prefixCls = getPrefixCls('locale-dropdown')
+const { t } = useI18n()
 
 defineProps({
   color: propTypes.string.def('')
@@ -34,13 +35,9 @@ const setLang = (lang: LocaleType) => {
 
 <template>
   <ElDropdown :class="prefixCls" trigger="click" @command="setLang">
-    <Icon
-      :class="$attrs.class"
-      :color="color"
-      :size="18"
-      class="cursor-pointer !p-0"
-      icon="ion:language-sharp"
-    />
+    <button type="button" :aria-label="t('setting.interfaceLanguage')" class="inline-flex cursor-pointer items-center justify-center border-none bg-transparent p-0">
+      <Icon :class="$attrs.class" :color="color" :size="18" icon="ion:language-sharp" />
+    </button>
     <template #dropdown>
       <ElDropdownMenu>
         <ElDropdownItem v-for="item in langMap" :key="item.lang" :command="item.lang">

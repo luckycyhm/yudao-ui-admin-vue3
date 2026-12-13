@@ -1,7 +1,8 @@
 <template>
-  <div class="user-info-head" @click="open()">
-    <el-avatar v-if="sourceValue" :src="sourceValue" alt="avatar" class="img-circle img-lg" />
-    <el-avatar v-if="!sourceValue" :src="avatar" alt="avatar" class="img-circle img-lg" />
+  <div class="user-info-head">
+    <button type="button" class="avatar-trigger" :aria-label="btnText || t('cropper.selectImage')" @click="open">
+      <el-avatar :src="sourceValue" :icon="UserFilled" alt="" class="img-circle img-lg" />
+    </button>
     <el-button v-if="showBtn" :class="`${prefixCls}-upload-btn`" @click="open()">
       {{ btnText ? btnText : t('cropper.selectImage') }}
     </el-button>
@@ -18,7 +19,7 @@ import { useDesign } from '@/hooks/web/useDesign'
 import { propTypes } from '@/utils/propTypes'
 import { useI18n } from 'vue-i18n'
 import CopperModal from './CopperModal.vue'
-import avatar from '@/assets/imgs/avatar.gif'
+import { UserFilled } from '@element-plus/icons-vue'
 
 defineOptions({ name: 'CropperAvatar' })
 
@@ -125,7 +126,22 @@ $prefix-cls: #{$namespace}--cropper-avatar;
   height: 120px;
 }
 
-.user-info-head:hover::after {
+.avatar-trigger {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.avatar-trigger:hover::after {
   position: absolute;
   inset: 0;
   font-size: 24px;

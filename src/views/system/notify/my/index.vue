@@ -1,6 +1,4 @@
 <template>
-  <doc-alert title="站内信配置" url="https://doc.iocoder.cn/notify/" />
-
   <ContentWrap>
     <!-- 搜索工作栏 -->
     <el-form
@@ -39,10 +37,13 @@
       <el-form-item>
         <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
         <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
-        <el-button @click="handleUpdateList">
-          <Icon icon="ep:reading" class="mr-5px" /> 标记已读
+        <el-button
+          :disabled="!selectedIds.length || loading || updating"
+          @click="handleUpdateList"
+        >
+          <Icon icon="ep:reading" class="mr-5px" /> 标记已读（已选 {{ selectedIds.length }} 条）
         </el-button>
-        <el-button @click="handleUpdateAll">
+        <el-button :disabled="loading || updating" @click="handleUpdateAll">
           <Icon icon="ep:reading" class="mr-5px" /> 全部已读
         </el-button>
       </el-form-item>
@@ -51,8 +52,12 @@
 
   <!-- 列表 -->
   <ContentWrap>
+    <div v-if="failed" role="alert" class="mb-12px">
+      站内信列表更新失败
+      <el-button type="primary" link @click="getList">重新读取</el-button>
+    </div>
     <el-table
-      v-loading="loading"
+      v-loading="loading || updating"
       :data="list"
       ref="tableRef"
       row-key="id"
@@ -116,6 +121,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useEmitt } from '@/hooks/web/useEmitt'
 import { DICT_TYPE, getBoolDictOptions } from '@/utils/dict'
 import { dateFormatter } from '@/utils/formatTime'
 import * as NotifyMessageApi from '@/api/system/notify/message'
@@ -125,9 +131,13 @@ defineOptions({ name: 'SystemMyNotify' })
 
 const message = useMessage() // 消息
 
-const loading = ref(true) // 列表的加载中
+const { emitter } = useEmitt()
+const loading = ref(true)
+const updating = shallowRef(false)
+const failed = shallowRef(false)
+let listRequest = 0
 const total = ref(0) // 列表的总页数
-const list = ref([]) // 列表的数据
+const list = ref<NotifyMessageApi.NotifyMessageVO[]>([])
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
@@ -140,18 +150,29 @@ const selectedIds = ref<number[]>([]) // 表格的选中 ID 数组
 
 /** 查询列表 */
 const getList = async () => {
+  const current = ++listRequest
   loading.value = true
+  failed.value = false
   try {
-    const data = await NotifyMessageApi.getMyNotifyMessagePage(queryParams)
+    const data = await NotifyMessageApi.getMyNotifyMessagePage({ ...queryParams })
+    if (current !== listRequest) return
     list.value = data.list
     total.value = data.total
+  } catch {
+    if (current === listRequest) {
+      failed.value = true
+      tableRef.value?.clearSelection()
+      list.value = []
+      total.value = 0
+    }
   } finally {
-    loading.value = false
+    if (current === listRequest) loading.value = false
   }
 }
 
 /** 搜索按钮操作 */
 const handleQuery = () => {
+  tableRef.value.clearSelection()
   queryParams.pageNo = 1
   getList()
 }
@@ -159,42 +180,48 @@ const handleQuery = () => {
 /** 重置按钮操作 */
 const resetQuery = () => {
   queryFormRef.value.resetFields()
-  tableRef.value.clearSelection()
   handleQuery()
 }
 
 /** 详情操作 */
 const detailRef = ref()
 const openDetail = (data: NotifyMessageApi.NotifyMessageVO) => {
-  if (!data.readStatus) {
-    handleReadOne(data.id)
-  }
   detailRef.value.open(data)
+  if (!data.readStatus) markRead([data.id], data)
 }
 
-/** 标记一条站内信已读 */
-const handleReadOne = async (id) => {
-  await NotifyMessageApi.updateNotifyMessageRead(id)
-  await getList()
-}
+const handleUpdateAll = () => markRead()
+const handleUpdateList = () => markRead([...selectedIds.value])
 
-/** 标记全部站内信已读 **/
-const handleUpdateAll = async () => {
-  await NotifyMessageApi.updateAllNotifyMessageRead()
-  message.success('全部已读成功！')
-  tableRef.value.clearSelection()
-  await getList()
-}
-
-/** 标记一些站内信已读 **/
-const handleUpdateList = async () => {
-  if (selectedIds.value.length === 0) {
-    return
+async function markRead(ids?: number[], single?: NotifyMessageApi.NotifyMessageVO) {
+  if (updating.value || loading.value || ids?.length === 0) return
+  updating.value = true
+  try {
+    const saved = ids
+      ? await NotifyMessageApi.updateNotifyMessageRead(ids)
+      : await NotifyMessageApi.updateAllNotifyMessageRead()
+    if (!saved) {
+      message.error('标记已读失败，请重试')
+      return
+    }
+    if (single) {
+      single.readStatus = true
+      tableRef.value?.toggleRowSelection(single, false)
+    } else {
+      tableRef.value?.clearSelection()
+      message.success(ids ? '已将所选站内信标记为已读' : '全部站内信已标记为已读')
+    }
+    emitter.emit('notify-message-read', undefined)
+    await getList()
+    if (single) {
+      const refreshed = list.value.find((item) => item.id === single.id)
+      if (refreshed) Object.assign(single, refreshed)
+    }
+  } catch {
+    // 写入失败由请求拦截器提示，保留勾选项供重试。
+  } finally {
+    updating.value = false
   }
-  await NotifyMessageApi.updateNotifyMessageRead(selectedIds.value)
-  message.success('批量已读成功！')
-  tableRef.value.clearSelection()
-  await getList()
 }
 
 /** 某一行，是否允许选中 */
@@ -204,11 +231,7 @@ const selectable = (row) => {
 
 /** 当表格选择项发生变化时会触发该事件  */
 const handleSelectionChange = (array: NotifyMessageApi.NotifyMessageVO[]) => {
-  selectedIds.value = []
-  if (!array) {
-    return
-  }
-  array.forEach((row) => selectedIds.value.push(row.id))
+  selectedIds.value = array.filter((row) => !row.readStatus).map((row) => row.id)
 }
 
 /** 初始化 **/

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { propTypes } from '@/utils/propTypes'
-import { Icon as IconifyIcon } from '@iconify/vue'
+import { Icon as IconifyIcon } from '@iconify/vue/offline'
 import { useDesign } from '@/hooks/web/useDesign'
 
 defineOptions({ name: 'Icon' })
@@ -39,10 +39,12 @@ const getSvgClass = computed(() => {
     </svg>
 
     <IconifyIcon
-      v-else
+      v-else-if="symbolId"
       :icon="symbolId"
       :class="getSvgClass"
       :style="{ fontSize: `${size}px`, color }"
-    />
+    >
+      <IconifyIcon icon="ep:grid" />
+    </IconifyIcon>
   </ElIcon>
 </template>

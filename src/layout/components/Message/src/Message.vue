@@ -1,6 +1,8 @@
 <script lang="ts" setup>
+import { Bell } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/formatTime'
 import * as NotifyMessageApi from '@/api/system/notify/message'
+import { useEmitt } from '@/hooks/web/useEmitt'
 import { useUserStoreWithOut } from '@/store/modules/user'
 import { propTypes } from '@/utils/propTypes'
 
@@ -12,152 +14,163 @@ defineProps({
 
 const { push } = useRouter()
 const userStore = useUserStoreWithOut()
-const activeName = ref('notice')
-const unreadCount = ref(0) // 未读消息数量
-const list = ref<any[]>([]) // 消息列表
+const unreadCount = shallowRef<number>()
+const countFailed = shallowRef(false)
+const list = shallowRef<NotifyMessageApi.NotifyMessageVO[]>([])
+const visible = shallowRef(false)
+const loading = shallowRef(false)
+const failed = shallowRef(false)
+let countRequest = 0
+let listRequest = 0
 let unreadCountTimer: ReturnType<typeof setInterval> | undefined
 
-// 获得消息列表
-const getList = async () => {
-  list.value = await NotifyMessageApi.getUnreadNotifyMessageList()
-  // 强制设置 unreadCount 为 0，避免小红点因为轮询太慢，不消除
-  unreadCount.value = 0
-}
-
-// 获得未读消息数
-const getUnreadCount = async () => {
-  NotifyMessageApi.getUnreadNotifyMessageCount().then((data) => {
-    unreadCount.value = data
-  })
-}
-
-// 跳转我的站内信
-const goMyList = () => {
-  push({
-    name: 'MyNotifyMessage'
-  })
-}
-
-// ========== 初始化 =========
-onMounted(() => {
-  // 首次加载小红点
-  getUnreadCount()
-  // 轮询刷新小红点
-  unreadCountTimer = setInterval(
-    () => {
-      if (userStore.getIsSetUser) {
-        getUnreadCount()
-      } else {
-        unreadCount.value = 0
-      }
-    },
-    1000 * 60 * 2
-  )
-})
-
-onBeforeUnmount(() => {
-  if (unreadCountTimer) {
-    clearInterval(unreadCountTimer)
-    unreadCountTimer = undefined
+async function getUnreadCount() {
+  if (!userStore.getIsSetUser) return
+  const current = ++countRequest
+  try {
+    const count = await NotifyMessageApi.getUnreadNotifyMessageCount()
+    if (current !== countRequest) return
+    if (!Number.isSafeInteger(count) || count < 0) {
+      countFailed.value = true
+      return
+    }
+    unreadCount.value = count
+    countFailed.value = false
+  } catch {
+    if (current === countRequest) countFailed.value = true
   }
+}
+
+async function getList() {
+  if (!userStore.getIsSetUser) return
+  const current = ++listRequest
+  loading.value = true
+  failed.value = false
+  try {
+    const data = await NotifyMessageApi.getUnreadNotifyMessageList()
+    if (current === listRequest) list.value = data
+  } catch {
+    if (current === listRequest) failed.value = true
+  } finally {
+    if (current === listRequest) loading.value = false
+  }
+}
+
+function goToInbox() {
+  visible.value = false
+  push({ name: 'MyNotifyMessage' })
+}
+
+function refresh() {
+  getUnreadCount()
+  if (visible.value) getList()
+}
+
+useEmitt({ name: 'notify-message-read', callback: refresh })
+watch(
+  () => userStore.getUser.id,
+  () => {
+    ++countRequest
+    ++listRequest
+    unreadCount.value = undefined
+    countFailed.value = false
+    list.value = []
+    failed.value = false
+    loading.value = false
+    refresh()
+  },
+  { immediate: true }
+)
+watch(visible, (open) => {
+  if (open) refresh()
 })
+onMounted(() => {
+  unreadCountTimer = setInterval(refresh, 1000 * 60 * 2)
+})
+onBeforeUnmount(() => clearInterval(unreadCountTimer))
 </script>
+
 <template>
   <div class="message">
-    <ElPopover :width="400" placement="bottom" trigger="click">
+    <ElPopover
+      v-model:visible="visible"
+      width="min(400px, 94vw)"
+      placement="bottom-end"
+      trigger="click"
+    >
       <template #reference>
-        <ElBadge :is-dot="unreadCount > 0" class="item">
-          <Icon :size="18" class="cursor-pointer" icon="ep:bell" :color="color" @click="getList" />
-        </ElBadge>
+        <button
+          class="message-trigger"
+          type="button"
+          :aria-label="unreadCount == null ? '我的站内信' : '我的站内信，未读 ' + unreadCount + ' 条'"
+        >
+          <ElBadge :value="unreadCount" :hidden="!unreadCount" :max="99">
+            <ElIcon :size="18" :color="color" aria-hidden="true"><Bell /></ElIcon>
+          </ElBadge>
+        </button>
       </template>
-      <ElTabs v-model="activeName">
-        <ElTabPane label="我的站内信" name="notice">
-          <el-scrollbar class="message-list">
-            <template v-for="item in list" :key="item.id">
-              <div class="message-item">
-                <img alt="" class="message-icon" src="@/assets/imgs/avatar.gif" />
-                <div class="message-content">
-                  <span class="message-title">
-                    {{ item.templateNickname }}：{{ item.templateContent }}
-                  </span>
-                  <span class="message-date">
-                    {{ formatDate(item.createTime) }}
-                  </span>
-                </div>
-              </div>
-            </template>
-          </el-scrollbar>
-        </ElTabPane>
-      </ElTabs>
-      <!-- 更多 -->
-      <div style="margin-top: 10px; text-align: right">
-        <el-button type="primary" @click="goMyList">
-          <Icon icon="ep:view" class="mr-1px" /> 查看全部
-        </el-button>
+      <strong>未读站内信</strong>
+      <div v-if="countFailed || failed" role="alert" class="message-error">
+        {{ failed ? '未读列表读取失败' : '未读数更新失败' }}
+        <el-button type="primary" link @click="refresh">重试</el-button>
+      </div>
+      <p v-if="loading" role="status">正在读取站内信…</p>
+      <template v-else-if="!failed">
+        <p v-if="!list.length">暂无未读站内信</p>
+        <el-scrollbar v-else max-height="min(400px, 55vh)">
+          <div v-for="item in list" :key="item.id" class="message-item">
+            <span>{{ item.templateNickname }}：{{ item.templateContent }}</span>
+            <small>{{ formatDate(item.createTime) }}</small>
+          </div>
+        </el-scrollbar>
+      </template>
+      <div class="message-footer">
+        <el-button type="primary" @click="goToInbox">查看全部</el-button>
       </div>
     </ElPopover>
   </div>
 </template>
-<style lang="scss" scoped>
-// 铃铛对齐修复：
-// DOM 链路 div.message > ElPopover > ElBadge(inline-block) > Icon
-// 默认 ElBadge 是 inline-block，在父 flex 容器里按 baseline 对齐，导致图标比其他 ElIcon 视觉偏下 1-2px
-// 解法：让 .message 本身变 flex-center 容器，且穿透设置内部 .el-badge 也为 flex-center
-// 这样从父到子整条链路都走几何中心对齐，不再受 inline-block baseline 影响
-.message {
+
+<style scoped>
+.message,
+.message-trigger,
+.message-trigger :deep(.el-badge) {
   display: flex;
   align-items: center;
+}
+
+.message,
+.message-trigger {
   height: 100%;
-
-  :deep(.el-badge) {
-    display: flex;
-    align-items: center;
-  }
 }
 
-.message-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 260px;
-  line-height: 45px;
+.message-trigger {
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: none;
 }
 
-.message-list {
+.message-item {
   display: flex;
-  height: 400px;
   flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
 
-  .message-item {
-    display: flex;
-    align-items: center;
-    padding: 20px 0;
-    border-bottom: 1px solid var(--el-border-color-light);
+.message-item small {
+  color: var(--el-text-color-regular);
+}
 
-    &:last-child {
-      border: none;
-    }
+.message-error {
+  margin-top: 8px;
+  color: var(--el-color-danger);
+}
 
-    .message-icon {
-      width: 40px;
-      height: 40px;
-      margin: 0 20px 0 5px;
-    }
-
-    .message-content {
-      display: flex;
-      flex-direction: column;
-
-      .message-title {
-        margin-bottom: 5px;
-      }
-
-      .message-date {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
-      }
-    }
-  }
+.message-footer {
+  margin-top: 12px;
+  text-align: right;
 }
 </style>

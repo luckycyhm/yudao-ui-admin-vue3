@@ -1,4 +1,13 @@
 import type { RouterHistory } from 'vue-router'
+import { SystemUserSocialTypeEnum } from '@/utils/constants'
+
+const enabledTypes = new Set(
+  (import.meta.env.VITE_APP_SOCIAL_TYPES || '').split(',').map((value) => value.trim())
+)
+
+export const enabledSocialProviders = Object.values(SystemUserSocialTypeEnum).filter((provider) =>
+  enabledTypes.has(String(provider.type))
+)
 
 /** 第三方登录回调时，记录 hash 路由的目标路由的参数名 */
 const SOCIAL_ROUTE_KEY = 'socialRoute'

@@ -89,18 +89,16 @@
         @success="handleRegister"
       />
     </el-row>
-    <el-button class="w-full" @click="handleBackLogin()">{{ t('login.hasUser') }}</el-button>
+    <el-button class="w-full" :disabled="loginLoading" @click="handleBackLogin()">{{ t('login.hasUser') }}</el-button>
   </el-form>
 </template>
 <script lang="ts" setup>
-import { ElLoading } from 'element-plus'
 import LoginFormTitle from './LoginFormTitle.vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useIcon } from '@/hooks/web/useIcon'
 import * as authUtil from '@/utils/auth'
-import { usePermissionStore } from '@/store/modules/permission'
 import * as LoginApi from '@/api/login'
-import { LoginStateEnum, useLoginState, useFormValid } from './useLogin'
+import { LoginStateEnum, useLoginState, useFormValid, useLoginSubmission } from './useLogin'
 
 defineOptions({ name: 'RegisterForm' })
 
@@ -112,9 +110,8 @@ const formLogin = ref()
 const { validForm } = useFormValid(formLogin)
 const { handleBackLogin, getLoginState } = useLoginState()
 const { currentRoute, push } = useRouter()
-const permissionStore = usePermissionStore()
 const redirect = ref<string>('')
-const loginLoading = ref(false)
+const { loginLoading, submit } = useLoginSubmission()
 const verify = ref()
 const captchaType = ref('blockPuzzle') // blockPuzzle 滑块 clickWord 点击文字 pictureWord 文字验证码
 
@@ -166,55 +163,35 @@ const registerData = reactive({
   }
 })
 
-const loading = ref() // ElLoading.service 返回的实例
 // 提交注册
-const handleRegister = async (params: any) => {
-  loading.value = true
-  try {
-    if (registerData.tenantEnable) {
+const handleRegister = (params: any) =>
+  submit(async (showOverlay) => {
+    if (!(await validForm())) return
+    if (registerData.tenantEnable === 'true') {
       await getTenantId()
       registerData.registerForm.tenantId = authUtil.getTenantId()
     }
 
-    if (registerData.captchaEnable) {
+    if (registerData.captchaEnable === 'true') {
       registerData.registerForm.captchaVerification = params.captchaVerification
-    }
-
-    const data = await validForm()
-    if (!data) {
-      return
     }
 
     const res = await LoginApi.register(registerData.registerForm)
     if (!res) {
       return
     }
-    loading.value = ElLoading.service({
-      lock: true,
-      text: '正在加载系统中...',
-      background: 'rgba(0, 0, 0, 0.7)'
-    })
+    showOverlay()
 
     authUtil.removeLoginForm()
 
     authUtil.setToken(res)
-    if (!redirect.value) {
-      redirect.value = '/'
-    }
-    // 判断是否为SSO登录
-    if (redirect.value.indexOf('sso') !== -1) {
-      window.location.href = window.location.href.replace('/login?redirect=', '')
-    } else {
-      push({ path: redirect.value || permissionStore.addRouters[0].path })
-    }
-  } finally {
-    loginLoading.value = false
-    loading.value.close()
-  }
-}
+    // 按完整站内路径回跳，保留 SSO 等页面的查询参数与锚点。
+    await push(redirect.value || '/')
+  })
 
 // 获取验证码
 const getCode = async () => {
+  if (loginLoading.value) return
   // 情况一，未开启：则直接注册
   if (registerData.captchaEnable === 'false') {
     await handleRegister({})
@@ -229,6 +206,7 @@ const getCode = async () => {
 const getTenantId = async () => {
   if (registerData.tenantEnable === 'true') {
     const res = await LoginApi.getTenantIdByName(registerData.registerForm.tenantName)
+    if (res == null) throw new Error(t('login.invalidTenantName'))
     authUtil.setTenantId(res)
   }
 }
@@ -236,9 +214,9 @@ const getTenantId = async () => {
 // 根据域名，获得租户信息
 const getTenantByWebsite = async () => {
   if (registerData.tenantEnable === 'true') {
-    const website = location.host
-    const res = await LoginApi.getTenantByWebsite(website)
-    if (res) {
+    const tenant = registerData.registerForm.tenantName
+    const res = await LoginApi.getTenantByWebsite(location.host).catch(() => undefined)
+    if (res && getShow.value && !loginLoading.value && registerData.registerForm.tenantName === tenant) {
       registerData.registerForm.tenantName = res.name
       authUtil.setTenantId(res.id)
     }
@@ -254,30 +232,7 @@ watch(
     immediate: true
   }
 )
-onMounted(() => {
-  // getCookie()
-  getTenantByWebsite()
-})
+watch(getShow, (visible) => {
+  if (visible) getTenantByWebsite()
+}, { immediate: true })
 </script>
-
-<style lang="scss" scoped>
-:deep(.anticon) {
-  &:hover {
-    color: var(--el-color-primary) !important;
-  }
-}
-
-.login-code {
-  float: right;
-  width: 100%;
-  height: 38px;
-
-  img {
-    width: 100%;
-    height: auto;
-    max-width: 100px;
-    vertical-align: middle;
-    cursor: pointer;
-  }
-}
-</style>

@@ -56,20 +56,18 @@
                 :prefix-icon="iconCircleCheck"
               >
                 <template #append>
-                  <span
+                  <el-button
                     v-if="mobileCodeTimer <= 0"
-                    class="getMobileCode"
-                    style="cursor: pointer"
+                    :disabled="loginLoading"
                     @click="getCode"
                   >
                     {{ t('login.getSmsCode') }}
-                  </span>
-                  <span v-if="mobileCodeTimer > 0" class="getMobileCode" style="cursor: pointer">
+                  </el-button>
+                  <span v-else>
                     {{ mobileCodeTimer }}秒后可重新获取
                   </span>
                 </template>
               </el-input>
-              <!-- </el-button> -->
             </el-col>
           </el-row>
         </el-form-item>
@@ -104,7 +102,7 @@
       </el-col>
       <el-col :span="24" class="px-10px">
         <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" @click="handleBackLogin()">
+          <el-button :disabled="loginLoading" class="w-full" @click="handleBackLogin()">
             {{ t('login.backLogin') }}
           </el-button>
         </el-form-item>
@@ -113,14 +111,11 @@
   </el-form>
 </template>
 <script lang="ts" setup>
-import type { RouteLocationNormalizedLoaded } from 'vue-router'
-
 import { useIcon } from '@/hooks/web/useIcon'
 
 import { sendSmsCode, smsResetPassword } from '@/api/login'
 import LoginFormTitle from './LoginFormTitle.vue'
-import { LoginStateEnum, useFormValid, useLoginState } from './useLogin'
-import { ElLoading } from 'element-plus'
+import { LoginStateEnum, useFormValid, useLoginState, useLoginSubmission } from './useLogin'
 import * as authUtil from '@/utils/auth'
 import * as LoginApi from '@/api/login'
 defineOptions({ name: 'ForgetPasswordForm' })
@@ -128,9 +123,8 @@ const verify = ref()
 
 const { t } = useI18n()
 const message = useMessage()
-const { currentRoute } = useRouter()
 const formSmsResetPassword = ref()
-const loginLoading = ref(false)
+const { loginLoading, submit } = useLoginSubmission()
 const iconHouse = useIcon({ icon: 'ep:house' })
 const iconCellphone = useIcon({ icon: 'ep:cellphone' })
 const iconCircleCheck = useIcon({ icon: 'ep:circle-check' })
@@ -183,10 +177,10 @@ const smsVO = reactive({
   scene: 23
 })
 const mobileCodeTimer = ref(0)
-const redirect = ref<string>('')
 
 // 获取验证码
 const getCode = async () => {
+  if (loginLoading.value) return
   // 情况一，未开启：则直接发送验证码
   if (resetPasswordData.captchaEnable === 'false') {
     await getSmsCode({})
@@ -197,10 +191,8 @@ const getCode = async () => {
   }
 }
 
-const getSmsCode = async (params) => {
-  if (resetPasswordData.tenantEnable === 'true') {
-    await getTenantId()
-  }
+const getSmsCode = (params) => submit(async () => {
+  await getTenantId()
   smsVO.captchaVerification = params.captchaVerification
   smsVO.mobile = resetPasswordData.mobile
   await sendSmsCode(smsVO).then(async () => {
@@ -214,58 +206,25 @@ const getSmsCode = async (params) => {
       }
     }, 1000)
   })
-}
-watch(
-  () => currentRoute.value,
-  (route: RouteLocationNormalizedLoaded) => {
-    redirect.value = route?.query?.redirect as string
-  },
-  {
-    immediate: true
-  }
-)
+})
 
 const getTenantId = async () => {
   if (resetPasswordData.tenantEnable === 'true') {
     const res = await LoginApi.getTenantIdByName(resetPasswordData.tenantName)
     if (res == null) {
-      message.error(t('login.invalidTenantName'))
-      throw t('login.invalidTenantName')
+      throw new Error(t('login.invalidTenantName'))
     }
     authUtil.setTenantId(res)
   }
 }
 
 // 重置密码
-const resetPassword = async () => {
-  const data = await validForm()
-  if (!data) return
-  await getTenantId()
-  loginLoading.value = true
-  await smsResetPassword(resetPasswordData)
-    .then(async () => {
-      message.success(t('login.resetPasswordSuccess'))
-      setLoginState(LoginStateEnum.LOGIN)
-    })
-    .catch(() => {})
-    .finally(() => {
-      loginLoading.value = false
-      setTimeout(() => {
-        const loadingInstance = ElLoading.service()
-        loadingInstance.close()
-      }, 400)
-    })
-}
+const resetPassword = () =>
+  submit(async () => {
+    if (!(await validForm())) return
+    await getTenantId()
+    await smsResetPassword(resetPasswordData)
+    message.success(t('login.resetPasswordSuccess'))
+    setLoginState(LoginStateEnum.LOGIN)
+  })
 </script>
-
-<style lang="scss" scoped>
-:deep(.anticon) {
-  &:hover {
-    color: var(--el-color-primary) !important;
-  }
-}
-
-.smsbtn {
-  margin-top: 33px;
-}
-</style>

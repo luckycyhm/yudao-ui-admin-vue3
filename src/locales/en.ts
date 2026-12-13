@@ -79,6 +79,8 @@ export default {
   setting: {
     projectSetting: 'Project setting',
     theme: 'Theme',
+    darkTheme: 'Dark theme',
+    interfaceLanguage: 'Interface language',
     layout: 'Layout',
     systemTheme: 'System theme',
     menuTheme: 'Menu theme',
@@ -120,8 +122,8 @@ export default {
     small: 'Small'
   },
   login: {
-    welcome: 'Welcome to the system',
-    message: 'Backstage management system',
+    welcome: 'Caiyi Operations',
+    message: 'For help with your account or permissions, contact your administrator.',
     tenantname: 'TenantName',
     username: 'Username',
     password: 'Password',

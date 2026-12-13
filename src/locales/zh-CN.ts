@@ -79,6 +79,8 @@ export default {
   setting: {
     projectSetting: '项目配置',
     theme: '主题',
+    darkTheme: '深色主题',
+    interfaceLanguage: '界面语言',
     layout: '布局',
     systemTheme: '系统主题',
     menuTheme: '菜单主题',
@@ -121,8 +123,8 @@ export default {
     small: '小'
   },
   login: {
-    welcome: '欢迎使用本系统',
-    message: '开箱即用的中后台管理系统',
+    welcome: '彩易运营后台',
+    message: '运营账号或权限有问题，请联系管理员。',
     tenantname: '租户名称',
     username: '用户名',
     password: '密码',
