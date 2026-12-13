@@ -8,6 +8,14 @@ const error = ref('')
 const days = ref<1 | 7 | 30>(7)
 const channel = ref('')
 const summary = ref<ConversionSummary>()
+const retention = computed(() => {
+  const report = summary.value
+  if (!report) return []
+  return [
+    { label: '次日复访', ...report.nextDayRetention },
+    { label: '第七日复访', ...report.seventhDayRetention }
+  ]
+})
 
 const rate = (value: number, total: number) =>
   total > 0 ? ((value * 100) / total).toFixed(1) + '%' : '—'
@@ -133,6 +141,26 @@ function toggle() {
             </dl>
             <p v-else>本期没有登录后阅读的会员，无法计算回访占比。</p>
           </template>
+          <h4>首次阅读后有多少人回来</h4>
+          <p class="conversion-note">
+            只统计截至昨天已结束的复访日。会员须在同一渠道以登录身份再次阅读，同一次访问跨日刷新不计。
+          </p>
+          <dl class="conversion-stages" aria-label="首读后的会员复访">
+            <div v-for="item in retention" :key="item.label">
+              <dt>{{ item.label }}</dt>
+              <dd>{{ rate(item.returned, item.eligible) }}</dd>
+              <span v-if="item.eligible">
+                {{ item.eligible.toLocaleString() }} 人已满观察期，{{ item.returned.toLocaleString() }} 人复访
+              </span>
+              <span v-else>暂无已满观察期的会员</span>
+              <span class="first-read-range">
+                首读日 {{ item.firstReadFrom }}
+                <template v-if="item.firstReadFrom !== item.firstReadThrough">
+                  至 {{ item.firstReadThrough }}
+                </template>
+              </span>
+            </div>
+          </dl>
           <h4>全站会员订单</h4>
           <p class="conversion-note">
             仅按上方日期统计，不随渠道筛选变化。订单没有渠道归属，无法计算渠道付费率。
@@ -197,6 +225,10 @@ function toggle() {
   padding: 16px;
   background: var(--el-fill-color-light);
   border-radius: 6px;
+}
+.first-read-range {
+  display: block;
+  margin-top: 4px;
 }
 .conversion-stages dd {
   margin: 6px 0;

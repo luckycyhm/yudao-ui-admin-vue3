@@ -1,5 +1,12 @@
 import request from '@/config/axios'
 
+export interface ReaderRetention {
+  firstReadFrom: string
+  firstReadThrough: string
+  eligible: number
+  returned: number
+}
+
 export interface ConversionSummary {
   fromDate: string
   asOf: string
@@ -12,6 +19,8 @@ export interface ConversionSummary {
   uses: number
   identifiedMembers: number
   returningMembers: number
+  nextDayRetention: ReaderRetention
+  seventhDayRetention: ReaderRetention
   sitePaidOrders: number
   siteRenewalOrders: number
 }

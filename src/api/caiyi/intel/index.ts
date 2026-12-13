@@ -166,6 +166,15 @@ export interface ModelStatus {
 }
 
 export const getModel = (): Promise<ModelStatus> => request.get({ url: '/caiyi/intel/model' })
+export interface ModelRequestSummary {
+  requests: number
+  completed: number
+  pending: number
+  failed: number
+  repeatedFailures: number
+  recovered: number
+}
+
 export interface ModelTask {
   id: string
   reportId: string
@@ -208,7 +217,7 @@ export const getModelTaskPage = (params: {
   state?: string
   kind?: string
   reportId?: string
-}): Promise<{ list: ModelTask[]; total: number }> =>
+}): Promise<{ list: ModelTask[]; total: number; requestSummary: ModelRequestSummary }> =>
   request.get({ url: '/caiyi/intel/model/tasks/page', params })
 export const getModelTask = (id: string): Promise<ModelTaskDetail> =>
   request.get({ url: '/caiyi/intel/model/tasks/detail', params: { id } })

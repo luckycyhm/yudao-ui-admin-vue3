@@ -13,6 +13,7 @@ const states: Record<string, string> = {
 const query = reactive({ pageNo: 1, pageSize: 20, state: '', kind: '', reportId: '' })
 const rows = ref<IntelApi.ModelTask[]>([])
 const total = ref(0)
+const summary = ref<IntelApi.ModelRequestSummary>()
 const loading = ref(false)
 const pageError = ref('')
 const visible = ref(false)
@@ -53,10 +54,12 @@ const refresh = async () => {
     if (current !== listRead) return
     rows.value = page.list
     total.value = page.total
+    summary.value = page.requestSummary
   } catch {
     if (current !== listRead) return
     rows.value = []
     total.value = 0
+    summary.value = undefined
     pageError.value = '读取任务失败。筛选条件已保留，请重新查询。'
   } finally {
     if (current === listRead) loading.value = false
@@ -136,6 +139,22 @@ defineExpose({ refresh })
     <el-form-item><el-button type="primary" native-type="submit">查询</el-button></el-form-item>
   </el-form>
   <el-alert v-if="pageError" :title="pageError" type="error" :closable="false" />
+  <section v-if="summary?.requests" class="request-outcomes" aria-label="用户请求结果" :aria-busy="loading">
+    <p role="status">
+      筛选命中 <b>{{ total.toLocaleString() }}</b> 次执行，涉及
+      <b>{{ summary.requests.toLocaleString() }}</b> 个用户请求
+    </p>
+    <dl>
+      <div><dt>已完成</dt><dd>{{ summary.completed.toLocaleString() }}</dd></div>
+      <div><dt>等待或处理中</dt><dd>{{ summary.pending.toLocaleString() }}</dd></div>
+      <div><dt>仍失败</dt><dd>{{ summary.failed.toLocaleString() }}</dd></div>
+      <div><dt>失败过两次及以上</dt><dd>{{ summary.repeatedFailures.toLocaleString() }}</dd></div>
+      <div><dt>失败后已完成</dt><dd>{{ summary.recovered.toLocaleString() }}</dd></div>
+    </dl>
+    <p class="outcome-note">
+      按用户请求合并重试，统计所有符合筛选的请求及其后续结果。同一请求可以多次失败后完成。
+    </p>
+  </section>
   <el-table :data="rows" v-loading="loading" :empty-text="pageError ? '暂时无法读取' : '没有符合条件的任务'">
     <el-table-column label="发起时间（北京时间）" width="182">
       <template #default="{ row }">{{ fmt(row.createdAt) }}</template>
@@ -298,6 +317,33 @@ defineExpose({ refresh })
   </el-dialog>
 </template>
 <style scoped>
+.request-outcomes {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
+}
+.request-outcomes p {
+  margin: 0;
+  line-height: 1.6;
+}
+.request-outcomes dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.request-outcomes dt,
+.outcome-note {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+.request-outcomes dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .task-json {
   max-height: 460px;
   overflow: auto;
