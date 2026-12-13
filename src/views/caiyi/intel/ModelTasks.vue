@@ -2,6 +2,7 @@
 import * as IntelApi from '@/api/caiyi/intel'
 import { ElMessageBox } from 'element-plus'
 import { beijingTime } from '../beijingTime'
+const emit = defineEmits<{ (event: 'recovery-submitted'): void }>()
 const message = useMessage()
 const states: Record<string, string> = {
   QUEUED: '等待处理',
@@ -108,6 +109,8 @@ const retry = async () => {
     attempt.canRetry = false
   } finally {
     retrying.value = false
+    // 即使提交回执丢失也只重新读取用量，不能重复发起恢复。
+    emit('recovery-submitted')
   }
 }
 onMounted(refresh)

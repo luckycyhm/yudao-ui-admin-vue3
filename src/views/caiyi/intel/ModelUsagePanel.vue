@@ -28,19 +28,22 @@ const budget = computed(() => {
 })
 const count = (n: number) => n.toLocaleString('zh-CN')
 
+let latestRead = 0
 async function refresh(withTasks = false) {
-  if (loading.value) return
+  const read = ++latestRead
   loading.value = true
   try {
-    model.value = await getModel()
+    const snapshot = await getModel()
+    if (read !== latestRead) return
+    model.value = snapshot
     readAt.value = beijingTime(Date.now())
     failed.value = false
   } catch {
-    failed.value = true
+    if (read === latestRead) failed.value = true
   } finally {
-    loading.value = false
+    if (read === latestRead) loading.value = false
   }
-  if (withTasks) await tasks.value?.refresh()
+  if (withTasks && read === latestRead) await tasks.value?.refresh()
 }
 
 onMounted(() => refresh())
@@ -99,7 +102,7 @@ onMounted(() => refresh())
       </details>
     </template>
   </section>
-  <ModelTasks v-if="canReadTasks" ref="tasks" />
+  <ModelTasks v-if="canReadTasks" ref="tasks" @recovery-submitted="refresh()" />
   <p v-else>当前账号可查看汇总，任务明细需要运营查询权限。</p>
 </template>
 
