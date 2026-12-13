@@ -26,7 +26,7 @@ export interface MonitorOverview {
   }
   gate: {
     outcomeCounts?: Record<string, number>
-    rules?: any[]
+    rules?: { ruleId: string; mode: string; trippedAt: string | null }[]
     openQuarantine?: number
     error?: string
   }
@@ -91,6 +91,15 @@ export interface ExpectationCheck {
   detail: string
 }
 
+export interface MonitorScan extends MonitorFields, MonitorErrors {
+  generatedAt: string
+  database: MonitorOverview['database']
+  gate: MonitorOverview['gate']
+  channelSummary: MonitorOverview['channels']
+  channels: ChannelHealth[]
+  expectations: ExpectationCheck[]
+}
+
 export const getMonitorOverview = (): Promise<MonitorOverview> =>
   request.get({ url: '/caiyi/monitor/overview' })
 export const getMonitorChannels = (): Promise<ChannelHealth[]> =>
@@ -101,5 +110,5 @@ export const getMonitorErrors = (limit = 50): Promise<MonitorErrors> =>
   request.get({ url: '/caiyi/monitor/errors', params: { limit } })
 export const getErrorCodes = (): Promise<ErrorCodeDef[]> =>
   request.get({ url: '/caiyi/monitor/error-codes' })
-export const getMonitorScan = (): Promise<Record<string, any>> =>
+export const getMonitorScan = (): Promise<MonitorScan> =>
   request.get({ url: '/caiyi/monitor/scan' })
