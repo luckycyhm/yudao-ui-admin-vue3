@@ -1,5 +1,23 @@
 import request from '@/config/axios'
 
+export interface ConversionSummary {
+  fromDate: string
+  asOf: string
+  channel: string | null
+  reads: number
+  clicks: number
+  registrations: number
+  logins: number
+  usesAfterClick: number
+  uses: number
+}
+
+export const getConversionSummary = (params: {
+  days: 1 | 7 | 30
+  channel?: string
+}): Promise<ConversionSummary> =>
+  request.get({ url: '/caiyi/ops/conversion-summary', params })
+
 export type CalculationRecordKind = 'CALCULATION' | 'OPTIMIZATION' | 'REDUCTION'
 export interface CalculationRecord {
   kind: CalculationRecordKind

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as OpsApi from '@/api/caiyi/ops'
 import CalculationRecords from './CalculationRecords.vue'
+import ChannelConversion from './ChannelConversion.vue'
 import OpsClientPreview from './OpsClientPreview.vue'
 
 defineOptions({ name: 'CaiyiOps' })
@@ -297,6 +298,7 @@ onMounted(() => {
       @pagination="getList"
     />
   </ContentWrap>
+  <ChannelConversion />
   <CalculationRecords />
 
   <Dialog v-model="formVisible" :title="formData.id ? '编辑内容' : '新增内容'" width="600">
