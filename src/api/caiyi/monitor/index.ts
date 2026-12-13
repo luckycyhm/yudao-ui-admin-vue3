@@ -4,12 +4,14 @@ export interface ChannelHealth {
   source: string
   status: 'HEALTHY' | 'DEGRADED' | 'FAILING' | 'STALE' | 'NOT_COLLECTED'
   totalRuns: number
+  totalFailed: number
   recentRuns: number
   recentSuccess: number
   recentFailed: number
   successRate: number | null
   lastRunAt: string | null
   lastSuccessAt: string | null
+  lastPublishedAt: string | null
   lastFailedAt: string | null
   lastErrorCode: string | null
   lastErrorSeverity: string | null
@@ -18,10 +20,12 @@ export interface ChannelHealth {
 
 export interface MonitorOverview {
   generatedAt: string
+  channelRows: ChannelHealth[]
   schedule: ExpectationCheck
   database: { reachable: boolean; canonicalTables?: number; error?: string }
   channels: {
     totalChannels: number
+    failedRuns: number
     byStatus: Record<string, number>
     failing: string[]
   }
@@ -31,7 +35,6 @@ export interface MonitorOverview {
     openQuarantine?: number
     error?: string
   }
-  runErrorCodeCounts: Record<string, number>
 }
 
 export interface FieldCoverage {
@@ -109,8 +112,6 @@ export interface MonitorScan extends MonitorFields, MonitorErrors {
 
 export const getMonitorOverview = (): Promise<MonitorOverview> =>
   request.get({ url: '/caiyi/monitor/overview' })
-export const getMonitorChannels = (): Promise<ChannelHealth[]> =>
-  request.get({ url: '/caiyi/monitor/channels' })
 export const getMonitorFields = (): Promise<MonitorFields> =>
   request.get({ url: '/caiyi/monitor/fields' })
 export const getMonitorErrors = (limit = 50): Promise<MonitorErrors> =>
