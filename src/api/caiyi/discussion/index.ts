@@ -44,6 +44,8 @@ export interface FeedbackVO {
   id: string
   ownerId: string
   body: string
+  category: string | null
+  attachment: { name: string; url: string } | null
   reportId: string | null
   reportVersion: number | null
   fixtureId: string | null
@@ -73,6 +75,7 @@ export const feedbackPage = (params: {
 export const feedbackDetail = (id: string): Promise<FeedbackDetail> =>
   request.get({ url: '/caiyi/discussion/feedback/detail', params: { id } })
 export const handleFeedback = (data: {
+  expectedRevision: number
   correctionId?: number
   id: string
   state: 'PROCESSING' | 'RESOLVED'
