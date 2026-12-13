@@ -73,7 +73,15 @@
           <span class="stat-sub" aria-live="polite">{{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }} · 部分完成单独计数，可与成功、失败并存。最近运行和最近成功可追溯到更早时间。</span>
         </div>
         <el-table :data="filteredChannels" v-loading="pending.has('概览') && !overview" :empty-text="overview ? '没有符合条件的渠道' : '尚无渠道数据'" border size="small" max-height="560">
-          <el-table-column label="渠道" prop="source" min-width="200" show-overflow-tooltip />
+          <el-table-column label="渠道" min-width="200">
+            <template #default="{ row }">
+              <button
+                type="button" class="stat-link channel-link"
+                :aria-label="'查看渠道详情 ' + row.source"
+                @click="selectedChannel = row"
+              >{{ row.source }}</button>
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="110">
             <template #default="{ row }">
               <el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
@@ -104,9 +112,15 @@
           </el-table-column>
           <el-table-column label="历史最近错误" width="180">
             <template #default="{ row }">
-              <el-tooltip v-if="row.lastErrorCode" :content="row.lastErrorMessage || ''" placement="top">
-                <el-tag :type="severityType(row.lastErrorSeverity)" size="small">{{ row.lastErrorCode }}</el-tag>
-              </el-tooltip>
+              <button
+                v-if="row.lastErrorCode || row.lastErrorMessage" type="button" class="stat-link channel-link"
+                :aria-label="'查看 ' + row.source + ' 的历史最近错误'"
+                @click="selectedChannel = row"
+              >
+                <span :class="{ 'text-danger': severityType(row.lastErrorSeverity) === 'danger' }">
+                  {{ row.lastErrorCode || '查看详情' }}
+                </span>
+              </button>
               <span v-else>—</span>
             </template>
           </el-table-column>
@@ -142,7 +156,7 @@
         </el-table>
 
         <el-row :gutter="12" class="mt-12px">
-          <el-col :span="12">
+          <el-col :xs="24" :sm="24" :md="12" class="field-table">
             <el-divider content-position="left">关口按来源贡献</el-divider>
             <el-table :data="fields?.canonicalBySource ?? []" border size="small">
               <el-table-column label="来源" prop="source" min-width="140" />
@@ -151,7 +165,7 @@
               <el-table-column label="属性" prop="attributes" width="90" align="right" />
             </el-table>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="24" :md="12" class="field-table">
             <el-divider content-position="left">当前报价按市场</el-divider>
             <el-table :data="fields?.quoteCurrentByMarket ?? []" border size="small">
               <el-table-column label="市场" prop="market" min-width="160" />
@@ -212,7 +226,7 @@
             </template>
           </el-table-column>
           <el-table-column label="含义" prop="title" min-width="180" />
-          <el-table-column label="修复建议" prop="remediation" min-width="320" show-overflow-tooltip />
+          <el-table-column label="修复建议" prop="remediation" min-width="320" />
         </el-table>
       </el-tab-pane>
 
@@ -244,6 +258,22 @@
         </template>
       </el-tab-pane>
     </el-tabs>
+    <el-dialog
+      title="渠道详情与历史最近错误"
+      width="min(580px, 94vw)"
+      :model-value="!!selectedChannel"
+      @close="selectedChannel = undefined"
+    >
+      <dl v-if="selectedChannel" class="error-facts">
+        <dt>渠道</dt><dd>{{ selectedChannel.source }}</dd>
+        <dt>状态</dt><dd>{{ statusLabel(selectedChannel.status) }}</dd>
+        <dt>最近运行</dt><dd>{{ fmt(selectedChannel.lastRunAt) }}（北京时间）</dd>
+        <dt>最近成功</dt><dd>{{ fmt(selectedChannel.lastSuccessAt) }}（北京时间）</dd>
+        <dt>最近失败</dt><dd>{{ fmt(selectedChannel.lastFailedAt) }}（北京时间）</dd>
+        <dt>错误码</dt><dd>{{ selectedChannel.lastErrorCode || '—' }}</dd>
+        <dt>错误详情</dt><dd>{{ selectedChannel.lastErrorMessage || '暂无错误说明' }}</dd>
+      </dl>
+    </el-dialog>
     <el-dialog
       title="错误详情与处理建议"
       width="min(580px, 94vw)"
@@ -285,6 +315,7 @@ const partialChannels = computed(() => channels.value.filter(row => row.recentPa
 const fields = ref<MonitorApi.MonitorFields>()
 const errors = ref<MonitorApi.MonitorErrors>()
 const selectedError = ref<MonitorApi.ErrorEntry>()
+const selectedChannel = shallowRef<MonitorApi.ChannelHealth>()
 const errorCodes = ref<MonitorApi.ErrorCodeDef[]>([])
 const scan = ref<MonitorApi.MonitorScan>()
 const channelFilter = ref('ALL')
@@ -438,5 +469,12 @@ const runScan = async () => {
 .stat-value { font-size: 24px; font-weight: 650; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .stat-link { appearance: none; color: var(--el-color-primary-dark-2); background: transparent; padding: 0; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .stat-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.channel-link { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.field-table { min-width: 0; }
+.error-facts dd { white-space: pre-wrap; }
+@media (max-width: 480px) {
+  .error-facts { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .error-facts dd { margin-bottom: 10px; }
+}
 .text-danger { color: var(--el-color-danger-dark-2); font-weight: 600; }
 </style>

@@ -3,6 +3,7 @@ import { ElMessageBox } from 'element-plus'
 import * as OpsApi from '@/api/caiyi/ops'
 import { checkPermi } from '@/utils/permission'
 import { beijingTime } from '../beijingTime'
+import { usePageResults } from '../usePageResults'
 import CalculationRecords from './CalculationRecords.vue'
 import ChannelConversion from './ChannelConversion.vue'
 import OpsClientPreview from './OpsClientPreview.vue'
@@ -35,21 +36,13 @@ const availableTargets = computed(() =>
 const beijingInput = (value: string) => value ? beijingTime(value).replace(' ', 'T') : ''
 const message = useMessage()
 const saving = shallowRef(false)
-const loading = ref(false)
-const list = ref<OpsApi.OpsVO[]>([])
-const total = ref(0)
 const queryParams = reactive({ pageNo: 1, pageSize: 10, type: '', status: '' })
-
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await OpsApi.getOpsPage(queryParams)
-    list.value = data.list
-    total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
+const { rows: list, total, loading, load: getList, readError, previousResults } =
+  usePageResults<OpsApi.OpsVO, typeof queryParams>(
+    () => ({ ...queryParams }),
+    OpsApi.getOpsPage,
+    q => `类型 ${typeLabel(q.type) || '全部'}，状态 ${statusLabel(q.status) || '全部'}`
+  )
 const handleQuery = () => {
   queryParams.pageNo = 1
   getList()
@@ -67,7 +60,9 @@ const formData = reactive<any>({
   endAt: '',
   reason: ''
 })
+let previewRequest = 0
 const openForm = (row?: OpsApi.OpsVO) => {
+  previewRequest++
   if (row) {
     Object.assign(formData, {
       ...row,
@@ -112,7 +107,13 @@ const submitForm = async () => {
 const previewVisible = ref(false)
 const previewData = ref<any>({})
 const openPreview = async (row: OpsApi.OpsVO) => {
-  previewData.value = await OpsApi.previewOps(row.id)
+  const request = ++previewRequest
+  const data = await OpsApi.previewOps(row.id)
+  if (request !== previewRequest) return
+  if (data.id !== row.id || data.version !== row.draftVersion) {
+    return message.error('内容或版本已变化，请重新查询。')
+  }
+  previewData.value = data
   previewVisible.value = true
 }
 
@@ -130,7 +131,16 @@ const canOperate = (row: OpsApi.OpsVO, action: typeof operation.value) =>
   !(action === 'disable' && row.status === 'DISABLED')
 const openOperation = async (row: OpsApi.OpsVO, action: typeof operation.value) => {
   if (!canOperate(row, action)) return
-  if (action === 'publish') previewData.value = await OpsApi.previewOps(row.id, row.draftVersion)
+  const request = ++previewRequest
+  if (action === 'publish') {
+    const data = await OpsApi.previewOps(row.id, row.draftVersion)
+    if (request !== previewRequest) return
+    if (data.id !== row.id || data.version !== row.draftVersion) {
+      message.error('预览与所选内容版本不一致，请重新查询。')
+      return
+    }
+    previewData.value = data
+  }
   operationRow.value = row
   operation.value = action
   operationReason.value = ''
@@ -142,13 +152,23 @@ const reloadOperation = async () => {
   const id = operationRow.value.id
   saving.value = true
   try {
-    await getList()
+    if (!(await getList())) {
+      operationNotice.value = '最新内容读取失败，请重新读取。操作原因已保留。'
+      return
+    }
     const latest = list.value.find((row) => row.id === id)
     if (!latest || !canOperate(latest, operation.value)) {
       operationNotice.value = '当前列表已无可执行该操作的内容，请关闭窗口后核对状态和历史记录。'
       return
     }
-    if (operation.value === 'publish') previewData.value = await OpsApi.previewOps(id, latest.draftVersion)
+    if (operation.value === 'publish') {
+      const data = await OpsApi.previewOps(id, latest.draftVersion)
+      if (data.id !== id || data.version !== latest.draftVersion) {
+        operationNotice.value = '预览与所选内容版本不一致，请重新读取。'
+        return
+      }
+      previewData.value = data
+    }
     operationRow.value = latest
     operationNotice.value = ''
   } catch {
@@ -175,7 +195,7 @@ const submitOperation = async () => {
     }
     operationVisible.value = false
     message.success('操作已保存，历史版本可读')
-    await getList().catch(() => message.warning('操作已保存，列表暂未刷新，请重新查询。'))
+    if (!(await getList())) message.warning('操作已保存，列表暂未刷新，请重新查询。')
   } catch (error: any) {
     operationNotice.value = error?.response?.status === 409
       ? '内容或状态已变更，本次操作未执行。操作原因已保留，请重新核对。'
@@ -239,6 +259,7 @@ const backFromHistory = () => {
 }
 const openHistory = async (row: OpsApi.OpsVO) => {
   if (historyLoading.value) return
+  previewRequest++
   historyId.value = row.id
   history.value = []
   comparison.value = undefined
@@ -315,7 +336,7 @@ const restoreDraft = async () => {
         : '未确认保存结果，请先重新核对最新版本和操作记录。'
       return
     }
-    await getList().catch(() => message.warning('草稿已保存，列表暂未刷新，请重新查询。'))
+    if (!(await getList())) message.warning('草稿已保存，列表暂未刷新，请重新查询。')
   } finally {
     saving.value = false
   }
@@ -357,12 +378,18 @@ onMounted(() => {
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="list" :stripe="true">
-      <el-table-column label="类型" width="120">
+    <el-alert v-if="readError" type="error" :closable="false" :title="readError">
+      <el-button link type="primary" @click="getList">重新读取</el-button>
+    </el-alert>
+    <el-alert v-else-if="previousResults" type="warning" :closable="false" :title="previousResults">
+      <el-button link type="primary" @click="handleQuery">按当前条件查询</el-button>
+    </el-alert>
+    <el-table v-if="!readError" v-loading="loading" :data="list" :stripe="true">
+      <el-table-column label="类型" width="90">
         <template #default="{ row }">{{ typeLabel(row.type) }}</template>
       </el-table-column>
-      <el-table-column label="标题" prop="title" min-width="220" />
-      <el-table-column label="状态" width="100">
+      <el-table-column label="标题" prop="title" min-width="180" />
+      <el-table-column label="状态" width="90">
         <template #default="{ row }">
           <el-tag
             :type="
@@ -373,7 +400,7 @@ onMounted(() => {
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="内容版本" width="160"
+      <el-table-column label="内容版本" width="144"
         ><template #default="{ row }"
           >当前草稿第 {{ row.draftVersion }} 版<br />{{
             row.publicEnabled
@@ -382,19 +409,17 @@ onMounted(() => {
           }}</template
         ></el-table-column
       >
-      <el-table-column label="排序" prop="sort" width="80" />
-      <el-table-column label="生效时间" min-width="220">
+      <el-table-column label="排序" prop="sort" width="64" />
+      <el-table-column label="有效期（北京时间）" min-width="212">
         <template #default="{ row }">
-          {{ row.startAt ? row.startAt.slice(0, 16).replace('T', ' ') : '不限' }} ~
-          {{ row.endAt ? row.endAt.slice(0, 16).replace('T', ' ') : '不限' }}
+          <div>起 {{ row.startAt ? beijingTime(row.startAt) : '不限' }}</div>
+          <div>止 {{ row.endAt ? beijingTime(row.endAt) : '不限' }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="发布时间" width="170">
-        <template #default="{ row }">{{
-          row.publishedAt ? row.publishedAt.slice(0, 16).replace('T', ' ') : '-'
-        }}</template>
+      <el-table-column label="发布时间（北京时间）" min-width="192">
+        <template #default="{ row }">{{ beijingTime(row.publishedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="330" fixed="right">
+      <el-table-column label="操作" width="190" fixed="right" class-name="content-actions">
         <template #default="{ row }">
           <el-button link type="primary" @click="openPreview(row)">预览</el-button>
           <el-button
@@ -415,25 +440,24 @@ onMounted(() => {
           >
           <el-button
             link
-            type="warning"
-            v-hasPermi="['caiyi:ops:update']"
-            :disabled="!canOperate(row, 'disable')"
-            @click="openOperation(row, 'disable')"
-            >停用</el-button
-          >
-          <el-button
-            link
-            type="danger"
-            v-hasPermi="['caiyi:ops:update']"
-            :disabled="!canOperate(row, 'archive')"
-            @click="openOperation(row, 'archive')"
-            >归档</el-button
-          >
-          <el-button link @click="openHistory(row)">历史</el-button>
+            type="primary"
+            v-if="!checkPermi(['caiyi:ops:update'])"
+            @click="openHistory(row)"
+          >历史</el-button>
+          <el-dropdown v-else trigger="click">
+            <el-button link type="primary" :aria-label="'更多操作 · ' + row.title">更多<Icon icon="ep:arrow-down" /></el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item @click="openHistory(row)">历史</el-dropdown-item>
+                <el-dropdown-item :disabled="!canOperate(row, 'disable')" @click="openOperation(row, 'disable')">停用</el-dropdown-item>
+                <el-dropdown-item :disabled="!canOperate(row, 'archive')" @click="openOperation(row, 'archive')">归档</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </template>
       </el-table-column>
     </el-table>
-    <Pagination
+    <Pagination v-if="total"
       :total="total"
       v-model:page="queryParams.pageNo"
       v-model:limit="queryParams.pageSize"
@@ -444,7 +468,7 @@ onMounted(() => {
   <CalculationRecords />
 
   <Dialog v-model="formVisible" :title="formData.id ? '编辑内容' : '新增内容'" width="600">
-    <el-form :model="formData" label-width="100px">
+    <el-form :model="formData" label-width="100px" class="content-form">
       <el-form-item label="类型">
         <el-select v-model="formData.type" class="w-full">
           <el-option
@@ -491,6 +515,7 @@ onMounted(() => {
         <el-date-picker
           v-model="formData.startAt"
           type="datetime"
+          format="YYYY-MM-DD HH:mm:ss"
           value-format="YYYY-MM-DDTHH:mm:ss"
           placeholder="不填表示立即"
         />
@@ -500,6 +525,7 @@ onMounted(() => {
         <el-date-picker
           v-model="formData.endAt"
           type="datetime"
+          format="YYYY-MM-DD HH:mm:ss"
           value-format="YYYY-MM-DDTHH:mm:ss"
           placeholder="不填表示长期"
         />
@@ -514,7 +540,7 @@ onMounted(() => {
     </template>
   </Dialog>
 
-  <Dialog v-model="previewVisible" title="前台预览" width="600">
+  <Dialog v-model="previewVisible" title="内容预览" width="600">
     <el-alert
       type="info"
       :closable="false"
@@ -530,14 +556,12 @@ onMounted(() => {
         (previewData.publishedVersion || '无')
       "
     />
-    <div style="max-width: 375px">
-      <OpsClientPreview :item="previewData" />
-    </div>
+    <OpsClientPreview :item="previewData" />
     <template #footer><el-button @click="previewVisible = false">关闭</el-button></template>
   </Dialog>
   <Dialog v-model="operationVisible" :title="operationTitle" width="600">
     <div v-if="operationRow" class="mb-12px flex flex-wrap items-center gap-8px">
-      <strong>{{ operationRow.title }}</strong>
+      <strong class="break-all">{{ operationRow.title }}</strong>
       <el-tag :type="operationRow.status === 'DISABLED' ? 'warning' : 'info'">
         {{ operationNotice ? '上次读取 · ' : '' }}{{ statusLabel(operationRow.status) }}
       </el-tag>
@@ -559,7 +583,9 @@ onMounted(() => {
         : '归档后只能查看历史，不能再编辑或发布。' }}
     </p>
     <p v-if="operationRow?.type === 'TOOL_ENTRY'">{{ toolVisibility }}</p>
+    <label for="ops-operation-reason">操作原因（必填，最多 1000 字）</label>
     <el-input
+      id="ops-operation-reason"
       v-model="operationReason"
       aria-label="操作原因"
       type="textarea"
@@ -601,7 +627,8 @@ onMounted(() => {
           {{ toolVisibility }}
         </p>
         <p v-if="!comparison.source.withinTime">所选版本目前不在有效期内，发布后仍按原有效期展示。</p>
-        <table v-if="differences.length" class="ops-diff">
+        <div v-if="differences.length" class="diff-scroll" role="region" aria-label="版本差异" tabindex="0">
+        <table class="ops-diff">
           <caption>仅列出变化的内容，时间为北京时间</caption>
           <thead>
             <tr>
@@ -618,6 +645,7 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        </div>
         <p v-if="restoreBlocked">{{ restoreBlocked }}</p>
         <el-form v-if="canRestore" label-position="top">
           <el-form-item label="回退原因" required>
@@ -654,10 +682,23 @@ onMounted(() => {
 </template>
 
 <style scoped>
+:deep(td.content-actions .cell) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+:deep(td.content-actions .el-button + .el-button) { margin-left: 0; }
+.content-form :deep(.el-date-editor),
+.content-form :deep(.el-input-number) { max-width: 100%; }
+@media (max-width: 520px) {
+  .content-form :deep(.el-form-item) { display: block; }
+  .content-form :deep(.el-form-item__label) { justify-content: flex-start; }
+}
+.diff-scroll { max-width: 100%; overflow-x: auto; }
+.diff-scroll .ops-diff { min-width: 460px; }
 .ops-history {
   min-height: 110px;
-  max-height: 66vh;
-  overflow: auto;
   overflow-wrap: anywhere;
 }
 .ops-diff {

@@ -1,22 +1,37 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { usePageResults } from '../usePageResults'
+import { beijingTime } from '../beijingTime'
+
 const message = useMessage()
-const rows = shallowRef<IntelApi.ManagedReport[]>([]),
-  detail = shallowRef<IntelApi.ManagedReportDetail>()
-const pageNo = ref(1),
-  pageSize = ref(20),
-  total = ref(0),
-  version = ref(1)
-const visible = ref(false),
-  loading = ref(false),
-  saving = ref(false)
+const pageNo = shallowRef(1)
+const pageSize = shallowRef(20)
+const detail = shallowRef<IntelApi.ManagedReportDetail>()
+const reportId = shallowRef('')
+const version = shallowRef(1)
+const versions = shallowRef<number[]>([])
+const visible = shallowRef(false)
+const saving = shallowRef(false)
+const detailLoading = shallowRef(false)
+const detailError = shallowRef('')
+const receipt = shallowRef('')
+const savedCorrection = shallowRef<IntelApi.ReportCorrection>()
+const validated = shallowRef(false)
 const paths = ref<string[]>([]),
   explanation = ref('')
 const questionId = shallowRef('')
 const filters = reactive({ id: '', fixtureId: '' })
 const selectedQuestion = computed(() => detail.value?.questions.find(item => item.businessRequestId === questionId.value))
 const shownCorrections = computed(() => selectedQuestion.value?.corrections ?? detail.value?.corrections ?? [])
-const resetSelection = () => { paths.value = []; explanation.value = '' }
+const resetSelection = () => {
+  paths.value = []
+  explanation.value = ''
+  validated.value = false
+}
+const currentDetail = computed(() =>
+  !!detail.value && detail.value.id === reportId.value && detail.value.version === version.value &&
+  !detailLoading.value && !detailError.value
+)
 const sections: Record<string, string> = {
   summary: '摘要',
   facts: '事实',
@@ -46,58 +61,100 @@ const claims = computed(() =>
       })
     : []
 )
-const load = async () => {
-  loading.value = true
-  try {
-    const data = await IntelApi.getReports({
-      pageNo: pageNo.value,
-      pageSize: pageSize.value,
-      id: filters.id.trim() || undefined,
-      fixtureId: filters.fixtureId.trim() || undefined
-    })
-    rows.value = data.list
-    total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
+const { rows, total, loading, load, readError, previousResults } = usePageResults(
+  () => ({
+    pageNo: pageNo.value,
+    pageSize: pageSize.value,
+    id: filters.id.trim() || undefined,
+    fixtureId: filters.fixtureId.trim() || undefined
+  }),
+  IntelApi.getReports,
+  q => `报告 ${q.id || '全部'}，比赛 ${q.fixtureId || '全部'}`
+)
 const search = () => {
   pageNo.value = 1
   return load()
 }
-const open = async (row: IntelApi.ManagedReport) => {
-  questionId.value = ''
-  version.value = row.version
-  detail.value = await IntelApi.getReport(row.id, row.version)
-  paths.value = []
-  explanation.value = ''
-  visible.value = true
+const closeReport = (done: () => void) => {
+  if (!saving.value) done()
 }
-const selectVersion = async () => {
-  if (!detail.value) return
+let detailRequest = 0
+const readVersion = async () => {
+  const request = ++detailRequest
+  const id = reportId.value
+  const requestedVersion = version.value
+  const current = () =>
+    request === detailRequest && id === reportId.value && requestedVersion === version.value
+  detailLoading.value = true
+  detailError.value = ''
+  detail.value = undefined
+  resetSelection()
+  try {
+    const result = await IntelApi.getReport(id, requestedVersion)
+    if (!current()) return
+    if (result.id !== id || result.version !== requestedVersion) throw new Error('报告版本不符')
+    const saved = savedCorrection.value
+    if (saved) {
+      const corrections = saved.questionId
+        ? result.questions.find(item => item.businessRequestId === saved.questionId)?.corrections
+        : result.corrections
+      if (!corrections?.some(item => item.id === saved.id)) throw new Error('更正记录尚未读回')
+    }
+    versions.value = result.versions
+    detail.value = result
+    if (!selectedQuestion.value) questionId.value = ''
+  } catch {
+    if (current()) {
+      detailError.value = receipt.value
+        ? '更正已经保存，刷新原文失败。请重新读取，无需再次提交。'
+        : `报告 ${id} 第 ${requestedVersion} 版读取失败，请重新读取或切换版本。`
+    }
+  } finally {
+    if (current()) detailLoading.value = false
+  }
+}
+const selectVersion = (value: number) => {
+  if (saving.value) return
+  version.value = value
   questionId.value = ''
-  detail.value = await IntelApi.getReport(detail.value.id, version.value)
-  paths.value = []
-  explanation.value = ''
+  receipt.value = ''
+  savedCorrection.value = undefined
+  return readVersion()
+}
+const open = (row: IntelApi.ManagedReport) => {
+  if (saving.value) return
+  reportId.value = row.id
+  versions.value = [row.version]
+  visible.value = true
+  return selectVersion(row.version)
 }
 const save = async () => {
-  if (!detail.value || !paths.value.length || !explanation.value.trim()) {
-    message.error('请选择原句并填写更正说明')
-    return
+  if (!currentDetail.value || !detail.value || saving.value) return
+  validated.value = true
+  if (!paths.value.length || !explanation.value.trim()) return
+  if (questionId.value && !selectedQuestion.value) return
+  const command = {
+    reportId: detail.value.id,
+    version: detail.value.version,
+    paths: [...paths.value],
+    explanation: explanation.value,
+    questionId: questionId.value || undefined
   }
   saving.value = true
   try {
-    const saved = await IntelApi.correctReport({
-      reportId: detail.value.id,
-      version: detail.value.version,
-      paths: paths.value,
-      explanation: explanation.value,
-      questionId: questionId.value || undefined
-    })
-    detail.value = await IntelApi.getReport(detail.value.id, detail.value.version)
-    paths.value = []
-    explanation.value = ''
-    message.success('更正记录 ' + saved.id + ' 已保存，原稿保持不变')
+    const saved = await IntelApi.correctReport(command)
+    if (saved.reportId !== command.reportId || saved.reportVersion !== command.version ||
+        (saved.questionId ?? undefined) !== command.questionId) {
+      detail.value = undefined
+      receipt.value = ''
+      savedCorrection.value = undefined
+      detailError.value = '回执与所选报告不一致，请先重新读取并核对更正记录。'
+      return
+    }
+    savedCorrection.value = saved
+    receipt.value = `报告 ${command.reportId} 第 ${command.version} 版的更正记录 ${saved.id} 已保存，原稿保持不变。`
+    message.success(receipt.value)
+    await readVersion()
   } finally {
     saving.value = false
   }
@@ -111,7 +168,13 @@ onMounted(load)
     <el-form-item label="比赛 ID"><el-input v-model="filters.fixtureId" clearable placeholder="输入比赛 ID" /></el-form-item>
     <el-form-item><el-button type="primary" native-type="submit">查询报告</el-button></el-form-item>
   </el-form>
-  <el-table v-loading="loading" :data="rows" stripe>
+  <el-alert v-if="readError" type="error" :closable="false" :title="readError">
+    <el-button type="primary" link @click="load">重新读取</el-button>
+  </el-alert>
+  <el-alert v-else-if="previousResults" type="warning" :closable="false" :title="previousResults">
+    <el-button type="primary" link @click="search">按当前条件查询</el-button>
+  </el-alert>
+  <el-table v-if="!readError" v-loading="loading" :data="rows" stripe>
     <el-table-column label="报告" prop="id" min-width="270" />
     <el-table-column label="标题" prop="title" min-width="260" />
     <el-table-column label="会员" prop="ownerId" width="150" />
@@ -125,18 +188,23 @@ onMounted(load)
       ></el-table-column
     >
   </el-table>
-  <Pagination v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
-  <Dialog v-model="visible" title="固定报告原文与更正" width="900">
-    <template v-if="detail">
-      <p>{{ detail.id }} · {{ detail.fixtureId }} · {{ detail.ownerId }}</p>
-      <el-select v-model="version" aria-label="报告版本" @change="selectVersion"
-        ><el-option
-          v-for="item in detail.versions"
-          :key="item"
-          :label="'第 ' + item + ' 版'"
-          :value="item"
-      /></el-select>
-      <el-select v-model="questionId" aria-label="更正对象" class="ml-10px !w-500px" @change="resetSelection">
+  <Pagination v-if="total" v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
+  <Dialog v-model="visible" title="固定报告原文与更正" width="900" :before-close="closeReport">
+    <p class="break-all">报告 {{ reportId }} · 第 {{ version }} 版</p>
+    <el-select
+      :model-value="version" aria-label="报告版本" :disabled="saving"
+      class="version-picker" @change="selectVersion"
+    >
+      <el-option v-for="item in versions" :key="item" :label="'第 ' + item + ' 版'" :value="item" />
+    </el-select>
+    <el-alert v-if="receipt" type="success" class="mt-10px" :closable="false" :title="receipt" />
+    <p v-if="detailLoading" role="status">正在读取第 {{ version }} 版…</p>
+    <el-alert v-if="detailError" class="mt-10px" type="error" :closable="false" :title="detailError">
+      <el-button link type="primary" @click="readVersion">重新读取</el-button>
+    </el-alert>
+    <section v-if="currentDetail && detail" class="report-body">
+      <p>比赛 {{ detail.fixtureId }} · 会员 {{ detail.ownerId }}</p>
+      <el-select v-model="questionId" aria-label="更正对象" :disabled="saving" @change="resetSelection">
         <el-option label="报告正文" value="" />
         <el-option v-for="item in detail.questions" :key="item.businessRequestId" :label="'追问：' + item.question" :value="item.businessRequestId" />
       </el-select>
@@ -148,32 +216,39 @@ onMounted(load)
         :closable="false"
       />
       <el-scrollbar max-height="320px" class="mt-10px mb-15px">
-        <el-checkbox-group v-model="paths"
+        <el-checkbox-group
+          v-model="paths" aria-label="待更正原句" :disabled="saving"
+          :aria-invalid="validated && !paths.length" :aria-describedby="validated && !paths.length ? 'report-claims-error' : undefined"
           ><el-checkbox v-for="item in claims" :key="item.path" :value="item.path" class="claim"
             >{{ item.label }}：{{ item.text }}</el-checkbox
           ></el-checkbox-group
         >
       </el-scrollbar>
-      <el-input
-        v-hasPermi="['caiyi:ops:update']"
-        v-model="explanation"
-        type="textarea"
-        :rows="4"
-        maxlength="1000"
-        show-word-limit
-        placeholder="说明原句的问题、依据和更正后的理解"
-      />
+      <p v-if="validated && !paths.length" id="report-claims-error" role="alert" class="form-error">请至少选择一句原文。</p>
+      <el-form v-hasPermi="['caiyi:ops:update']" label-position="top">
+        <el-form-item label="更正说明（必填，最多 1000 字）" required>
+          <el-input
+            v-model="explanation" type="textarea" :rows="4" maxlength="1000" show-word-limit
+            :disabled="saving" :aria-invalid="validated && !explanation.trim()"
+            aria-describedby="report-explanation-help"
+            placeholder="说明原句的问题、依据和更正后的理解"
+          />
+          <span id="report-explanation-help" aria-live="polite" class="form-error">
+            {{ validated && !explanation.trim() ? '请填写更正说明。' : '' }}
+          </span>
+        </el-form-item>
+      </el-form>
       <el-divider>已保存的更正</el-divider>
       <section v-for="item in shownCorrections" :key="item.id" class="mb-15px">
-        <p>更正 {{ item.id }} · {{ item.createdAt }} · 管理员 {{ item.operatorId }}</p>
+        <p>更正 {{ item.id }} · {{ beijingTime(item.createdAt) }}（北京时间） · 管理员 {{ item.operatorId }}</p>
         <p v-for="claim in item.originalClaims" :key="claim.path">原句：{{ claim.text }}</p>
         <p style="white-space: pre-wrap">{{ item.explanation }}</p
         ><small>原引用：{{ item.citationIds.join('、') || '原句未单列引用' }}</small>
       </section>
-    </template>
+    </section>
     <template #footer
-      ><el-button @click="visible = false">关闭</el-button
-      ><el-button v-hasPermi="['caiyi:ops:update']" type="primary" :loading="saving" @click="save"
+      ><el-button :disabled="saving" @click="visible = false">关闭</el-button
+      ><el-button v-hasPermi="['caiyi:ops:update']" type="primary" :loading="saving" :disabled="!currentDetail" @click="save"
         >保存更正说明</el-button
       ></template
     >
@@ -181,6 +256,9 @@ onMounted(load)
 </template>
 
 <style scoped>
+.version-picker { max-width: 200px; }
+.report-body { overflow-wrap: anywhere; }
+.form-error { color: var(--el-color-danger); }
 .claim {
   display: flex;
   height: auto;

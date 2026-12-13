@@ -280,7 +280,7 @@ onMounted(load)
     >
   </section>
   <Dialog v-model="grantVisible" title="发放软件权益" width="620">
-    <el-form label-width="140px"
+    <el-form label-width="140px" class="support-form"
       ><el-form-item label="所选会员"
         >{{ selected?.member.nickname }}（{{ selected?.member.id }}）</el-form-item
       >
@@ -326,7 +326,7 @@ onMounted(load)
     >
   </Dialog>
   <Dialog v-model="adjustVisible" title="调整软件权益" width="620">
-    <el-form label-width="140px"
+    <el-form label-width="140px" class="support-form"
       ><el-form-item label="权益ID">{{ adjustment.id }}</el-form-item>
       <el-form-item label="总额度"
         ><el-input-number v-model="adjustment.quotaTotal" :min="0" :precision="0"
@@ -368,6 +368,17 @@ onMounted(load)
 </template>
 
 <style scoped>
+.support-form :deep(.el-input-number),
+.support-form :deep(.el-date-editor) { max-width: 100%; }
+@media (max-width: 520px) {
+  .support-form :deep(.el-form-item) { display: block; }
+  .support-form :deep(.el-form-item__label) {
+    width: auto !important;
+    height: auto;
+    text-align: left;
+    justify-content: flex-start;
+  }
+}
 .member-detail,
 .member-detail h4 {
   clear: both;

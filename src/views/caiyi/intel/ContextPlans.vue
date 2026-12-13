@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { beijingTime as time } from '../beijingTime'
 
 const message = useMessage()
 const sources = [
@@ -21,7 +22,6 @@ const sourceLabel = (key: string) => sources.find(s => s.key === key)?.label || 
 const sourceRows = (items: any[]) => items.flatMap(source => Array.isArray(source.results) ? source.results.map(result => ({ ...result, endpoint: source.endpoint })) : [source])
 const states: Record<string, string> = { WAITING: '等待窗口', OPEN: '窗口内', CLOSED: '窗口已结束', MISSED: '窗口已结束', COMPLETED: '采集完成', FAILED: '未全部取得', PAUSED: '已暂停', QUEUED: '等待执行', RUNNING: '采集中', PUBLISHED: '已保存' }
 const stateLabel = (key: string) => states[key] || key
-const time = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '—'
 const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 const emptyForm = (): IntelApi.ContextPlanSave => ({ id: '', fixtureId: '', name: '', sourceKeys: ['baseinfo', 'lineup', 'lineupnew', 'ai_news'], beforeKickoffMinutes: 1440, windowMinutes: 60, intervalMinutes: 30, enabled: true })
 const form = reactive(emptyForm())
@@ -55,17 +55,50 @@ const runsVisible = shallowRef(false)
 const runsLoading = shallowRef(false)
 const runTotal = shallowRef(0)
 const runQuery = reactive({ pageNo: 1, pageSize: 10 })
-const loadRuns = async () => {
-  if (!selected.value) return
-  runsLoading.value = true
-  try { const result = await IntelApi.getContextPlanRuns({ id: selected.value.id, ...runQuery }); runs.value = result.list; runTotal.value = result.total } finally { runsLoading.value = false }
-}
-const openRuns = async (plan: IntelApi.ContextPlan) => { selected.value = plan; runQuery.pageNo = 1; runsVisible.value = true; await loadRuns() }
+const runsError = shallowRef('')
 const original = shallowRef<unknown>()
 const originalVisible = shallowRef(false)
+let runsRequest = 0
+let sourceRequest = 0
+const loadRuns = async () => {
+  const id = selected.value?.id
+  if (!id || !runsVisible.value) return
+  const request = ++runsRequest
+  const current = () => request === runsRequest && runsVisible.value && selected.value?.id === id
+  runsLoading.value = true
+  runsError.value = ''
+  runs.value = []
+  runTotal.value = 0
+  original.value = undefined
+  originalVisible.value = false
+  try {
+    const result = await IntelApi.getContextPlanRuns({ id, ...runQuery })
+    if (!current()) return
+    if (result.list.some(run => run.input.planId !== id)) throw new Error('执行记录不属于当前计划')
+    runs.value = result.list
+    runTotal.value = result.total
+  } catch {
+    if (current()) runsError.value = '本计划的执行记录读取失败，请重新读取。'
+  } finally {
+    if (current()) runsLoading.value = false
+  }
+}
+const openRuns = (plan: IntelApi.ContextPlan) => {
+  selected.value = plan
+  runQuery.pageNo = 1
+  runsVisible.value = true
+  return loadRuns()
+}
 const openSource = async (run: IntelApi.ContextPlanRun, source: IntelApi.ContextPlanSource) => {
-  if (source.revision == null) return
-  original.value = await IntelApi.getContextSource(run.input.match.fixtureId, source.revision)
+  if (source.revision == null || run.input.planId !== selected.value?.id) return
+  const page = runsRequest
+  const request = ++sourceRequest
+  const data = await IntelApi.getContextSource(run.input.match.fixtureId, source.revision)
+  if (!runsVisible.value || page !== runsRequest || request !== sourceRequest) return
+  if (data.fixtureId !== run.input.match.fixtureId || data.revision !== source.revision) {
+    return message.error('原文与这次执行记录的比赛或版本不一致，请重新读取。')
+  }
+  original.value = data
   originalVisible.value = true
 }
 onMounted(load)
@@ -99,8 +132,12 @@ onMounted(load)
     </template></el-table-column>
   </el-table>
   <el-dialog v-model="runsVisible" :title="selected?.name + ' · 执行记录'" width="92%">
-    <el-button :loading="runsLoading" @click="loadRuns">刷新执行结果</el-button>
-    <el-table :data="runs" v-loading="runsLoading" row-key="id" class="mt-10px">
+    <p class="hint">计划 {{ selected?.id }} · 比赛 {{ selected?.fixtureId }}</p>
+    <el-alert v-if="runsError" type="error" :closable="false" :title="runsError">
+      <el-button link type="primary" @click="loadRuns">重新读取</el-button>
+    </el-alert>
+    <el-button v-else :loading="runsLoading" @click="loadRuns">刷新执行结果</el-button>
+    <el-table v-if="!runsError" :data="runs" v-loading="runsLoading" row-key="id" class="mt-10px">
       <el-table-column type="expand"><template #default="{ row }">
         <el-table :data="sourceRows(row.result.sources || [])">
           <el-table-column label="来源" min-width="160"><template #default="{ row: source }">{{ source.title || sourceLabel(source.endpoint) }}</template></el-table-column>
@@ -115,12 +152,12 @@ onMounted(load)
       <el-table-column label="状态"><template #default="{ row }">{{ stateLabel(row.state) }}</template></el-table-column>
       <el-table-column label="具体缺口" prop="error" min-width="220" />
     </el-table>
-    <Pagination :total="runTotal" v-model:page="runQuery.pageNo" v-model:limit="runQuery.pageSize" @pagination="loadRuns" />
+    <Pagination v-if="runTotal" :total="runTotal" v-model:page="runQuery.pageNo" v-model:limit="runQuery.pageSize" @pagination="loadRuns" />
   </el-dialog>
   <el-dialog v-model="originalVisible" title="固定原件" width="85%"><pre class="original">{{ pretty(original) }}</pre></el-dialog>
 </template>
 
 <style scoped>
-.hint { color: var(--el-text-color-secondary); margin: 0 0 16px; }
+.hint { overflow-wrap: anywhere; color: var(--el-text-color-secondary); margin: 0 0 16px; }
 .original { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 65vh; overflow: auto; }
 </style>

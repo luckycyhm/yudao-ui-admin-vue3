@@ -134,14 +134,24 @@
       :closable="false"
       class="mb-10px"
     />
-    <el-dialog v-model="resourceDialog" :title="resourceTitles[editingResource]" width="360px">
+    <el-dialog v-model="resourceDialog" :title="'调整' + resourceTitles[editingResource]" width="min(400px, 94vw)">
+      <label for="collector-resource" class="block mb-8px">
+        {{ resourceTitles[editingResource] }}（{{ resourceUnit }}，必填）
+      </label>
+      <span id="collector-resource-range" class="block mb-8px">{{ resourceRange }}</span>
+      <span v-if="resourceInvalid" id="collector-resource-error" class="resource-error" role="alert">
+        请填写范围内的数值。
+      </span>
       <el-input-number
+        id="collector-resource"
         v-model="resourceValue"
+        v-resource-validity="resourceInvalid"
+        :disabled="savingResource"
         :min="editingResource === 'list' ? 0.001 : 1"
         :precision="editingResource === 'list' ? 3 : 0"
         :max="2147483647"
       />
-      {{ editingResource === 'calculation' ? '个' : '秒' }}
+      {{ resourceUnit }}
       <template #footer>
         <el-button @click="resourceDialog = false">取消</el-button>
         <el-button
@@ -153,7 +163,7 @@
         <el-button
           type="primary"
           :loading="savingResource"
-          :disabled="!resourceValue"
+          :disabled="resourceInvalid"
           @click="saveResource()"
           >保存</el-button
         >
@@ -380,6 +390,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Directive } from 'vue'
 import * as CollectorApi from '@/api/caiyi/collector'
 import { stateLabel, sourceLabel, checkpointLabel, collectorTime as fmt } from './collectorLabels'
 import DerivedMetrics from './DerivedMetrics.vue'
@@ -519,13 +530,33 @@ const savingResource = ref(false)
 const capacity = ref<CollectorApi.CalculationCapacity>()
 const capacityError = ref('')
 const resourceTitles = {
-  list: '调整列表刷新间隔',
-  history: '调整回填请求时限',
-  calculation: '调整计算并发上限'
+  list: '列表刷新间隔',
+  history: '回填请求时限',
+  calculation: '计算并发上限'
 }
 type ResourceKind = keyof typeof resourceTitles
 const editingResource = ref<ResourceKind>('history')
 const resourceValue = ref<number>()
+const resourceUnit = computed(() => editingResource.value === 'calculation' ? '路' : '秒')
+const resourceRange = computed(() => editingResource.value === 'list'
+  ? '0.001 至 2147483647 秒，最多 3 位小数'
+  : `1 至 2147483647 ${resourceUnit.value}，限整数`)
+const resourceInvalid = computed(() => {
+  const value = resourceValue.value
+  if (value == null || !Number.isFinite(value) || value > 2147483647) return true
+  return editingResource.value === 'list' ? value < 0.001 : value < 1 || !Number.isInteger(value)
+})
+// ElInputNumber 把额外属性放在外层，读屏提示需要绑定到实际取得焦点的输入框。
+const vResourceValidity: Directive<HTMLElement, boolean> = (root, { value }) => {
+  // 初次挂载时 ElInput 还未把表单 ID 写入原生控件。
+  const input = root.querySelector('input')
+  if (!input) return
+  input.setAttribute('aria-required', 'true')
+  input.setAttribute('aria-invalid', String(value))
+  input.setAttribute('aria-describedby', value
+    ? 'collector-resource-range collector-resource-error'
+    : 'collector-resource-range')
+}
 
 const loadResources = async () => {
   const [collector, calculation] = await Promise.allSettled([
@@ -549,7 +580,7 @@ const editResource = (kind: ResourceKind) => {
 }
 const saveResource = async (listDefault = false) => {
   const value = resourceValue.value
-  if ((!listDefault && !value) || savingResource.value) return
+  if ((!listDefault && resourceInvalid.value) || savingResource.value) return
   savingResource.value = true
   try {
     if (listDefault) await CollectorApi.setListRefreshInterval(null)
@@ -662,6 +693,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.resource-error { display: block; color: var(--el-color-danger); }
 .collector-header,
 .section-heading,
 .batch-state {

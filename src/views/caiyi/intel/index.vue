@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { beijingTime as sourceTime } from '../beijingTime'
 import ReportManagement from './ReportManagement.vue'
 import PublicationManagement from './PublicationManagement.vue'
 import ModelUsagePanel from './ModelUsagePanel.vue'
@@ -47,51 +48,10 @@ const editVenue = (row: any) => {
 
 const collectForm = reactive({ fixtureId: '' })
 const fixtureVenue = reactive({ entityId: '', reason: '', rawRef: '' })
-const bindVenue = async () => {
-  if (!collectForm.fixtureId || !fixtureVenue.entityId || !fixtureVenue.reason) {
-    message.error('比赛、球场来源条目和关联依据必填')
-    return
-  }
-  contextLoading.value = true
-  try {
-    collectResult.value = await IntelApi.bindFixtureVenue({fixtureId:collectForm.fixtureId.trim(), ...fixtureVenue})
-    context.value = await IntelApi.getContext(collectForm.fixtureId.trim())
-    contextRevision.value = undefined
-    contextSourceEndpoint.value = ''
-    contextSourceState.value = ''
-    contextAttemptState.value = ''
-  } finally { contextLoading.value = false }
-}
-const collectForecast = async () => {
-  if (!collectForm.fixtureId) { message.error('比赛ID必填'); return }
-  contextLoading.value = true
-  try {
-    collectResult.value = await IntelApi.collectVenueWeather(collectForm.fixtureId.trim())
-    context.value = await IntelApi.getContext(collectForm.fixtureId.trim())
-    contextRevision.value = undefined
-    contextSourceEndpoint.value = ''
-    contextSourceState.value = ''
-    contextAttemptState.value = ''
-  } finally { contextLoading.value = false }
-}
-const collectResult = ref<any>(null)
 const venueArticle = reactive({ url: '', reason: '', rawRef: '' })
-const bindArticle = async () => {
-  const fixtureId = collectForm.fixtureId.trim()
-  if (!fixtureId || !venueArticle.url.trim() || !venueArticle.reason.trim()) {
-    message.error('填写比赛、报道地址和关联依据')
-    return
-  }
-  contextLoading.value = true
-  try {
-    collectResult.value = await IntelApi.bindVenueArticle({ fixtureId, url: venueArticle.url.trim(), reason: venueArticle.reason.trim(), rawRef: venueArticle.rawRef.trim() || undefined })
-    context.value = await IntelApi.getContext(fixtureId)
-    contextRevision.value = undefined
-    contextSourceEndpoint.value = ''
-    contextSourceState.value = ''
-    contextAttemptState.value = ''
-  } finally { contextLoading.value = false }
-}
+const fixtureId = computed(() => collectForm.fixtureId.trim())
+const collectResult = shallowRef<{ fixtureId: string; action: string; ok: boolean; reason?: string }>()
+const contextError = shallowRef('')
 const context = ref<any>(null)
 const contextLoading = ref(false)
 const contextRevision = ref<number | undefined>()
@@ -118,53 +78,102 @@ const filteredContextSources = computed(() => contextSources.value
 const sourceLocator = ref<{ fixtureId: string; revision: number }>()
 const canReadFactCorrections = checkPermi(['caiyi:entity:query']) && checkPermi(['caiyi:ops:query'])
 const canEditFactCorrections = checkPermi(['caiyi:entity:update']) && checkPermi(['caiyi:ops:update'])
-const sourceTime = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '未注明'
 const richSourceText = (value: any): string => {
   if (value?.nodeType === 'text') return typeof value.value === 'string' ? value.value : ''
   if (value?.nodeType?.startsWith('embedded-')) return '（来源内嵌内容，未转写）\n'
   return (Array.isArray(value?.content) ? value.content.map(richSourceText).join('') : '') + (value?.nodeType === 'paragraph' ? '\n\n' : '')
 }
 const pretty = (value: any) => value?.nodeType ? richSourceText(value).trim() : typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-const readContext = async (revision?: number) => {
-  const fixture = revision == null ? collectForm.fixtureId.trim() : context.value?.fixtureId
-  if (!fixture) {
-    message.error('比赛ID必填')
-    return
-  }
+let contextRequest = 0
+let sourceRequest = 0
+const clearContext = () => {
+  sourceRequest++
+  sourceVisible.value = false
+  sourceLocator.value = undefined
+  source.value = null
+  context.value = null
+  contextError.value = ''
+  contextRevision.value = undefined
+  contextSourceEndpoint.value = ''
+  contextSourceState.value = ''
+  contextAttemptState.value = ''
+}
+watch(fixtureId, () => {
+  contextRequest++
+  contextLoading.value = false
+  collectResult.value = undefined
+  clearContext()
+  Object.assign(fixtureVenue, { entityId: '', reason: '', rawRef: '' })
+  Object.assign(venueArticle, { url: '', reason: '', rawRef: '' })
+})
+
+type ContextAction = {
+  label: string
+  submit: (id: string) => Promise<{ fixtureId?: string; ok: boolean; reason?: string }>
+}
+const readContext = async (revision?: number, action?: ContextAction) => {
+  const id = fixtureId.value
+  if (contextLoading.value) return
+  if (!id) return message.error('比赛 ID 必填')
+  const request = ++contextRequest
+  const current = () => request === contextRequest && id === fixtureId.value
+  clearContext()
   contextLoading.value = true
+  contextRevision.value = revision
+  if (action) collectResult.value = undefined
   try {
-    context.value = await IntelApi.getContext(fixture, revision)
-    contextRevision.value = revision
-    contextSourceEndpoint.value = ''
-    contextSourceState.value = ''
-    contextAttemptState.value = ''
+    if (action) {
+      const result = await action.submit(id)
+      if (!current()) return
+      if (result.fixtureId && result.fixtureId !== id) throw new Error('回执与操作比赛不一致')
+      collectResult.value = { fixtureId: id, action: action.label, ok: result.ok, reason: result.reason }
+    }
+    const data = await IntelApi.getContext(id, revision)
+    if (!current()) return
+    if (data.fixtureId !== id) throw new Error('比赛情报与查询对象不一致')
+    context.value = data
+  } catch {
+    if (current()) {
+      contextError.value = action && !collectResult.value
+        ? `比赛 ${id} 的${action.label}未获确认，请先读取已存情报。`
+        : `比赛 ${id} 的${revision == null ? '最新' : '第 ' + revision + ' 版'}情报读取失败，请重新读取。`
+    }
   } finally {
-    contextLoading.value = false
+    if (current()) contextLoading.value = false
   }
 }
-const doCollect = async () => {
-  const fixture = collectForm.fixtureId.trim()
-  if (!fixture) {
-    message.error('比赛ID必填')
-    return
-  }
-  contextLoading.value = true
-  collectResult.value = null
-  try {
-    collectResult.value = await IntelApi.collectContext(fixture)
-    context.value = await IntelApi.getContext(fixture)
-    contextRevision.value = undefined
-    contextSourceEndpoint.value = ''
-    contextSourceState.value = ''
-    contextAttemptState.value = ''
-  } finally {
-    contextLoading.value = false
-  }
+const doCollect = () => readContext(undefined, { label: '情报采集', submit: IntelApi.collectContext })
+const collectForecast = () => readContext(undefined, { label: '预报采集', submit: IntelApi.collectVenueWeather })
+const bindVenue = () => {
+  const { entityId, reason, rawRef } = fixtureVenue
+  if (!entityId.trim() || !reason.trim()) return message.error('球场来源条目和关联依据必填')
+  return readContext(undefined, {
+    label: '球场关联',
+    submit: id => IntelApi.bindFixtureVenue({
+      fixtureId: id, entityId: entityId.trim(), reason: reason.trim(), rawRef: rawRef.trim() || undefined
+    })
+  })
+}
+const bindArticle = () => {
+  const { url, reason, rawRef } = venueArticle
+  if (!url.trim() || !reason.trim()) return message.error('填写报道地址和关联依据')
+  return readContext(undefined, {
+    label: '报道关联',
+    submit: id => IntelApi.bindVenueArticle({
+      fixtureId: id, url: url.trim(), reason: reason.trim(), rawRef: rawRef.trim() || undefined
+    })
+  })
 }
 const openSource = async (revision: number) => {
-  const fixtureId = context.value.fixtureId
-  source.value = await IntelApi.getContextSource(fixtureId, revision)
-  sourceLocator.value = { fixtureId, revision }
+  const id = context.value.fixtureId
+  const request = ++sourceRequest
+  const data = await IntelApi.getContextSource(id, revision)
+  if (request !== sourceRequest || id !== fixtureId.value) return
+  if (data.fixtureId !== id || data.revision !== revision) {
+    return message.error('原文与当前比赛或版本不一致，请重新读取情报。')
+  }
+  source.value = data
+  sourceLocator.value = { fixtureId: id, revision }
   sourceVisible.value = true
 }
 const canReadTasks = checkPermi(['caiyi:ops:query'])
@@ -231,10 +240,8 @@ onMounted(async () => {
           <el-table-column label="城市" prop="city" width="160" />
           <el-table-column label="球场" prop="venueName" min-width="200" />
           <el-table-column label="备注" prop="note" min-width="160" />
-          <el-table-column label="更新时间" width="180">
-            <template #default="{ row }">{{
-              row.updatedAt ? row.updatedAt.slice(0, 16).replace('T', ' ') : '-'
-            }}</template>
+          <el-table-column label="更新时间（北京时间）" width="200">
+            <template #default="{ row }">{{ sourceTime(row.updatedAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
@@ -261,6 +268,7 @@ onMounted(async () => {
           <el-form-item label="比赛ID"
             ><el-input
               v-model="collectForm.fixtureId"
+              :disabled="contextLoading"
               placeholder="如 f500-1362535"
               class="!w-220px"
           /></el-form-item>
@@ -285,24 +293,25 @@ onMounted(async () => {
           title="先读取比赛自身的球场名称，再关联同名球场来源条目，按球场坐标与开赛时段取得预报。预报与来源未注明时点的天气分别保留。"
         />
         <el-alert
-          v-if="collectResult"
+          v-if="collectResult && collectResult.fixtureId === fixtureId"
           class="mt-10px"
           :type="collectResult.ok ? 'success' : 'warning'"
           :closable="false"
-          :title="
-            collectResult.ok
-              ? '本次采集已保存，可继续展开原文与旧版本'
-              : collectResult.reason || '本次来源未全部取得，保留已有版本'
-          "
+          :title="`比赛 ${collectResult.fixtureId} · ${collectResult.action} · ${collectResult.ok
+            ? '已保存，可继续展开原文与旧版本'
+            : collectResult.reason || '本次来源未全部取得，保留已有版本'}`"
         />
-        <el-form inline class="mt-10px" label-width="auto">
+        <el-alert v-if="contextError" class="mt-10px" type="error" :closable="false" :title="contextError">
+          <el-button link type="primary" @click="readContext(contextRevision)">重新读取</el-button>
+        </el-alert>
+        <el-form inline class="mt-10px" label-width="auto" :disabled="contextLoading">
           <el-form-item label="球场条目"><el-input v-model="fixtureVenue.entityId" placeholder="Wikidata 条目编号" /></el-form-item>
           <el-form-item label="关联依据"><el-input v-model="fixtureVenue.reason" placeholder="本场球场与来源对应依据" /></el-form-item>
           <el-form-item label="已有原件"><el-input v-model="fixtureVenue.rawRef" placeholder="可选，复用已保存的来源原件" /></el-form-item>
           <el-form-item><el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="bindVenue">取得并关联球场原件</el-button></el-form-item>
           <el-form-item><el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="collectForecast">取得开赛时段预报</el-button></el-form-item>
         </el-form>
-        <el-form inline class="mt-10px" label-width="auto">
+        <el-form inline class="mt-10px" label-width="auto" :disabled="contextLoading">
           <el-form-item label="报道地址"><el-input v-model="venueArticle.url" placeholder="已关联球场的官网文章地址" class="!w-320px" /></el-form-item>
           <el-form-item label="报道依据"><el-input v-model="venueArticle.reason" placeholder="文章与本场球场的关联依据" /></el-form-item>
           <el-form-item label="报道原件"><el-input v-model="venueArticle.rawRef" placeholder="可选，重新解析已保存的原件" /></el-form-item>
@@ -336,7 +345,7 @@ onMounted(async () => {
                 <template #default="{ row }">{{ row.lastAttempt?.state || '无记录' }}</template>
               </el-table-column>
               <el-table-column label="检查点" prop="lastAttempt.checkpoint" min-width="180" />
-              <el-table-column label="尝试时间" min-width="180">
+              <el-table-column label="尝试时间（北京时间）" min-width="200">
                 <template #default="{ row }">{{ sourceTime(row.lastAttempt?.at) }}</template>
               </el-table-column>
               <el-table-column label="失败说明" min-width="220">
@@ -415,10 +424,8 @@ onMounted(async () => {
           <el-table-column label="维度" prop="dimension" width="110" />
           <el-table-column label="来源" prop="source" width="110" />
           <el-table-column label="摘要" prop="summary" min-width="320" />
-          <el-table-column label="采集时间" width="180">
-            <template #default="{ row }">{{
-              row.capturedAt ? row.capturedAt.slice(0, 16).replace('T', ' ') : '-'
-            }}</template>
+          <el-table-column label="采集时间（北京时间）" width="200">
+            <template #default="{ row }">{{ sourceTime(row.capturedAt) }}</template>
           </el-table-column>
         </el-table>
         <Pagination

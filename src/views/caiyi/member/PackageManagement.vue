@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
+import { beijingTime as time } from '../beijingTime'
+import { usePageResults } from '../usePageResults'
+
 const message = useMessage()
-const rows = ref<any[]>([]),
-  total = ref(0),
-  loading = ref(false),
-  busy = ref(false)
+const busy = shallowRef(false)
 const query = reactive({ pageNo: 1, pageSize: 10 })
-const load = async () => {
-  loading.value = true
-  try {
-    const data = await MemberApi.getPackagePage(query)
-    rows.value = data.list
-    total.value = data.total
-  } finally {
-    loading.value = false
-  }
+const { rows, total, loading, load, readError } = usePageResults(
+  () => ({ ...query }), MemberApi.getPackagePage
+)
+const receipt = shallowRef('')
+const previewError = shallowRef('')
+const previewLoading = shallowRef(false)
+const previewTarget = shallowRef<{ id: number; version?: number; revision?: number }>()
+const reasonRequired = shallowRef(false)
+let packageRequest = 0
+const closeWhenIdle = (done: () => void) => {
+  if (!busy.value) done()
 }
 const editVisible = ref(false),
   detail = ref<any>(),
@@ -34,8 +36,11 @@ const form = reactive({
   reason: ''
 })
 const edit = async (row?: any) => {
+  if (busy.value) return
+  const request = ++packageRequest
   if (row) {
     const data = await MemberApi.getPackageDetail(row.id)
+    if (request !== packageRequest || data.package.id !== row.id) return
     const draft = data.draft
     Object.assign(form, {
       id: row.id,
@@ -65,6 +70,7 @@ const edit = async (row?: any) => {
   editVisible.value = true
 }
 const save = async () => {
+  if (busy.value) return
   if (!form.code.trim() || !form.name.trim() || !form.price.trim() || !form.reason.trim()) {
     message.error('请填写编码、名称、价格和变更说明')
     return
@@ -82,62 +88,92 @@ const save = async () => {
       )
     })
     editVisible.value = false
-    await load()
-    await openPreview(data.package.id, data.draft.version)
-    message.success('草稿已保存，在售目录保持原版本')
+    await refreshWrittenPackage(data.package, data.draft.version, '草稿已保存，在售目录保持原版本')
   } finally {
     busy.value = false
   }
 }
-const openPreview = async (id: number, version?: number) => {
-  detail.value = await MemberApi.getPackageDetail(id)
-  preview.value = await MemberApi.previewPackage(id, version ?? detail.value.draft.version)
-  stateReason.value = ''
+const readPreview = async () => {
+  if (!previewTarget.value) return
+  const { id, version, revision } = previewTarget.value
+  const request = ++packageRequest
+  previewLoading.value = true
   previewVisible.value = true
-}
-const selectVersion = async (version: number) => {
-  preview.value = await MemberApi.previewPackage(detail.value.package.id, version)
+  previewError.value = ''
   stateReason.value = ''
+  reasonRequired.value = false
+  preview.value = undefined
+  detail.value = undefined
+  try {
+    const data = await MemberApi.getPackageDetail(id)
+    if (request !== packageRequest) return
+    if (data.package.id !== id || (revision != null && !(data.package.revision >= revision))) {
+      throw new Error('套餐信息与已保存的修订不一致')
+    }
+    const selected = version ?? data.draft.version
+    const result = await MemberApi.previewPackage(id, selected)
+    if (request !== packageRequest) return
+    if (result.content.id !== id || result.content.version !== selected) {
+      throw new Error('套餐预览与请求的版本不一致')
+    }
+    detail.value = data
+    preview.value = result
+  } catch {
+    if (request === packageRequest) {
+      previewError.value = `套餐 ${id}${version ? ' 第 ' + version + ' 版' : ''}预览读取失败。`
+    }
+  } finally {
+    if (request === packageRequest) previewLoading.value = false
+  }
+}
+const openPreview = (id: number, version?: number) => {
+  if (busy.value) return
+  receipt.value = ''
+  previewTarget.value = { id, version }
+  return readPreview()
+}
+const selectVersion = (version: number) => openPreview(detail.value.package.id, version)
+const refreshWrittenPackage = async (
+  written: { id: number; revision: number },
+  version: number,
+  result: string
+) => {
+  const { id, revision } = written
+  receipt.value = `套餐 ${id} 第 ${version} 版 · 修订 ${revision} · ${result}。`
+  message.success(receipt.value)
+  previewTarget.value = { id, version, revision }
+  await Promise.all([load(), readPreview()])
+}
+const retryReads = async () => {
+  await Promise.all([readError.value && load(), previewError.value && readPreview()])
 }
 const change = async (action: 'PUBLISH' | 'DISABLE' | 'ARCHIVE') => {
-  if (!stateReason.value.trim()) {
-    message.error('请填写发布或停用的原因')
-    return
-  }
-  if (action === 'ARCHIVE')
-    await message.delConfirm('确认归档该套餐？归档后不能重新发布，历史订单与权益保留。')
+  if (busy.value || !detail.value || !preview.value || readError.value || previewError.value) return
+  reasonRequired.value = true
+  const reason = stateReason.value.trim()
+  if (!reason) return
+  const { id, publishedVersion } = detail.value.package
+  const version = action === 'PUBLISH'
+    ? preview.value.content.version
+    : (publishedVersion ?? detail.value.draft.version)
   busy.value = true
   try {
-    const id = detail.value.package.id
-    const version =
-      action === 'PUBLISH'
-        ? preview.value.content.version
-        : (detail.value.package.publishedVersion ?? detail.value.draft.version)
-    await MemberApi.changePackage({
-      id,
-      version,
-      action,
-      reason: stateReason.value
-    })
-    await load()
-    detail.value = await MemberApi.getPackageDetail(id)
-    preview.value = await MemberApi.previewPackage(id, preview.value.content.version)
-    message.success(
-      action === 'PUBLISH'
-        ? '指定版本已发布'
-        : action === 'DISABLE'
-          ? '套餐已停止销售，历史订单与权益保留'
-          : '套餐已归档，历史记录保留'
-    )
-    stateReason.value = ''
+    if (action === 'ARCHIVE') {
+      const confirmed = await message.delConfirm('确认归档该套餐？归档后不能重新发布，历史订单与权益保留。')
+        .then(() => true, () => false)
+      if (!confirmed) return
+    }
+    const data = await MemberApi.changePackage({ id, version, action, reason })
+    const result = {
+      PUBLISH: '指定版本已发布',
+      DISABLE: '套餐已停止销售，历史订单与权益保留',
+      ARCHIVE: '套餐已归档，历史记录保留'
+    }
+    await refreshWrittenPackage(data.package, version, result[action])
   } finally {
     busy.value = false
   }
 }
-const time = (value: string | null) =>
-  value
-    ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
-    : '未记录'
 const operation: Record<string, string> = {
   OBSERVE: '现有配置接续观察',
   SAVE_DRAFT: '保存草稿',
@@ -152,7 +188,11 @@ onMounted(load)
     >新增套餐草稿</el-button
   >
   <el-button @click="load">刷新套餐</el-button>
-  <el-table v-loading="loading" :data="rows" stripe class="mt-12px">
+  <el-alert v-if="receipt && !previewVisible" class="mt-12px" type="success" :closable="false" :title="receipt" />
+  <el-alert v-if="readError" class="mt-12px" type="error" :closable="false" :title="readError">
+    <el-button link type="primary" @click="load">重新读取套餐列表</el-button>
+  </el-alert>
+  <el-table v-else v-loading="loading" :data="rows" stripe class="mt-12px">
     <el-table-column prop="code" label="编码" width="110" /><el-table-column
       prop="name"
       label="正式名称 / 未发布初稿"
@@ -189,14 +229,14 @@ onMounted(load)
       ></el-table-column
     >
   </el-table>
-  <Pagination
+  <Pagination v-if="total"
     :total="total"
     v-model:page="query.pageNo"
     v-model:limit="query.pageSize"
     @pagination="load"
   />
-  <Dialog v-model="editVisible" :title="form.id ? '编辑套餐草稿' : '新增套餐草稿'" width="620">
-    <el-form label-width="110px">
+  <Dialog v-model="editVisible" :title="form.id ? '编辑套餐草稿' : '新增套餐草稿'" width="620" :before-close="closeWhenIdle">
+    <el-form label-width="110px" class="package-form" :disabled="busy">
       <el-form-item label="套餐编码"><el-input v-model="form.code" /></el-form-item
       ><el-form-item label="套餐名称"><el-input v-model="form.name" /></el-form-item>
       <el-form-item label="价格（元）"
@@ -224,16 +264,25 @@ onMounted(load)
         ><el-input v-model="form.reason" type="textarea" maxlength="1000"
       /></el-form-item> </el-form
     ><template #footer
-      ><el-button @click="editVisible = false">取消</el-button
+      ><el-button :disabled="busy" @click="editVisible = false">取消</el-button
       ><el-button type="primary" :loading="busy" @click="save">保存草稿并预览</el-button></template
     >
   </Dialog>
-  <Dialog v-model="previewVisible" title="套餐预览与发布" width="960">
-    <template v-if="preview && detail">
-      <el-form inline
+  <Dialog v-model="previewVisible" title="套餐预览与发布" width="960" :before-close="closeWhenIdle">
+    <el-alert v-if="receipt" class="mb-12px" type="success" :closable="false" :title="receipt" />
+    <p v-if="previewLoading || loading" role="status">正在读取套餐…</p>
+    <el-alert
+      v-else-if="previewError || readError" type="error" :closable="false"
+      :title="[previewError, readError && '套餐列表刷新失败。', receipt && '无需再次提交。'].filter(Boolean).join('')"
+    >
+      <el-button link type="primary" @click="retryReads">重新读取</el-button>
+    </el-alert>
+    <section v-else-if="preview && detail" class="package-detail">
+      <el-form label-position="top"
         ><el-form-item label="预览版本"
           ><el-select
             :model-value="preview.content.version"
+            :disabled="busy"
             aria-label="预览版本"
             style="width: 300px; max-width: 100%"
             @change="selectVersion"
@@ -257,13 +306,21 @@ onMounted(load)
         <p v-for="(feature, index) in preview.content.features" :key="index">{{ feature }}</p>
       </div>
       <template v-if="!detail.package.archived">
+        <label class="block mt-12px mb-6px" for="package-state-reason">发布、停用或归档原因（必填，最多 1000 字）</label>
         <el-input
           v-model="stateReason"
+          id="package-state-reason"
           type="textarea"
           maxlength="1000"
-          placeholder="填写本次发布或停用的原因"
-          class="my-12px"
+          show-word-limit
+          :disabled="busy"
+          :aria-invalid="reasonRequired && !stateReason.trim()"
+          aria-describedby="package-state-error"
         />
+        <div id="package-state-error" aria-live="polite" class="reason-error">
+          {{ reasonRequired && !stateReason.trim() ? '请填写本次操作的原因。' : '' }}
+        </div>
+        <div class="state-actions">
         <el-button
           v-hasPermi="['caiyi:member:update']"
           type="primary"
@@ -285,16 +342,17 @@ onMounted(load)
           @click="change('ARCHIVE')"
           >归档套餐</el-button
         >
+        </div>
       </template>
       <h4>配置内容版本</h4
       ><el-table :data="detail.versions" size="small"
-        ><el-table-column prop="version" label="版本" width="75" /><el-table-column label="内容"
+        ><el-table-column prop="version" label="版本" width="75" /><el-table-column label="内容" min-width="220"
           ><template #default="{ row }"
             >{{ row.snapshot.name }} · {{ row.snapshot.price }}元 ·
             {{ row.snapshot.durationDays }}天 · {{ row.snapshot.quotaTotal }}次</template
           ></el-table-column
-        ><el-table-column prop="reason" label="变更说明" /><el-table-column
-          label="记录时间"
+        ><el-table-column prop="reason" label="变更说明" min-width="160" /><el-table-column
+          label="记录时间（北京时间）"
           width="180"
           ><template #default="{ row }">{{ time(row.createdAt) }}</template></el-table-column
         ></el-table
@@ -305,7 +363,7 @@ onMounted(load)
           ><template #default="{ row }"
             >{{ operation[row.operation] ?? row.operation }} · 修订{{ row.revision }}</template
           ></el-table-column
-        ><el-table-column label="前后状态"
+        ><el-table-column label="前后状态" min-width="240"
           ><template #default="{ row }"
             >{{
               row.beforeSnapshot
@@ -316,7 +374,7 @@ onMounted(load)
               row.snapshot.published_version ?? '无'
             }}</template
           ></el-table-column
-        ><el-table-column prop="reason" label="原因" /><el-table-column
+        ><el-table-column prop="reason" label="原因" min-width="150" /><el-table-column
           label="操作者 / 时间"
           width="200"
           ><template #default="{ row }"
@@ -324,6 +382,14 @@ onMounted(load)
           ></el-table-column
         ></el-table
       >
-    </template>
+    </section>
   </Dialog>
 </template>
+
+<style scoped>
+.package-detail { overflow-wrap: anywhere; min-width: 0; }
+.reason-error { color: var(--el-color-danger); margin: 8px 0; }
+.state-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.state-actions .el-button { margin-left: 0; }
+.package-form :deep(.el-input-number) { max-width: 100%; }
+</style>

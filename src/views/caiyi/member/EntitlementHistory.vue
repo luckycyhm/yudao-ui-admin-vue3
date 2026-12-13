@@ -28,7 +28,7 @@ const operation: Record<string, string> = {
       v-if="detail && !detail.history.length"
       description="尚无支持调整记录；既有发放人和时间保留在原权益中"
     />
-    <div v-for="entry in detail?.history ?? []" :key="entry.revision" class="mb-16px">
+    <div v-for="entry in detail?.history ?? []" :key="entry.revision" class="mb-16px history-entry">
       <h4>{{ operation[entry.operation] ?? entry.operation }} · 修订 {{ entry.revision }}</h4>
       <p>操作人 {{ entry.actorId }} · {{ time(entry.createdAt) }}（北京时间）</p>
       <p>{{ entry.reason }}</p>
@@ -50,7 +50,7 @@ const operation: Record<string, string> = {
           ></el-table-column
         >
         <el-table-column prop="status" label="支持状态" width="110" />
-        <el-table-column label="开始 / 到期"
+        <el-table-column label="开始 / 到期" min-width="180"
           ><template #default="{ row }"
             >{{ time(row.granted_at) }} / {{ time(row.expire_at) }}</template
           ></el-table-column
@@ -59,3 +59,7 @@ const operation: Record<string, string> = {
     </div>
   </div>
 </template>
+
+<style scoped>
+.history-entry { min-width: 0; overflow-wrap: anywhere; }
+</style>

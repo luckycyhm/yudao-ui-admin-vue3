@@ -331,14 +331,14 @@
     width="880"
   >
     <template v-if="impact">
-      <el-descriptions :column="6" border size="small" class="mb-12px">
-        <el-descriptions-item label="比赛">{{ impact.counts?.fixtures ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="方案">{{ impact.counts?.schemes ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="报告">{{ impact.counts?.reports ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="报价">{{ impact.counts?.quotes ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="基本面">{{ impact.counts?.fundamentals ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="公开链接">{{ impact.counts?.publicLinks ?? 0 }}</el-descriptions-item>
-      </el-descriptions>
+      <div class="impact-counts mb-12px">
+        <span>比赛 {{ impact.counts?.fixtures ?? 0 }}</span>
+        <span>方案 {{ impact.counts?.schemes ?? 0 }}</span>
+        <span>报告 {{ impact.counts?.reports ?? 0 }}</span>
+        <span>报价 {{ impact.counts?.quotes ?? 0 }}</span>
+        <span>基本面 {{ impact.counts?.fundamentals ?? 0 }}</span>
+        <span>公开链接 {{ impact.counts?.publicLinks ?? 0 }}</span>
+      </div>
       <el-alert
         v-if="impact.score?.observed === 'unavailable'"
         class="mb-12px"
@@ -472,7 +472,7 @@
             {{ mergeForm.sourceId }}），合并会带走该实体全部来源键</div
           >
           <div>已知别名：{{ mergeForm.aliasCount }} 个</div>
-          <div>关联比赛与报价条数：现有只读端点不提供，确认后由合并回执给出实际条数</div>
+          <div>合并完成后，可在回执中查看关联比赛和报价数量。</div>
         </div>
       </el-form-item>
       <el-form-item label="原因" required>
@@ -493,25 +493,41 @@
     </template>
   </Dialog>
 
-  <Dialog v-model="splitVisible" title="拆分实体" width="620">
-    <el-form :model="splitForm" label-width="115px">
+  <Dialog v-model="splitVisible" title="拆分实体" width="620" :before-close="closeSplit">
+    <section v-if="splitCommand" class="leading-6 break-all">
+      <p>{{ splitCommand.entityType }} · {{ splitCommand.fromId }} → {{ splitCommand.intoId }}（{{ splitCommand.intoName }}）</p>
+      <p>迁走 {{ splitCommand.moved.sourceKeys.length }} / {{ splitForm.candidates.length }} 个来源键、{{ splitCommand.moved.fixtureIds.length }} 场比赛</p>
+      <el-scrollbar max-height="260px">
+        <div v-for="item in splitCommand.moved.sourceKeys" :key="keyOf(item)">
+          {{ item.source }} · {{ item.sourceId }}
+        </div>
+        <div v-for="id in splitCommand.moved.fixtureIds" :key="id">比赛 · {{ id }}</div>
+      </el-scrollbar>
+      <p>拆分原因：{{ splitCommand.reason }}</p>
+    </section>
+    <el-form v-else :model="splitForm" label-width="115px">
       <el-form-item label="原实体">
         {{ splitForm.entityType }} · {{ splitForm.fromId }}
       </el-form-item>
-      <el-form-item label="迁走来源键" required>
-        <el-checkbox-group v-model="splitForm.keys">
-          <el-checkbox
-            v-for="k in splitForm.candidates"
-            :key="k.source + '|' + k.sourceId"
-            :value="k.source + '|' + k.sourceId"
-          >
-            {{ k.source }} · {{ k.sourceId }}
-          </el-checkbox>
-        </el-checkbox-group>
-        <div class="text-12px leading-5 opacity-70">
-          已按标准 ID
-          {{ splitForm.fromId }} 列出全部来源键并默认全选；只迁其中一部分时取消不需要的勾选。
-        </div>
+      <el-form-item label="迁走来源键">
+        <span v-if="splitLoading" role="status">正在读取全部来源键…</span>
+        <el-alert v-else-if="splitReadError" type="error" :closable="false" :title="splitReadError">
+          <el-button link type="primary" @click="loadSplitCandidates">重新读取</el-button>
+        </el-alert>
+        <template v-else>
+          <div class="w-full" role="status">
+            已选 {{ splitForm.keys.length }} / {{ splitForm.candidates.length }} 个来源键
+            <el-button link type="primary" @click="splitForm.keys = splitForm.candidates.map(keyOf)">全选</el-button>
+            <el-button link type="primary" @click="splitForm.keys = []">清空</el-button>
+          </div>
+          <el-scrollbar max-height="200px" class="w-full">
+            <el-checkbox-group v-model="splitForm.keys" aria-label="迁走来源键" class="split-keys">
+              <el-checkbox v-for="k in splitForm.candidates" :key="keyOf(k)" :value="keyOf(k)">
+                {{ k.source }} · {{ k.sourceId }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </el-scrollbar>
+        </template>
       </el-form-item>
       <el-form-item label="迁走比赛">
         <el-input
@@ -544,10 +560,16 @@
         />
       </el-form-item>
     </el-form>
-    <el-alert v-if="splitForm.error" type="error" :closable="false" :title="splitForm.error" />
+    <el-alert v-if="splitForm.error" type="error" :closable="false" :title="splitForm.error">
+      <el-button link type="primary" @click="loadSplitCandidates">重新读取</el-button>
+    </el-alert>
     <template #footer>
-      <el-button @click="splitVisible = false">取消</el-button>
-      <el-button type="primary" :loading="splitSaving" @click="submitSplit">确认拆分</el-button>
+      <el-button :disabled="splitSaving" @click="splitVisible = false">取消</el-button>
+      <template v-if="splitCommand">
+        <el-button :disabled="splitSaving" @click="splitCommand = undefined">返回修改</el-button>
+        <el-button type="primary" :loading="splitSaving" @click="submitSplit">确认拆分</el-button>
+      </template>
+      <el-button v-else type="primary" :disabled="!splitReady" @click="reviewSplit">核对拆分范围</el-button>
     </template>
   </Dialog>
 </template>
@@ -724,7 +746,7 @@ const submitMerge = async () => {
       reason: mergeForm.reason
     })
     message.success(
-      `已合并 ${mergeForm.fromId} → ${mergeForm.intoId}；来源键 ${receipt?.affected?.sourceKeys ?? 0}、别名 ${receipt?.affected?.aliases ?? 0}、比赛 ${receipt?.affected?.fixtures ?? 0}`
+      `已合并 ${receipt.fromId} → ${receipt.intoId}；来源键 ${receipt.affected.sourceKeys ?? '—'}、别名 ${receipt.affected.aliases ?? '—'}、比赛 ${receipt.affected.fixtures ?? '—'}、报价 ${receipt.affected.quotes ?? '—'}`
     )
     mergeVisible.value = false
     await Promise.allSettled([getList(), getConflicts(), getMerges()])
@@ -740,6 +762,13 @@ const submitMerge = async () => {
 // 拆分：把当前行上的来源键/比赛迁到一个新的标准实体
 const splitVisible = ref(false)
 const splitSaving = ref(false)
+const closeSplit = (done: () => void) => {
+  if (!splitSaving.value) done()
+}
+const splitLoading = shallowRef(false)
+const splitReadError = shallowRef('')
+const splitCommand = shallowRef<EntityApi.SplitCommand>()
+let splitRequest = 0
 const splitForm = reactive({
   entityType: 'TEAM' as EntityApi.MergeEntityType,
   fromId: '',
@@ -751,38 +780,62 @@ const splitForm = reactive({
   keys: [] as string[],
   candidates: [] as { source: string; sourceId: string }[]
 })
-const keyOf = (k: { source: string; sourceId: string }) => k.source + '|' + k.sourceId
-/**
- * 该标准实体名下的全部来源键：复用映射分页端点按标准 ID 检索，
- * 再在前端按 canonicalId 精确过滤，避免把关键词命中的其它实体算进候选。
- * 读不到时退回当前行这一条，拆分仍可只迁这一条。
- */
-const loadSplitCandidates = async (row: EntityApi.AliasVO) => {
-  const current = { source: row.source, sourceId: row.sourceId }
+const keyOf = (k: { source: string; sourceId: string }) => JSON.stringify([k.source, k.sourceId])
+const splitReady = computed(() =>
+  splitVisible.value && !splitLoading.value && !splitReadError.value && !splitForm.error && !splitSaving.value &&
+  splitForm.candidates.length > 0
+)
+const loadSplitCandidates = async () => {
+  if (splitSaving.value || !splitVisible.value) return
+  const request = ++splitRequest
+  const { entityType, fromId } = splitForm
+  const current = () => splitVisible.value && request === splitRequest
+  const previous = new Set(splitForm.keys)
+  const firstRead = !splitForm.candidates.length
+  splitLoading.value = true
+  splitReadError.value = ''
+  splitForm.error = ''
+  splitCommand.value = undefined
   try {
-    const data = await EntityApi.getAliasPage({
-      pageNo: 1,
-      pageSize: 200,
-      entityType: row.entityType,
-      keyword: row.canonicalId,
-      scope: 'PUBLISHED'
-    })
+    const pageSize = 200
+    let total: number | undefined
     const seen = new Set<string>()
-    const candidates: { source: string; sourceId: string }[] = []
-    for (const item of (data?.list || []) as EntityApi.AliasVO[]) {
-      if (item.canonicalId !== row.canonicalId) continue
-      const key = keyOf(item)
-      if (seen.has(key)) continue
-      seen.add(key)
-      candidates.push({ source: item.source, sourceId: item.sourceId })
+    const candidates: EntityApi.MovedScope['sourceKeys'] = []
+    for (let pageNo = 1; ; pageNo++) {
+      const data: { list: EntityApi.AliasVO[]; total: number } = await EntityApi.getAliasPage({
+        pageNo, pageSize, entityType, keyword: fromId, scope: 'PUBLISHED'
+      })
+      if (!current()) return
+      total ??= data.total
+      if (!Number.isSafeInteger(total) || total < 0 || total !== data.total ||
+          data.list.length !== Math.min(pageSize, total - seen.size)) {
+        throw new Error('映射分页不完整')
+      }
+      // 关键词还会命中别名和其它标准 ID，只有精确匹配的来源键可以迁走。
+      for (const item of data.list) {
+        const key = keyOf(item)
+        if (seen.has(key) || !item.source || !item.sourceId) throw new Error('映射来源键异常')
+        seen.add(key)
+        if (item.entityType === entityType && item.canonicalId === fromId) {
+          candidates.push({ source: item.source, sourceId: item.sourceId })
+        }
+      }
+      if (seen.size === total) break
     }
-    if (!candidates.length) candidates.push(current)
-    return candidates
+    if (!candidates.length) {
+      splitReadError.value = '该实体已没有可迁走的来源键，请重新查询映射。'
+      return
+    }
+    splitForm.candidates = candidates
+    splitForm.keys = candidates.map(keyOf).filter(key => firstRead || previous.has(key))
   } catch {
-    return [current]
+    if (current()) splitReadError.value = '未能完整读取来源键，暂不能拆分。请重新读取后核对。'
+  } finally {
+    if (current()) splitLoading.value = false
   }
 }
 const openSplit = async (row: EntityApi.AliasVO) => {
+  if (splitSaving.value) return
   if (!row.canonicalId) return message.error('该行没有标准 ID，无法拆分')
   Object.assign(splitForm, {
     entityType: row.entityType as EntityApi.MergeEntityType,
@@ -792,49 +845,54 @@ const openSplit = async (row: EntityApi.AliasVO) => {
     reason: '',
     fixtureText: '',
     error: '',
-    candidates: [{ source: row.source, sourceId: row.sourceId }],
-    keys: [keyOf(row)]
+    candidates: [],
+    keys: []
   })
+  splitReadError.value = ''
   splitVisible.value = true
-  const candidates = await loadSplitCandidates(row)
-  splitForm.candidates = candidates
-  // 默认全选：拆分通常就是把「被错并到一起」的这些键整批迁到新实体，个别不迁的用户可取消勾选。
-  splitForm.keys = candidates.map(keyOf)
+  await loadSplitCandidates()
 }
-const submitSplit = async () => {
-  const fixtureIds = splitForm.fixtureText
+const reviewSplit = () => {
+  if (!splitReady.value) return
+  const fixtureIds = [...new Set(splitForm.fixtureText
     .split(/\r?\n/)
     .map((id) => id.trim())
-    .filter(Boolean)
+    .filter(Boolean))]
   if (!splitForm.keys.length && !fixtureIds.length)
     return message.error('请至少选择一个要迁走的来源键或比赛')
   if (!splitForm.newId) return message.error('请填写新标准 ID')
   if (splitForm.newId === splitForm.fromId) return message.error('新标准 ID 不能与原实体相同')
   if (!splitForm.intoName.trim()) return message.error('请填写新名称')
   if (!splitForm.reason.trim()) return message.error('请填写拆分原因')
+  const selected = new Set(splitForm.keys)
+  splitForm.error = ''
+  splitCommand.value = {
+    entityType: splitForm.entityType,
+    fromId: splitForm.fromId,
+    intoId: splitForm.newId,
+    intoName: splitForm.intoName,
+    moved: {
+      sourceKeys: splitForm.candidates.filter((k) => selected.has(keyOf(k))),
+      fixtureIds
+    },
+    reason: splitForm.reason
+  }
+}
+const submitSplit = async () => {
+  if (!splitReady.value || !splitCommand.value) return
   splitSaving.value = true
   try {
-    const receipt = await EntityApi.splitEntity({
-      entityType: splitForm.entityType,
-      fromId: splitForm.fromId,
-      intoId: splitForm.newId,
-      intoName: splitForm.intoName,
-      moved: {
-        sourceKeys: splitForm.candidates.filter((k) => splitForm.keys.includes(keyOf(k))),
-        fixtureIds
-      },
-      reason: splitForm.reason
-    })
+    const receipt = await EntityApi.splitEntity(splitCommand.value)
     message.success(
-      `已拆分出 ${splitForm.newId}；迁出来源键 ${receipt?.affected?.sourceKeys ?? 0}、比赛 ${receipt?.affected?.fixtures ?? 0}`
+      `已拆分出 ${receipt.intoId}；迁出来源键 ${receipt.affected.sourceKeys}、比赛 ${receipt.affected.fixtures}`
     )
     splitVisible.value = false
     await Promise.allSettled([getList(), getConflicts(), getMerges()])
   } catch {
     // 400/404/409 的文案由后端 CommonResult.msg 给出并经拦截器提示；
     // 弹窗内保留同一口径的可操作提示，避免用户只看到一闪而过的消息。
-    splitForm.error =
-      '当前值已更新，请重新读取后确认；若新标准 ID 已存在或来源键/比赛不属于原实体，请核对后重试'
+    splitCommand.value = undefined
+    splitForm.error = '拆分未获确认，请重新读取并核对新标准 ID、来源键和比赛归属。'
   } finally {
     splitSaving.value = false
   }
@@ -1015,3 +1073,18 @@ onMounted(async () => {
   await Promise.allSettled([getList(), getConflicts(), getCorrections(), getMerges()])
 })
 </script>
+
+<style scoped>
+.impact-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 8px;
+}
+.impact-counts span {
+  padding: 6px 10px;
+  background: var(--el-fill-color-light);
+  border-radius: var(--el-border-radius-base);
+}
+.split-keys :deep(.el-checkbox) { height: auto; min-height: 32px; max-width: 100%; }
+.split-keys :deep(.el-checkbox__label) { white-space: normal; overflow-wrap: anywhere; }
+</style>

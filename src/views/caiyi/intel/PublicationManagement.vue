@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { beijingTime } from '../beijingTime'
+import { usePageResults } from '../usePageResults'
 const message = useMessage()
-const rows = shallowRef<IntelApi.ReportPublication[]>([]),
-  detail = shallowRef<IntelApi.ReportPublication>()
+const detail = shallowRef<IntelApi.ReportPublication>()
 const pageNo = ref(1),
   pageSize = ref(20),
-  total = ref(0),
-  loading = ref(false),
   visible = ref(false),
   saving = ref(false),
   reason = ref('')
@@ -16,16 +15,10 @@ const labels: Record<string, string> = {
   EXPIRED: '已到期',
   REVOKED: '本人已撤销'
 }
-const load = async () => {
-  loading.value = true
-  try {
-    const data = await IntelApi.getPublications({ pageNo: pageNo.value, pageSize: pageSize.value })
-    rows.value = data.list
-    total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
+const { rows, total, loading, load, readError } = usePageResults(
+  () => ({ pageNo: pageNo.value, pageSize: pageSize.value }),
+  IntelApi.getPublications
+)
 const open = async (id: string) => {
   detail.value = await IntelApi.getPublication(id)
   reason.value = ''
@@ -61,7 +54,10 @@ onMounted(load)
     class="mb-15px"
   />
   <el-button class="mb-15px" @click="load">刷新公开内容</el-button>
-  <el-table v-loading="loading" :data="rows" stripe>
+  <el-alert v-if="readError" type="error" :closable="false" :title="readError">
+    <el-button link type="primary" @click="load">重新读取</el-button>
+  </el-alert>
+  <el-table v-else v-loading="loading" :data="rows" stripe>
     <el-table-column label="标题" min-width="280"
       ><template #default="{ row }">{{ row.snapshot.title }}</template></el-table-column
     >
@@ -83,9 +79,9 @@ onMounted(load)
       ></el-table-column
     >
   </el-table>
-  <Pagination v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
+  <Pagination v-if="total" v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
   <Dialog v-model="visible" title="公开摘要与发布历史" width="900">
-    <template v-if="detail">
+    <section v-if="detail" class="publication-body">
       <h3>{{ detail.snapshot.title }}</h3
       ><p
         >报告 {{ detail.reportId }} / 第 {{ detail.reportVersion }} 版 ·
@@ -112,14 +108,14 @@ onMounted(load)
         ><section v-for="link in detail.links" :key="link.token" class="mb-15px"
           ><p
             >{{ labels[link.state] }} ·
-            {{ link.expiresAt ? '到期 ' + link.expiresAt : '不设到期' }}</p
+            {{ link.expiresAt ? '到期 ' + beijingTime(link.expiresAt) + '（北京时间）' : '不设到期' }}</p
           ><a :href="link.url" target="_blank" rel="noopener">{{ link.url }}</a></section
         ></el-scrollbar
       >
       <el-divider>发布状态历史</el-divider>
       <el-scrollbar max-height="250px"
         ><section v-for="item in detail.history" :key="item.revision" class="mb-15px"
-          ><p>第 {{ item.revision }} 次记录 · {{ item.snapshot.state }} · {{ item.createdAt }}</p
+          ><p>第 {{ item.revision }} 次记录 · {{ item.snapshot.state }} · {{ beijingTime(item.createdAt) }}（北京时间）</p
           ><p>{{ item.reason }}</p
           ><small
             >{{ item.actorType === 'ADMIN' ? '管理员' : '会员' }} {{ item.actorId }} ·
@@ -127,7 +123,7 @@ onMounted(load)
           ></section
         ></el-scrollbar
       >
-    </template>
+    </section>
     <template #footer
       ><el-button @click="visible = false">关闭</el-button
       ><el-button
@@ -140,3 +136,7 @@ onMounted(load)
     >
   </Dialog>
 </template>
+
+<style scoped>
+.publication-body { overflow-wrap: anywhere; }
+</style>
