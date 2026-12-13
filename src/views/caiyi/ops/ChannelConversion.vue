@@ -39,7 +39,7 @@ function toggle() {
 <template>
   <ContentWrap>
     <div class="conversion-title">
-      <h3>渠道转化</h3>
+      <h3>渠道转化与会员回访</h3>
       <el-button
         text
         type="primary"
@@ -84,7 +84,7 @@ function toggle() {
           </p>
           <p v-if="!summary.reads">该范围内没有公开阅读记录，可扩大日期范围或清空渠道名再查。</p>
           <template v-else>
-            <dl class="conversion-stages">
+            <dl class="conversion-stages" aria-label="渠道访问与使用">
               <div>
                 <dt>阅读访问</dt>
                 <dd>{{ summary.reads.toLocaleString() }}</dd>
@@ -110,12 +110,47 @@ function toggle() {
                 其中 {{ summary.uses - summary.usesAfterClick }} 次直接使用，未先点击入口。
               </template>
             </p>
+            <p class="conversion-note">
+              同一渠道内，每次访问的每个步骤只计一次。成功保存方案或读取报告全文计为完成使用。
+            </p>
+            <h4>会员回访</h4>
+            <dl v-if="summary.identifiedMembers" class="conversion-stages" aria-label="会员回访">
+              <div>
+                <dt>登录后阅读的会员</dt>
+                <dd>{{ summary.identifiedMembers.toLocaleString() }}</dd>
+                <span>按会员去重，匿名访问不计入</span>
+              </div>
+              <div>
+                <dt>其中跨日回访</dt>
+                <dd>{{ summary.returningMembers.toLocaleString() }}</dd>
+                <span>此前在同一渠道另有一次登录后阅读</span>
+              </div>
+              <div>
+                <dt>回访会员占比</dt>
+                <dd>{{ rate(summary.returningMembers, summary.identifiedMembers) }}</dd>
+                <span>按北京时间分日，前次访问可早于本期</span>
+              </div>
+            </dl>
+            <p v-else>本期没有登录后阅读的会员，无法计算回访占比。</p>
           </template>
+          <h4>全站会员订单</h4>
+          <p class="conversion-note">
+            仅按上方日期统计，不随渠道筛选变化。订单没有渠道归属，无法计算渠道付费率。
+          </p>
+          <dl class="conversion-stages" aria-label="全站会员订单">
+            <div>
+              <dt>已核实的付款订单</dt>
+              <dd>{{ summary.sitePaidOrders.toLocaleString() }}</dd>
+              <span>以支付时间为准，排除模拟支付和已退款订单</span>
+            </div>
+            <div>
+              <dt>其中续期订单</dt>
+              <dd>{{ summary.siteRenewalOrders.toLocaleString() }}</dd>
+              <span>已生效的付费续期，每笔订单计一次</span>
+            </div>
+          </dl>
         </template>
       </div>
-      <p class="conversion-note">
-        每个渠道内，同一次访问的每个步骤只计一次。成功保存方案或读取报告全文计为完成使用。
-      </p>
     </section>
   </ContentWrap>
 </template>
@@ -135,6 +170,12 @@ function toggle() {
   margin: 0;
   font-size: 16px;
 }
+#channel-conversion h4 {
+  padding-top: 16px;
+  margin: 20px 0 0;
+  font-size: 15px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
 .conversion-tools {
   margin-top: 16px;
 }
@@ -147,7 +188,7 @@ function toggle() {
   margin: 12px 0;
 }
 .conversion-stages {
-  margin: 0 0 12px;
+  margin: 12px 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 12px;

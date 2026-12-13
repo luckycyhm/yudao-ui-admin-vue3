@@ -10,6 +10,10 @@ export interface ConversionSummary {
   logins: number
   usesAfterClick: number
   uses: number
+  identifiedMembers: number
+  returningMembers: number
+  sitePaidOrders: number
+  siteRenewalOrders: number
 }
 
 export const getConversionSummary = (params: {
