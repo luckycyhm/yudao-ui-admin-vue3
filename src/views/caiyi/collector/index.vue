@@ -181,6 +181,14 @@
       <el-tag v-for="[name, seconds] in cooldowns" :key="name" type="warning"
         >{{ name }} · {{ seconds }} 秒</el-tag
       >
+      <div v-if="externalStatus.oddsQuota" class="quota-receipt">
+        <span>最近额度回执 · {{ fmt(externalStatus.oddsQuota.recordedAt) }}（北京时间）</span>
+        <span>当时剩余 <b>{{ externalStatus.oddsQuota.remaining ?? '—' }}</b></span>
+        <span>累计已用 <b>{{ externalStatus.oddsQuota.used ?? '—' }}</b></span>
+        <span>本次消耗 <b>{{ externalStatus.oddsQuota.lastCost ?? '—' }}</b></span>
+        <span class="secondary">仅供核对历史用量，刷新本页不会查询实时余额。</span>
+      </div>
+      <span v-else class="secondary">暂无赔率额度回执，请在采集前确认可用额度。</span>
     </div>
     <p v-if="resources?.paused" class="secondary">全局暂停中，手动采集请在恢复后操作。</p>
     <el-form :inline="true" @submit.prevent="startExternalBatch">
@@ -729,6 +737,18 @@ onMounted(() => {
 .batch-state {
   font-size: 13px;
   padding: 0 0 14px;
+}
+.quota-receipt {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding: 10px 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--el-fill-color-lighter);
+  border-radius: 6px;
+  box-sizing: border-box;
+  align-items: baseline;
 }
 .warning {
   color: #a84909;

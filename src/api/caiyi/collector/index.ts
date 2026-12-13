@@ -162,6 +162,12 @@ export interface ExternalSourceStatus {
   scheduledBatch: string
   cooldownRemainingSeconds: Record<string, number>
   oddsQuotaEmpty: boolean
+  oddsQuota: {
+    recordedAt: string
+    used: number | null
+    remaining: number | null
+    lastCost: number | null
+  } | null
 }
 export const getExternalSourceStatus = (): Promise<ExternalSourceStatus> =>
   request.get({ url: '/caiyi/collector/external/status' })
