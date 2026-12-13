@@ -2,7 +2,7 @@
 import * as MemberApi from '@/api/caiyi/member'
 import { generateUUID } from '@/utils'
 import EntitlementHistory from './EntitlementHistory.vue'
-import OrderStatusSummary, { statusText } from './OrderStatusSummary.vue'
+import OrderStatusSummary, { collectionChannel, statusText } from './OrderStatusSummary.vue'
 import RefundRequestSummary from './RefundRequestSummary.vue'
 import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
 const message = useMessage()
@@ -259,15 +259,15 @@ onMounted(load)
       <el-table-column label="订单状态" min-width="245">
         <template #default="{ row }"><OrderStatusSummary :order="row" /></template>
       </el-table-column>
-      <el-table-column label="支付渠道" width="110"
-        ><template #default="{ row }">{{ row.channel && row.channel !== 'NONE' ? row.channel : '未发起支付' }}</template></el-table-column
-      >
+      <el-table-column label="收款渠道" width="110">
+        <template #default="{ row }">{{ collectionChannel(row) }}</template>
+      </el-table-column>
       <el-table-column label="支付时间（北京时间）" width="185"
         ><template #default="{ row }">{{
           row.paidAt ? time(row.paidAt) : '未支付'
         }}</template></el-table-column
       >
-      <el-table-column label="渠道支付单" min-width="180"
+      <el-table-column label="站内支付单" min-width="180"
         ><template #default="{ row }"
           ><span v-if="row.payOrderId">#{{ row.payOrderId }}</span>
           <span v-else>尚未关联</span>

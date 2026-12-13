@@ -37,7 +37,9 @@
           <el-table-column label="订单状态" min-width="245">
             <template #default="{ row }"><OrderStatusSummary :order="row" /></template>
           </el-table-column>
-          <el-table-column label="渠道" prop="channel" width="100" />
+          <el-table-column label="收款渠道" width="110">
+            <template #default="{ row }">{{ collectionChannel(row) }}</template>
+          </el-table-column>
           <el-table-column label="退款状态" width="115">
             <template #default="{ row }">{{ refundStatusText(row.refundOrderStatus) }}</template>
           </el-table-column>
@@ -73,7 +75,7 @@
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
 import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
-import OrderStatusSummary, { orderStatusLabels } from './OrderStatusSummary.vue'
+import OrderStatusSummary, { collectionChannel, orderStatusLabels } from './OrderStatusSummary.vue'
 import { beijingTime } from '../beijingTime'
 import MemberSupportPanel from './MemberSupportPanel.vue'
 import PackageManagement from './PackageManagement.vue'

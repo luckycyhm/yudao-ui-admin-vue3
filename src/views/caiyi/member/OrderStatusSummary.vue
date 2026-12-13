@@ -19,6 +19,13 @@ const labels: Record<string, string> = {
   EXPIRED: '已过期'
 }
 export const statusText = (value: string) => labels[value] ?? value
+
+// 已生成支付单也可能没有收款渠道。此列只展示收款事实，是否关联支付单看独立列。
+export function collectionChannel(order: OrderView) {
+  if (order.channel && order.channel !== 'NONE') return order.channel === 'mock' ? '模拟支付' : order.channel
+  if (order.paidAt || order.status === 'PAID' || order.status === 'REFUNDED') return '未记录'
+  return '未收款'
+}
 </script>
 
 <script setup lang="ts">
