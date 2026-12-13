@@ -2,9 +2,8 @@
 import * as MemberApi from '@/api/caiyi/member'
 import { generateUUID } from '@/utils'
 import EntitlementHistory from './EntitlementHistory.vue'
-import OrderStatusSummary, { collectionChannel, statusText } from './OrderStatusSummary.vue'
-import RefundRequestSummary from './RefundRequestSummary.vue'
-import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
+import { statusText } from './OrderStatusSummary.vue'
+import MemberOrderTable from './MemberOrderTable.vue'
 const message = useMessage()
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const query = reactive({ pageNo: 1, pageSize: 10, search: '' })
@@ -13,43 +12,53 @@ const members = ref<MemberApi.MemberView[]>([]),
   loading = ref(false)
 const selected = ref<any>(),
   detailsLoading = ref(false)
-const orderQuery = reactive({ pageNo: 1, pageSize: 10 }),
-  orders = ref<MemberApi.OrderView[]>([]),
-  orderTotal = ref(0)
+const orderFilters = computed(() => ({ memberId: selected.value?.member.id }))
 const time = (value: string | null) =>
   value
     ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
     : '长期'
+let listRequest = 0
+let detailRequest = 0
 const load = async () => {
+  const request = ++listRequest
+  ++detailRequest
+  detailsLoading.value = false
+  selected.value = undefined
   loading.value = true
   try {
-    const data = await MemberApi.getMemberPage(query)
+    const data = await MemberApi.getMemberPage({ ...query })
+    if (request !== listRequest) return
     members.value = data.list
     total.value = data.total
+  } catch {
+    if (request === listRequest) {
+      members.value = []
+      total.value = 0
+      message.error('会员列表读取失败，请重新查询')
+    }
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
-const loadOrders = async () => {
-  if (!selected.value) return
-  const data = await MemberApi.getOrderPage({ ...orderQuery, memberId: selected.value.member.id })
-  orders.value = data.list
-  orderTotal.value = data.total
-}
 const select = async (id: number) => {
+  const request = ++detailRequest
+  if (selected.value?.member.id !== id) selected.value = undefined
   detailsLoading.value = true
   try {
-    selected.value = await MemberApi.getMemberDetail(id)
-    orderQuery.pageNo = 1
-    await loadOrders()
+    const detail = await MemberApi.getMemberDetail(id)
+    if (request === detailRequest) selected.value = detail
+  } catch {
+    if (request === detailRequest) {
+      selected.value = undefined
+      message.error('该会员详情读取失败，请重新选择')
+    }
   } finally {
-    detailsLoading.value = false
+    if (request === detailRequest) detailsLoading.value = false
   }
 }
 const refresh = async () => {
   if (selected.value) await select(selected.value.member.id)
 }
-const refundDialog = ref<InstanceType<typeof RefundGroupDialog>>()
 const historyId = ref<number>(),
   historyVisible = ref(false)
 const showHistory = (id: number) => {
@@ -73,16 +82,18 @@ const grantOrderSettled = computed(() =>
   )
 )
 const openGrant = async () => {
-  catalog.value = []
+  const request = detailRequest
+  const available: typeof catalog.value = []
   let page = 1,
     total = 0
   do {
     const data = await MemberApi.getPackagePage({ pageNo: page++, pageSize: 100 })
-    catalog.value.push(...data.list)
+    if (request !== detailRequest) return
+    available.push(...data.list)
     total = data.total
     if (!data.list.length) break
-  } while (catalog.value.length < total)
-  catalog.value = catalog.value.filter((item) => item.publishedVersion != null && !item.archived)
+  } while (available.length < total)
+  catalog.value = available.filter((item) => item.publishedVersion != null && !item.archived)
   Object.assign(grant, {
     requestId: generateUUID(),
     packageId: null,
@@ -194,6 +205,7 @@ onMounted(load)
     v-model:limit="query.pageSize"
     @pagination="load"
   />
+  <p v-if="detailsLoading && !selected" role="status">正在读取会员详情…</p>
   <section v-if="selected" v-loading="detailsLoading" class="member-detail">
     <h3>{{ selected.member.nickname }} · 会员 {{ selected.member.id }}</h3>
     <p
@@ -249,57 +261,7 @@ onMounted(load)
       </el-table-column>
     </el-table>
     <h4>该会员的软件订单</h4>
-    <el-table :data="orders" stripe>
-      <el-table-column prop="id" label="ID" width="70" /><el-table-column
-        prop="orderNo"
-        label="订单号"
-        min-width="190"
-      /><el-table-column prop="packageName" label="套餐" min-width="166" />
-      <el-table-column prop="amount" label="原订单金额" width="110" />
-      <el-table-column label="订单状态" min-width="245">
-        <template #default="{ row }"><OrderStatusSummary :order="row" /></template>
-      </el-table-column>
-      <el-table-column label="收款渠道" width="110">
-        <template #default="{ row }">{{ collectionChannel(row) }}</template>
-      </el-table-column>
-      <el-table-column label="支付时间（北京时间）" width="185"
-        ><template #default="{ row }">{{
-          row.paidAt ? time(row.paidAt) : '未支付'
-        }}</template></el-table-column
-      >
-      <el-table-column label="站内支付单" min-width="180"
-        ><template #default="{ row }"
-          ><span v-if="row.payOrderId">#{{ row.payOrderId }}</span>
-          <span v-else>尚未关联</span>
-          <span v-if="row.payOrderNo"> · {{ row.payOrderNo }}</span></template
-        ></el-table-column
-      >
-      <el-table-column label="渠道交易号" min-width="170"
-        ><template #default="{ row }">{{ row.channelOrderNo ?? '—' }}</template></el-table-column
-      >
-      <el-table-column label="套餐依据" min-width="160"
-        ><template #default="{ row }">{{
-          row.packageVersion ? `下单时第${row.packageVersion}版` : '创建时版本未留存'
-        }}</template></el-table-column
-      ><el-table-column prop="note" label="订单备注" />
-      <el-table-column label="退款" fixed="right" min-width="155">
-        <template #default="{ row }">
-          <div v-if="row.payRefundId">{{ refundStatusText(row.refundOrderStatus) }} · {{ row.payRefundId }}</div>
-          <el-button v-if="canPreviewRefund(row)" v-hasPermi="['caiyi:member:refund']"
-            link type="primary" @click="refundDialog?.open(row.id)">核对整组退款</el-button>
-          <span v-else-if="row.status === 'SETTLED' || row.status === 'PAYMENT_CLOSED'">未支付，无需退款</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="退款申请" min-width="230">
-        <template #default="{ row }"><RefundRequestSummary :request="row.refundRequest" /></template>
-      </el-table-column>
-    </el-table>
-    <Pagination
-      :total="orderTotal"
-      v-model:page="orderQuery.pageNo"
-      v-model:limit="orderQuery.pageSize"
-      @pagination="loadOrders"
-    />
+    <MemberOrderTable refresh-member :filters="orderFilters" @changed="refresh" />
     <h4>成功用量记录（最近100条）</h4>
     <el-table :data="selected.usage.entries" stripe
       ><el-table-column label="业务" width="110"
@@ -403,7 +365,6 @@ onMounted(load)
   <Dialog v-model="historyVisible" title="权益操作记录" width="1000"
     ><EntitlementHistory v-if="historyVisible && historyId" :id="historyId"
   /></Dialog>
-  <RefundGroupDialog ref="refundDialog" @changed="refresh" />
 </template>
 
 <style scoped>
