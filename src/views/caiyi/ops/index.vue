@@ -120,35 +120,66 @@ const operationVisible = shallowRef(false),
   operation = shallowRef<'publish' | 'disable' | 'archive'>('publish'),
   operationReason = shallowRef('')
 const operationRow = shallowRef<OpsApi.OpsVO>()
+const operationNotice = shallowRef('')
 const operationTitle = computed(
   () => ({ publish: '发布内容', disable: '停用内容', archive: '归档内容' })[operation.value]
 )
-const openOperation = async (row: OpsApi.OpsVO, action: 'publish' | 'disable' | 'archive') => {
+const canOperate = (row: OpsApi.OpsVO, action: typeof operation.value) =>
+  row.status !== 'DELETED' && !(action === 'archive' && row.publicEnabled) &&
+  !(action === 'publish' && row.status === 'PUBLISHED' && row.publicEnabled) &&
+  !(action === 'disable' && row.status === 'DISABLED')
+const openOperation = async (row: OpsApi.OpsVO, action: typeof operation.value) => {
+  if (!canOperate(row, action)) return
   if (action === 'publish') previewData.value = await OpsApi.previewOps(row.id, row.draftVersion)
   operationRow.value = row
   operation.value = action
   operationReason.value = ''
+  operationNotice.value = ''
   operationVisible.value = true
 }
+const reloadOperation = async () => {
+  if (saving.value || !operationRow.value) return
+  const id = operationRow.value.id
+  saving.value = true
+  try {
+    await getList()
+    const latest = list.value.find((row) => row.id === id)
+    if (!latest || !canOperate(latest, operation.value)) {
+      operationNotice.value = '当前列表已无可执行该操作的内容，请关闭窗口后核对状态和历史记录。'
+      return
+    }
+    if (operation.value === 'publish') previewData.value = await OpsApi.previewOps(id, latest.draftVersion)
+    operationRow.value = latest
+    operationNotice.value = ''
+  } catch {
+    operationNotice.value = '未能读取最新内容。操作原因已保留，请重新读取。'
+  } finally {
+    saving.value = false
+  }
+}
 const submitOperation = async () => {
-  if (!operationRow.value || !operationReason.value.trim()) {
+  const row = operationRow.value
+  if (saving.value || !row || operationNotice.value) return
+  if (!operationReason.value.trim()) {
     message.error('请填写操作原因')
     return
   }
   saving.value = true
   try {
-    if (operation.value === 'publish')
-      await OpsApi.publishOps(
-        operationRow.value.id,
-        operationReason.value,
-        previewData.value.version
-      )
-    else if (operation.value === 'disable')
-      await OpsApi.disableOps(operationRow.value.id, operationReason.value, operationRow.value.version)
-    else await OpsApi.deleteOps(operationRow.value.id, operationReason.value, operationRow.value.version)
+    if (operation.value === 'publish') {
+      await OpsApi.publishOps(row.id, operationReason.value, previewData.value.version, row.version)
+    } else if (operation.value === 'disable') {
+      await OpsApi.disableOps(row.id, operationReason.value, row.version)
+    } else {
+      await OpsApi.deleteOps(row.id, operationReason.value, row.version)
+    }
     operationVisible.value = false
     message.success('操作已保存，历史版本可读')
-    await getList()
+    await getList().catch(() => message.warning('操作已保存，列表暂未刷新，请重新查询。'))
+  } catch (error: any) {
+    operationNotice.value = error?.response?.status === 409
+      ? '内容或状态已变更，本次操作未执行。操作原因已保留，请重新核对。'
+      : '未确认操作结果，请先核对最新状态和历史记录。操作原因已保留。'
   } finally {
     saving.value = false
   }
@@ -378,9 +409,7 @@ onMounted(() => {
             link
             type="success"
             v-hasPermi="['caiyi:ops:update']"
-            :disabled="
-              row.status === 'DELETED' || (row.status === 'PUBLISHED' && row.publicEnabled)
-            "
+            :disabled="!canOperate(row, 'publish')"
             @click="openOperation(row, 'publish')"
             >发布</el-button
           >
@@ -388,7 +417,7 @@ onMounted(() => {
             link
             type="warning"
             v-hasPermi="['caiyi:ops:update']"
-            :disabled="row.status === 'DELETED' || row.status === 'DISABLED'"
+            :disabled="!canOperate(row, 'disable')"
             @click="openOperation(row, 'disable')"
             >停用</el-button
           >
@@ -396,7 +425,7 @@ onMounted(() => {
             link
             type="danger"
             v-hasPermi="['caiyi:ops:update']"
-            :disabled="row.publicEnabled || row.status === 'DELETED'"
+            :disabled="!canOperate(row, 'archive')"
             @click="openOperation(row, 'archive')"
             >归档</el-button
           >
@@ -507,44 +536,48 @@ onMounted(() => {
     <template #footer><el-button @click="previewVisible = false">关闭</el-button></template>
   </Dialog>
   <Dialog v-model="operationVisible" :title="operationTitle" width="600">
-    <p>
-      {{ operationRow?.title }} · 当前草稿第 {{ operationRow?.draftVersion }} 版
-      <template v-if="operationRow?.publicEnabled">
-        · 当前公开第 {{ operationRow.publishedVersion }} 版
-      </template>
-    </p>
+    <div v-if="operationRow" class="mb-12px flex flex-wrap items-center gap-8px">
+      <strong>{{ operationRow.title }}</strong>
+      <el-tag :type="operationRow.status === 'DISABLED' ? 'warning' : 'info'">
+        {{ operationNotice ? '上次读取 · ' : '' }}{{ statusLabel(operationRow.status) }}
+      </el-tag>
+      <span>第 {{ operationRow.draftVersion }} 版</span>
+      <span v-if="operationRow.publicEnabled">
+        {{ operationNotice ? '上次公开' : '当前公开' }}第 {{ operationRow.publishedVersion }} 版
+      </span>
+    </div>
     <section
       v-if="operation === 'publish'"
-      style="white-space: pre-wrap; border: 1px solid #ddd; padding: 12px"
+      class="mb-12px"
     >
       <OpsClientPreview :item="previewData" />
-      <p
-        >{{ previewData.withinTime ? '当前在有效期内' : '当前不在有效期内，按配置时间展示' }} ·
-        将发布预览第{{ previewData.version }}版</p
-      >
+      <p class="mt-8px">{{ previewData.withinTime ? '在有效期内，确认发布后对外展示。' : '不在有效期内，发布后仅在设定时段展示。' }}</p>
     </section>
-    <p>{{
-      operation === 'publish'
-        ? '发布后公开读取切换到本次版本。'
-        : operation === 'disable'
-          ? '停用后公开入口停止展示，历史内容和操作记录仍保留。'
-          : '归档后只保留历史读取，不删除旧版本。'
-    }}</p>
+    <p v-if="operation !== 'publish'" class="mb-12px">
+      {{ operation === 'disable'
+        ? '停用后停止展示，历史内容和操作记录仍保留。'
+        : '归档后只能查看历史，不能再编辑或发布。' }}
+    </p>
     <p v-if="operationRow?.type === 'TOOL_ENTRY'">{{ toolVisibility }}</p>
     <el-input
       v-model="operationReason"
+      aria-label="操作原因"
       type="textarea"
       :rows="3"
       maxlength="1000"
       show-word-limit
       placeholder="填写操作原因"
     />
-    <template #footer
-      ><el-button @click="operationVisible = false">取消</el-button
-      ><el-button type="primary" :loading="saving" @click="submitOperation"
-        >确定</el-button
-      ></template
-    >
+    <el-alert v-if="operationNotice" class="mt-12px" type="warning" :closable="false" :title="operationNotice" />
+    <template #footer>
+      <el-button :disabled="saving" @click="operationVisible = false">取消</el-button>
+      <el-button v-if="operationNotice" type="primary" :loading="saving" @click="reloadOperation">
+        重新读取并核对
+      </el-button>
+      <el-button v-else type="primary" :loading="saving" @click="submitOperation">
+        {{ operation === 'publish' && operationRow?.status === 'DISABLED' ? '确认重新发布' : '确定' }}
+      </el-button>
+    </template>
   </Dialog>
   <Dialog
     v-model="historyVisible" :title="comparison ? '预览版本与核对差异' : '内容版本与操作记录'"

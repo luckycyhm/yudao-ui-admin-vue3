@@ -128,8 +128,8 @@ export const saveOps = (data: any) => {
   return request.post({ url: '/caiyi/ops/save', data })
 }
 
-export const publishOps = (id: number, reason: string, version: number) => {
-  return request.post({ url: '/caiyi/ops/publish', params: { id, reason, version } })
+export const publishOps = (id: number, reason: string, version: number, revision: number) => {
+  return request.post({ url: '/caiyi/ops/publish', params: { id, reason, version, revision } })
 }
 
 export const disableOps = (id: number, reason: string, version: number) => {
