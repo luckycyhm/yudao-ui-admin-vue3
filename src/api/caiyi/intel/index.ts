@@ -63,7 +63,7 @@ export interface ReportNotice {
   reportId: string
   reportVersion: number
   checkId: string | null
-  eventKind: 'EVIDENCE_CHANGE' | 'REPORT_VERSION'
+  eventKind: 'EVIDENCE_CHANGE' | 'REPORT_VERSION' | 'FACT_CORRECTION'
   sourceTaskId: string | null
   eventId: string
   fixtureId: string
@@ -72,6 +72,7 @@ export interface ReportNotice {
   readAt: string | null
   channel: 'IN_APP'
   check?: unknown
+  correction?: unknown
   input?: unknown
   report?: unknown
   generation?: unknown

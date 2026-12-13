@@ -20,6 +20,12 @@ const accepted = ref('')
 const notice = ref<IntelApi.ReportNotice>()
 const noticeVisible = ref(false)
 const detailError = ref('')
+const noticeNames: Record<IntelApi.ReportNotice['eventKind'], string> = {
+  REPORT_VERSION: '新版报告已生成',
+  EVIDENCE_CHANGE: '资料变化',
+  FACT_CORRECTION: '事实更正'
+}
+const eventLabel = (row: IntelApi.ReportNotice) => noticeNames[row.eventKind]
 const canRetry = checkPermi(['caiyi:ops:update'])
 const states: Record<number, string> = { 0: '运行中', 1: '成功', 2: '失败' }
 const jobStates: Record<number, string> = { 0: '初始化', 1: '启用', 2: '暂停' }
@@ -190,7 +196,10 @@ onMounted(refresh)
         label="报告版本"
         prop="reportVersion"
         width="100"
-      /><el-table-column label="事件" width="130"><template #default="{ row }">{{ row.eventKind === 'REPORT_VERSION' ? '新版报告已生成' : '资料变化' }}</template></el-table-column><el-table-column label="变化项" prop="changes" width="100" /><el-table-column
+      /><el-table-column label="事件" width="130"><template #default="{ row }">{{ eventLabel(row) }}</template></el-table-column>
+      <el-table-column label="变化项" width="100">
+        <template #default="{ row }">{{ row.changes ?? '—' }}</template>
+      </el-table-column><el-table-column
         label="状态"
         width="140"
         ><template #default="{ row }">{{
