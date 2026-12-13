@@ -6,7 +6,7 @@ export const canPreviewRefund = (order: MemberApi.OrderView) =>
   !!(order.payOrderId && order.entitlementId && ['PAID', 'REFUNDED'].includes(order.status))
 
 const orderStatuses: Record<string, string> = {
-  CREATED: '待支付', PAID: '已支付', REFUNDED: '已退款', CLOSED: '已关闭',
+  CREATED: '待支付', PAID: '已支付', REFUNDED: '已退款', CANCELLED: '已取消', CLOSED: '已关闭',
   ACTIVE: '生效中', NOT_STARTED: '未生效', SUSPENDED: '已停用', EXPIRED: '已过期'
 }
 export const orderStatusText = (value: string) => orderStatuses[value] ?? value
