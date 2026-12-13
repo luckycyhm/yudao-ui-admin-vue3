@@ -8,7 +8,15 @@ export const grantEntitlement = (data: any) =>
   request.post({ url: '/caiyi/member/entitlement/grant', data })
 export const getEntitlementPage = (params: any) =>
   request.get({ url: '/caiyi/member/entitlement/page', params })
-export const getOrderPage = (params: { pageNo: number; pageSize: number; memberId?: number; id?: number }): Promise<{ list: OrderView[]; total: number }> =>
+export type OrderStatus = 'CREATED' | 'PAID' | 'REFUNDED' | 'CANCELLED' | 'SETTLED'
+export interface OrderPageQuery {
+  pageNo: number
+  pageSize: number
+  memberId?: number
+  id?: number
+  status?: OrderStatus
+}
+export const getOrderPage = (params: OrderPageQuery): Promise<{ list: OrderView[]; total: number }> =>
   request.get({ url: '/caiyi/member/order/page', params })
 export type RefundState = 'WAITING' | 'SUCCESS' | 'FAILURE'
 export interface RefundPreview {
@@ -59,6 +67,7 @@ export interface EntitlementView {
   orderId: number | null
   /** 订单号：权益关联的软件订单可读标识（orderId 为裸主键）。 */
   orderNo: string | null
+  orderStatus: OrderStatus | null
   packageName: string
   planCode: string
   quotaTotal: number
@@ -92,7 +101,11 @@ export interface OrderView {
   packageName: string
   packageVersion: number | null
   packageSnapshot: { durationDays: number; quotaTotal: number } | null
-  status: string
+  status: OrderStatus
+  canCancel: boolean
+  cancellationBlock?: 'PAYMENT' | 'ENTITLEMENT'
+  cancelledAt: string | null
+  settledAt: string | null
   amount: string
   currency: string | null
   channel: string | null

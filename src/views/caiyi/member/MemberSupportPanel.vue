@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
+import { generateUUID } from '@/utils'
 import EntitlementHistory from './EntitlementHistory.vue'
+import OrderStatusSummary, { statusText } from './OrderStatusSummary.vue'
 import RefundRequestSummary from './RefundRequestSummary.vue'
 import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
 const message = useMessage()
@@ -14,16 +16,6 @@ const selected = ref<any>(),
 const orderQuery = reactive({ pageNo: 1, pageSize: 10 }),
   orders = ref<MemberApi.OrderView[]>([]),
   orderTotal = ref(0)
-const labels: Record<string, string> = {
-  ACTIVE: '生效中',
-  SUSPENDED: '已停用',
-  EXPIRED: '已过期',
-  NOT_STARTED: '未生效',
-  CREATED: '待支付',
-  PAID: '已支付',
-  REFUNDED: '已退款',
-  CANCELLED: '已取消'
-}
 const time = (value: string | null) =>
   value
     ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
@@ -68,12 +60,18 @@ const grantVisible = ref(false),
   submitting = ref(false),
   catalog = ref<any[]>([])
 const grant = reactive({
+  requestId: '',
   packageId: null as number | null,
   orderId: null as number | null,
   quotaTotal: null as number | null,
   durationDays: null as number | null,
   note: ''
 })
+const grantOrderSettled = computed(() =>
+  grant.orderId != null && selected.value?.entitlements.some(
+    (row: MemberApi.EntitlementView) => row.orderId === grant.orderId && row.orderStatus === 'SETTLED'
+  )
+)
 const openGrant = async () => {
   catalog.value = []
   let page = 1,
@@ -86,6 +84,7 @@ const openGrant = async () => {
   } while (catalog.value.length < total)
   catalog.value = catalog.value.filter((item) => item.publishedVersion != null && !item.archived)
   Object.assign(grant, {
+    requestId: generateUUID(),
     packageId: null,
     orderId: null,
     quotaTotal: null,
@@ -101,6 +100,7 @@ watch(
   }
 )
 const submitGrant = async () => {
+  if (submitting.value || grantOrderSettled.value) return
   if (!grant.packageId || !grant.note.trim()) {
     message.error('请选择套餐并填写会员可见的发放原因')
     return
@@ -230,7 +230,7 @@ onMounted(load)
       >
       <el-table-column label="当前状态" width="105"
         ><template #default="{ row }">{{
-          labels[row.effectiveState] ?? row.effectiveState
+          statusText(row.effectiveState)
         }}</template></el-table-column
       >
       <el-table-column label="开始 / 到期（北京时间）" min-width="280"
@@ -239,13 +239,14 @@ onMounted(load)
         ></el-table-column
       >
       <el-table-column prop="note" label="支持说明" min-width="150" />
-      <el-table-column label="操作" width="160" fixed="right"
-        ><template #default="{ row }"
-          ><el-button v-if="row.status !== 'REFUNDED'" v-hasPermi="['caiyi:member:update']" link type="primary" @click="adjust(row)"
-            >调整</el-button
-          ><el-button link @click="showHistory(row.id)">记录</el-button></template
-        ></el-table-column
-      >
+      <el-table-column label="操作" width="160" fixed="right">
+        <template #default="{ row }">
+          <span v-if="row.orderStatus === 'SETTLED'">订单已结清，不能调整</span>
+          <el-button v-else-if="row.status !== 'REFUNDED'" v-hasPermi="['caiyi:member:update']"
+            link type="primary" @click="adjust(row)">调整</el-button>
+          <el-button link @click="showHistory(row.id)">记录</el-button>
+        </template>
+      </el-table-column>
     </el-table>
     <h4>该会员的软件订单</h4>
     <el-table :data="orders" stripe>
@@ -254,13 +255,10 @@ onMounted(load)
         label="订单号"
         min-width="190"
       /><el-table-column prop="packageName" label="套餐" />
-      <el-table-column prop="amount" label="原订单金额" width="110" /><el-table-column
-        label="支付状态"
-        width="100"
-        ><template #default="{ row }">{{
-          labels[row.status] ?? row.status
-        }}</template></el-table-column
-      >
+      <el-table-column prop="amount" label="原订单金额" width="110" />
+      <el-table-column label="订单状态" min-width="245">
+        <template #default="{ row }"><OrderStatusSummary :order="row" /></template>
+      </el-table-column>
       <el-table-column label="支付渠道" width="110"
         ><template #default="{ row }">{{ row.channel ?? '—' }}</template></el-table-column
       >
@@ -289,6 +287,7 @@ onMounted(load)
           <div v-if="row.payRefundId">{{ refundStatusText(row.refundOrderStatus) }} · {{ row.payRefundId }}</div>
           <el-button v-if="canPreviewRefund(row)" v-hasPermi="['caiyi:member:refund']"
             link type="primary" @click="refundDialog?.open(row.id)">核对整组退款</el-button>
+          <span v-else-if="row.status === 'SETTLED'">未支付，无需退款</span>
         </template>
       </el-table-column>
       <el-table-column label="退款申请" min-width="230">
@@ -337,7 +336,8 @@ onMounted(load)
           :min="1"
           :precision="0"
           placeholder="可留空"
-        /><span>须属于该会员与套餐</span></el-form-item
+        /><span v-if="grantOrderSettled" role="alert">订单已结清，不能再次发放权益。</span>
+        <span v-else>须属于该会员与套餐，已取消或已结清的订单不可关联。</span></el-form-item
       >
       <el-form-item label="发放次数"
         ><el-input-number
@@ -358,7 +358,7 @@ onMounted(load)
       /></el-form-item> </el-form
     ><template #footer
       ><el-button @click="grantVisible = false">取消</el-button
-      ><el-button type="primary" :loading="submitting" @click="submitGrant"
+      ><el-button type="primary" :loading="submitting" :disabled="grantOrderSettled" @click="submitGrant"
         >确认发放</el-button
       ></template
     >

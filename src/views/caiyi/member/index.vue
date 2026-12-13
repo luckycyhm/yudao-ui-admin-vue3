@@ -13,6 +13,11 @@
           <el-form-item label="会员 ID">
             <el-input-number v-model="orderQuery.memberId" :min="1" :controls="false" placeholder="输入会员 ID" />
           </el-form-item>
+          <el-form-item label="订单状态">
+            <el-select v-model="orderQuery.status" clearable placeholder="全部状态" class="!w-140px">
+              <el-option v-for="(label, status) in orderStatusLabels" :key="status" :label="label" :value="status" />
+            </el-select>
+          </el-form-item>
           <el-form-item><el-button type="primary" native-type="submit">查询订单</el-button></el-form-item>
         </el-form>
         <el-table v-loading="orderLoading" :data="orders" :stripe="true">
@@ -20,7 +25,7 @@
           <el-table-column label="订单号" prop="orderNo" min-width="200" />
           <el-table-column label="会员ID" prop="memberId" width="110" />
           <el-table-column label="套餐" prop="packageName" min-width="140" />
-          <el-table-column label="金额" prop="amount" width="100" /><el-table-column
+          <el-table-column label="原订单金额" prop="amount" width="110" /><el-table-column
             label="条款依据"
             min-width="180"
             ><template #default="{ row }">{{
@@ -29,8 +34,8 @@
                 : '创建时完整条款未留存'
             }}</template></el-table-column
           >
-          <el-table-column label="状态" width="100">
-            <template #default="{ row }">{{ orderStatusText(row.status) }}</template>
+          <el-table-column label="订单状态" min-width="245">
+            <template #default="{ row }"><OrderStatusSummary :order="row" /></template>
           </el-table-column>
           <el-table-column label="渠道" prop="channel" width="100" />
           <el-table-column label="退款状态" width="115">
@@ -48,6 +53,7 @@
             <template #default="{ row }">
               <el-button v-if="canPreviewRefund(row)" v-hasPermi="['caiyi:member:refund']"
                 link type="primary" @click="refundDialog?.open(row.id)">核对整组退款</el-button>
+              <span v-else-if="row.status === 'SETTLED'">未支付，无需退款</span>
               <span v-else>—</span>
             </template>
           </el-table-column>
@@ -66,7 +72,8 @@
 
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
-import RefundGroupDialog, { canPreviewRefund, refundStatusText, orderStatusText } from './RefundGroupDialog.vue'
+import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
+import OrderStatusSummary, { orderStatusLabels } from './OrderStatusSummary.vue'
 import { beijingTime } from '../beijingTime'
 import MemberSupportPanel from './MemberSupportPanel.vue'
 import PackageManagement from './PackageManagement.vue'
@@ -77,7 +84,7 @@ const activeTab = ref('package')
 
 const orders = shallowRef<MemberApi.OrderView[]>([])
 const orderTotal = ref(0)
-const orderQuery = reactive<{ pageNo: number; pageSize: number; id?: number; memberId?: number }>({
+const orderQuery = reactive<MemberApi.OrderPageQuery>({
   pageNo: 1,
   pageSize: 10
 })

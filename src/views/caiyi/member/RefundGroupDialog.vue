@@ -1,15 +1,11 @@
 <script lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
 import { beijingTime } from '../beijingTime'
+import { statusText } from './OrderStatusSummary.vue'
 
 export const canPreviewRefund = (order: MemberApi.OrderView) =>
   !!(order.payOrderId && order.entitlementId && ['PAID', 'REFUNDED'].includes(order.status))
 
-const orderStatuses: Record<string, string> = {
-  CREATED: '待支付', PAID: '已支付', REFUNDED: '已退款', CANCELLED: '已取消', CLOSED: '已关闭',
-  ACTIVE: '生效中', NOT_STARTED: '未生效', SUSPENDED: '已停用', EXPIRED: '已过期'
-}
-export const orderStatusText = (value: string) => orderStatuses[value] ?? value
 const refundStates = { WAITING: '处理中', SUCCESS: '已确认', FAILURE: '退款失败' }
 export const refundStatusText = (value: MemberApi.RefundState | null) =>
   value ? refundStates[value] : '未申请'
@@ -143,7 +139,7 @@ async function submit() {
       <template v-else-if="review">
         <div class="summary">
           <b>会员 {{ review.memberId }} · {{ review.memberNickname || '未设置昵称' }}</b>
-          <span>权益 {{ review.entitlementId }} · 第 {{ review.entitlementRevision }} 版 · {{ orderStatusText(review.entitlementStatus) }}</span>
+          <span>权益 {{ review.entitlementId }} · 第 {{ review.entitlementRevision }} 版 · {{ statusText(review.entitlementStatus) }}</span>
           <span>已用 {{ review.quotaUsed }} / {{ review.quotaTotal }} 次</span>
           <span>到期时间（北京）{{ beijingTime(review.expireAt) }}</span>
         </div>
@@ -170,7 +166,7 @@ async function submit() {
                 <td>
                   {{ row.payOrderId }} · {{ row.channel || '未记录' }}
                   <small v-if="reconcile && row.status === 'PAID'" class="attention">软件订单待补记</small>
-                  <small v-else>软件订单{{ orderStatusText(row.status) }}</small>
+                  <small v-else>软件订单{{ statusText(row.status) }}</small>
                 </td>
                 <td>{{ row.amount }} {{ row.currency }}</td>
                 <td>{{ refundStatusText(row.refundOrderStatus) }}<small v-if="row.payRefundId">退款单 {{ row.payRefundId }}</small></td>
