@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { ElMessageBox } from 'element-plus'
 import * as OpsApi from '@/api/caiyi/ops'
+import { checkPermi } from '@/utils/permission'
+import { beijingTime } from '../beijingTime'
 import CalculationRecords from './CalculationRecords.vue'
 import ChannelConversion from './ChannelConversion.vue'
 import OpsClientPreview from './OpsClientPreview.vue'
@@ -15,6 +18,7 @@ const TYPE_OPTIONS = [
   { label: '联系方式', value: 'SUPPORT' }
 ]
 const typeLabel = (v: string) => TYPE_OPTIONS.find((x) => x.value === v)?.label || v
+const toolVisibility = '此处只控制工具入口的展示。停用入口后，直接访问仍由业务服务核验权限和会员权益。'
 const statusLabel = (v: string) =>
   (
     ({ DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用', DELETED: '已归档' }) as Record<
@@ -24,24 +28,11 @@ const statusLabel = (v: string) =>
   )[v] || v
 
 const targets = ref<OpsApi.OpsTarget[]>([])
+const targetsFor = (type: string) => targets.value.filter((t) => type !== 'TOOL_ENTRY' || t.tool)
 const availableTargets = computed(() =>
-  targets.value.filter((t) => formData.type !== 'TOOL_ENTRY' || t.tool)
+  targetsFor(formData.type)
 )
-const beijingInput = (value: string) =>
-  value
-    ? new Intl.DateTimeFormat('sv-SE', {
-        timeZone: 'Asia/Shanghai',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      })
-        .format(new Date(value))
-        .replace(' ', 'T')
-    : ''
+const beijingInput = (value: string) => value ? beijingTime(value).replace(' ', 'T') : ''
 const message = useMessage()
 const saving = shallowRef(false)
 const loading = ref(false)
@@ -162,18 +153,140 @@ const submitOperation = async () => {
     saving.value = false
   }
 }
-const historyVisible = shallowRef(false),
-  history = shallowRef<OpsApi.OpsRevision[]>([]),
-  historyId = shallowRef<number>()
-const openHistory = async (row: OpsApi.OpsVO) => {
-  historyId.value = row.id
-  history.value = await OpsApi.opsHistory(row.id)
-  historyVisible.value = true
+type RevisionPreview = Omit<OpsApi.OpsVO, 'publishedAt' | 'updatedAt' | 'startAt' | 'endAt'> & {
+  startAt: string | null
+  endAt: string | null
+  withinTime: boolean
+  visible: boolean
 }
-const previewVersion = async (version: number) => {
-  if (historyId.value) {
-    previewData.value = await OpsApi.previewOps(historyId.value, version)
-    previewVisible.value = true
+const historyVisible = shallowRef(false)
+const historyLoading = shallowRef(false)
+const history = shallowRef<OpsApi.OpsRevision[]>([])
+const historyId = shallowRef<number>()
+const comparison = shallowRef<{ source: RevisionPreview; latest: RevisionPreview }>()
+const restoreReason = shallowRef('')
+const restoreNotice = shallowRef('')
+const restorePrefix = computed(() => `从第 ${comparison.value?.source.version} 版生成回退草稿。`)
+const differences = computed(() => {
+  if (!comparison.value) return []
+  const { source, latest } = comparison.value
+  return [
+    ['类型', typeLabel(latest.type), typeLabel(source.type)],
+    ['标题', latest.title, source.title],
+    ['正文', latest.body, source.body],
+    ['目标功能', latest.linkUrl, source.linkUrl],
+    ['排序', String(latest.sort), String(source.sort)],
+    ['开始时间', beijingTime(latest.startAt), beijingTime(source.startAt)],
+    ['结束时间', beijingTime(latest.endAt), beijingTime(source.endAt)]
+  ].filter(([, current, selected]) => current !== selected)
+})
+const restoreBlocked = computed(() => {
+  if (!comparison.value) return ''
+  const { source, latest } = comparison.value
+  if (latest.status === 'DELETED') return '此内容已归档，仅供查阅。'
+  if (!differences.value.length) return '所选内容与当前草稿相同，无需生成新草稿。'
+  if (!TYPE_OPTIONS.some((item) => item.value === source.type)) return '当前不支持此内容类型，仅供查阅。'
+  if (source.linkUrl || source.type === 'TOOL_ENTRY') {
+    if (!targets.value.length) return '尚未取得可用的目标功能，请刷新页面后重新核对。'
+    if (!targetsFor(source.type).some((target) => target.path === source.linkUrl)) {
+      return '原目标功能已不可选，请返回列表编辑，重新选择目标功能。'
+    }
+  }
+  return ''
+})
+const canRestore = computed(() =>
+  !!comparison.value && !restoreBlocked.value && checkPermi(['caiyi:ops:update'])
+)
+
+const closeHistory = (done: () => void) => {
+  if (!saving.value && !historyLoading.value) done()
+}
+const backFromHistory = () => {
+  if (!comparison.value) historyVisible.value = false
+  comparison.value = undefined
+  restoreNotice.value = ''
+}
+const openHistory = async (row: OpsApi.OpsVO) => {
+  if (historyLoading.value) return
+  historyId.value = row.id
+  history.value = []
+  comparison.value = undefined
+  restoreNotice.value = ''
+  historyVisible.value = true
+  await readHistory()
+}
+const readHistory = async (version?: number) => {
+  const id = historyId.value
+  if (!id || historyLoading.value) return
+  historyLoading.value = true
+  restoreNotice.value = ''
+  try {
+    if (version == null || comparison.value) history.value = await OpsApi.opsHistory(id)
+    const head = history.value[0]
+    if (version == null) return
+    if (!head) {
+      comparison.value = undefined
+      return
+    }
+    // 历史按管理修订号倒序。发布和停用也会推进修订号，不能用草稿号提交保存。
+    const sourceRequest = OpsApi.previewOps(id, version)
+    const [source, latest] = await Promise.all([
+      sourceRequest,
+      head.version === version ? sourceRequest : OpsApi.previewOps(id, head.version)
+    ])
+    if (source.id !== id || latest.id !== id || source.version !== version ||
+        latest.version !== head.version || latest.draftVersion > head.version ||
+        latest.publicEnabled !== head.snapshot.public_enabled ||
+        latest.publishedVersion !== head.snapshot.published_version) {
+      restoreNotice.value = '预览的内容或版本不一致，请重新读取历史。'
+      return
+    }
+    if (!comparison.value) restoreReason.value = ''
+    comparison.value = { source, latest }
+  } catch {
+    restoreNotice.value = '未能读取版本，暂时无法核对，请重新加载。'
+  } finally {
+    historyLoading.value = false
+  }
+}
+const restoreDraft = async () => {
+  const review = comparison.value
+  const reason = restoreReason.value.trim()
+  if (!review || !canRestore.value || !reason || saving.value ||
+      historyLoading.value || restoreNotice.value) return
+  const { source, latest } = review
+  saving.value = true
+  try {
+    try {
+      await ElMessageBox.confirm(
+        `将第 ${source.version} 版内容保存为新草稿。原草稿保留在历史中，当前公开状态不变。发布时需要另行确认。`,
+        '确认生成回退草稿？',
+        { confirmButtonText: '确认生成草稿', cancelButtonText: '继续核对', type: 'warning' }
+      )
+    } catch {
+      return
+    }
+    try {
+      const saved = await OpsApi.saveOps({
+        id: latest.id, version: latest.version, reason: restorePrefix.value + reason,
+        type: source.type, title: source.title, body: source.body, linkUrl: source.linkUrl,
+        sort: source.sort, startAt: source.startAt, endAt: source.endAt
+      })
+      if (saved?.id !== latest.id || saved.status !== 'DRAFT' || saved.version !== latest.version + 1) {
+        restoreNotice.value = '保存回执与预期版本不符，请先核对最新版本和操作记录。'
+        return
+      }
+      message.success(`已保存第 ${saved.version} 版草稿。请在列表中预览后单独发布。`)
+      historyVisible.value = false
+    } catch (error: any) {
+      restoreNotice.value = error?.response?.status === 409
+        ? '内容已变更，回退草稿未保存。请重新核对最新版本，操作原因已保留。'
+        : '未确认保存结果，请先重新核对最新版本和操作记录。'
+      return
+    }
+    await getList().catch(() => message.warning('草稿已保存，列表暂未刷新，请重新查询。'))
+  } finally {
+    saving.value = false
   }
 }
 
@@ -181,7 +294,7 @@ onMounted(() => {
   getList()
   OpsApi.opsTargets().then((value) => {
     targets.value = value
-  })
+  }).catch(() => message.warning('目标功能读取失败，请刷新页面后重新核对。'))
 })
 </script>
 
@@ -342,6 +455,7 @@ onMounted(() => {
           />
         </el-select>
       </el-form-item>
+      <p v-if="formData.type === 'TOOL_ENTRY'">{{ toolVisibility }}</p>
       <el-form-item label="排序"><el-input-number v-model="formData.sort" :min="0" /></el-form-item>
       <el-form-item label="开始时间"
         ><span>北京时间</span>
@@ -413,9 +527,10 @@ onMounted(() => {
       operation === 'publish'
         ? '发布后公开读取切换到本次版本。'
         : operation === 'disable'
-          ? '停用后公开入口停止展示；旧内容和操作记录仍保留。'
+          ? '停用后公开入口停止展示，历史内容和操作记录仍保留。'
           : '归档后只保留历史读取，不删除旧版本。'
     }}</p>
+    <p v-if="operationRow?.type === 'TOOL_ENTRY'">{{ toolVisibility }}</p>
     <el-input
       v-model="operationReason"
       type="textarea"
@@ -431,17 +546,106 @@ onMounted(() => {
       ></template
     >
   </Dialog>
-  <Dialog v-model="historyVisible" title="内容版本与操作记录" width="720">
-    <section v-for="item in history" :key="item.version" class="mb-15px">
-      <p
-        >第 {{ item.version }} 版 · {{ statusLabel(item.snapshot.status) }} ·
-        {{ item.createdAt }}</p
-      >
-      <strong>{{ item.snapshot.title }}</strong
-      ><p style="white-space: pre-wrap">{{ item.snapshot.body }}</p> <p>{{ item.reason }}</p
-      ><small>操作者 {{ item.operator || '原记录未提供' }} · {{ item.ref }}</small>
-      <el-button link @click="previewVersion(item.version)">预览此版</el-button>
-    </section>
-    <template #footer><el-button @click="historyVisible = false">关闭</el-button></template>
+  <Dialog
+    v-model="historyVisible" :title="comparison ? '预览版本与核对差异' : '内容版本与操作记录'"
+    width="min(820px, 94vw)" :before-close="closeHistory"
+  >
+    <div :key="restoreNotice || comparison?.source.version || 'history'" v-loading="historyLoading" class="ops-history">
+      <el-alert v-if="restoreNotice" type="warning" :closable="false" :title="restoreNotice">
+        <el-button link type="primary" @click="readHistory(comparison?.source.version)">
+          重新核对最新版本
+        </el-button>
+      </el-alert>
+      <template v-if="comparison">
+        <p>
+          预览第 {{ comparison.source.version }} 版 · {{ statusLabel(comparison.source.status) }}
+          · {{ comparison.source.visible ? '本版正在展示' : '本版未展示' }}
+          · 最新修订第 {{ comparison.latest.version }} 版
+          · {{ comparison.latest.publicEnabled ? '公开第 ' + comparison.latest.publishedVersion + ' 版（按有效期展示）' : '未对外展示' }}
+        </p>
+        <OpsClientPreview :item="comparison.source" />
+        <p v-if="comparison.source.type === 'TOOL_ENTRY' || comparison.latest.type === 'TOOL_ENTRY'">
+          {{ toolVisibility }}
+        </p>
+        <p v-if="!comparison.source.withinTime">所选版本目前不在有效期内，发布后仍按原有效期展示。</p>
+        <table v-if="differences.length" class="ops-diff">
+          <caption>仅列出变化的内容，时间为北京时间</caption>
+          <thead>
+            <tr>
+              <th scope="col">字段</th>
+              <th scope="col">当前草稿第 {{ comparison.latest.draftVersion }} 版</th>
+              <th scope="col">所选第 {{ comparison.source.version }} 版</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="[label, current, selected] in differences" :key="label">
+              <th scope="row">{{ label }}</th>
+              <td>{{ current || '未填写' }}</td>
+              <td>{{ selected || '未填写' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="restoreBlocked">{{ restoreBlocked }}</p>
+        <el-form v-if="canRestore" label-position="top">
+          <el-form-item label="回退原因" required>
+            <el-input
+              v-model="restoreReason" type="textarea" :rows="2" :disabled="saving"
+              :maxlength="1000 - restorePrefix.length" show-word-limit
+              placeholder="请说明回退原因，系统将一并记录来源版本"
+            />
+          </el-form-item>
+        </el-form>
+      </template>
+      <template v-else>
+        <el-empty v-if="!history.length && !historyLoading && !restoreNotice" description="暂无历史版本" />
+        <section v-for="item in history" :key="item.version" class="mb-15px">
+          <p>第 {{ item.version }} 版 · {{ statusLabel(item.snapshot.status) }} · {{ beijingTime(item.createdAt) }}（北京时间）</p>
+          <strong>{{ item.snapshot.title }}</strong>
+          <p style="white-space: pre-wrap">{{ item.snapshot.body }}</p>
+          <p>{{ item.reason }}</p>
+          <small>操作者 {{ item.operator || '原记录未提供' }} · {{ item.ref }}</small>
+          <el-button link type="primary" @click="readHistory(item.version)">预览此版并比较</el-button>
+        </section>
+      </template>
+    </div>
+    <template #footer>
+      <el-button :disabled="saving || historyLoading" @click="backFromHistory">
+        {{ comparison ? '返回历史' : '关闭' }}
+      </el-button>
+      <el-button
+        v-if="canRestore" type="primary" :loading="saving"
+        :disabled="!restoreReason.trim() || historyLoading || !!restoreNotice" @click="restoreDraft"
+      >生成回退草稿</el-button>
+    </template>
   </Dialog>
 </template>
+
+<style scoped>
+.ops-history {
+  min-height: 110px;
+  max-height: 66vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ops-diff {
+  width: 100%;
+  margin: 16px 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.ops-diff caption {
+  margin-bottom: 8px;
+  text-align: left;
+  color: var(--el-text-color-secondary);
+}
+.ops-diff th,
+.ops-diff td {
+  padding: 8px 12px;
+  border: 1px solid var(--el-border-color);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+.ops-diff th { background: var(--el-fill-color-light); }
+.ops-diff th:first-child { width: 84px; }
+</style>
