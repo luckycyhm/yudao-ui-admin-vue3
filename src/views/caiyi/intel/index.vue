@@ -2,7 +2,7 @@
 import * as IntelApi from '@/api/caiyi/intel'
 import ReportManagement from './ReportManagement.vue'
 import PublicationManagement from './PublicationManagement.vue'
-import ModelTasks from './ModelTasks.vue'
+import ModelUsagePanel from './ModelUsagePanel.vue'
 import ReportNotifications from './ReportNotifications.vue'
 import ContextPlans from './ContextPlans.vue'
 import FactCorrections from './FactCorrections.vue'
@@ -168,13 +168,6 @@ const openSource = async (revision: number) => {
   sourceVisible.value = true
 }
 const canReadTasks = checkPermi(['caiyi:ops:query'])
-const modelInfo = ref<any>(null)
-const modelTasksRef = ref<InstanceType<typeof ModelTasks>>()
-const refreshModel = async () => {
-  modelInfo.value = await IntelApi.getModel()
-  if (canReadTasks) await modelTasksRef.value?.refresh()
-}
-
 const facts = ref<any[]>([])
 const factTotal = ref(0)
 const factLoading = ref(false)
@@ -193,7 +186,6 @@ const getFacts = async () => {
 onMounted(async () => {
   await getVenues()
   await getFacts()
-  await refreshModel()
 })
 </script>
 
@@ -388,17 +380,7 @@ onMounted(async () => {
         </div>
       </el-tab-pane>
       <el-tab-pane label="模型与任务" name="model">
-        <el-button @click="refreshModel">刷新状态</el-button>
-        <el-descriptions v-if="modelInfo" :column="1" border class="mt-10px">
-          <el-descriptions-item label="模型">{{
-            modelInfo.modelRef || modelInfo.model
-          }}</el-descriptions-item>
-          <el-descriptions-item label="配置">{{
-            modelInfo.configured ? '配置可读取；调用结果见实际任务' : '配置尚未就绪'
-          }}</el-descriptions-item>
-          <el-descriptions-item label="服务入口">{{ modelInfo.endpoint }}</el-descriptions-item>
-        </el-descriptions>
-        <ModelTasks v-if="canReadTasks" ref="modelTasksRef" />
+        <ModelUsagePanel :can-read-tasks="canReadTasks" />
       </el-tab-pane>
       <el-dialog v-model="sourceVisible" title="固定版本原文" width="80%">
         <div v-if="source">{{ source.document?.title || source.document?.sourceKey }} · 采集 {{ sourceTime(source.document?.collectedAt) }}（北京时间）</div>

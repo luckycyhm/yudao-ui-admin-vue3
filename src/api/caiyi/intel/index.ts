@@ -140,7 +140,31 @@ export const factReports = (params: FactLocator & { pageNo: number }) =>
 export const correctFact = (data: FactLocator & { expectedVersion: number; correctedValue: unknown; reason: string }) =>
   request.post<FactRevision>({ url: '/caiyi/intel/context/corrections', data })
 
-export const getModel = () => request.get({ url: '/caiyi/intel/model' })
+export type ModelDailyUsage = { available: false } | {
+  available: true
+  day: string
+  limit: number
+  started: number
+  reused: number
+  responses: number
+  httpErrors: number
+  transportFailures: number
+  tokenReports: number
+  tokens: number | null
+  costReports: number
+  reportedCost: string | null
+}
+
+export interface ModelStatus {
+  provider: string
+  model: string
+  modelRef: string
+  endpoint: string
+  configured: boolean
+  dailyUsage: ModelDailyUsage
+}
+
+export const getModel = (): Promise<ModelStatus> => request.get({ url: '/caiyi/intel/model' })
 export interface ModelTask {
   id: string
   reportId: string
