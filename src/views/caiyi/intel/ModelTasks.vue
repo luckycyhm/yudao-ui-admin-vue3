@@ -29,6 +29,8 @@ const snapshots = [
 const pretty = (value: unknown) =>
   value == null ? '尚无已保存记录' : JSON.stringify(value, null, 2)
 const fmt = (value: string | null) => value ? beijingTime(value) : '未记录'
+const billing = (row: IntelApi.ModelTask) =>
+  row.reusedFromTaskId ? '复用原响应' : row.billingSource || '未返回'
 const problem = (row: IntelApi.ModelTask) => {
   if (row.state !== 'FAILED') return '—'
   const error = row.error || ''
@@ -153,7 +155,7 @@ defineExpose({ refresh })
       ><template #default="{ row }">{{ duration(row.elapsedMs) }}</template></el-table-column
     >
     <el-table-column label="计量方式" width="112">
-      <template #default="{ row }">{{ row.billingSource || '未返回' }}</template>
+      <template #default="{ row }">{{ billing(row) }}</template>
     </el-table-column>
     <el-table-column label="处理建议" min-width="202" show-overflow-tooltip>
       <template #default="{ row }">{{ problem(row) }}</template>
@@ -161,7 +163,7 @@ defineExpose({ refresh })
     <el-table-column label="任务 ID" prop="id" min-width="143" show-overflow-tooltip />
     <el-table-column label="操作" width="85" fixed="right"
       ><template #default="{ row }"
-        ><el-button link type="primary" @click="open(row.id)">详情</el-button></template
+        ><el-button link type="primary" :aria-label="`查看任务详情 ${row.id}`" @click="open(row.id)">详情</el-button></template
       ></el-table-column
     >
   </el-table>
@@ -205,15 +207,21 @@ defineExpose({ refresh })
           <el-descriptions-item label="模型">{{
             detail.model || '尚未准备请求'
           }}</el-descriptions-item
-          ><el-descriptions-item label="模型服务"
-            >{{ detail.provider || '未记录' }} / HTTP
-            {{ detail.responseStatus || '—' }}</el-descriptions-item
           >
+          <el-descriptions-item v-if="detail.reusedFromTaskId" label="复用原响应">
+            <el-button link type="primary" :disabled="retrying"
+              :aria-label="`查看原响应和用量 ${detail.reusedFromTaskId}`" @click="open(detail.reusedFromTaskId)">
+              {{ detail.reusedFromTaskId }}
+            </el-button>
+          </el-descriptions-item>
+          <el-descriptions-item v-else label="模型服务">
+            {{ detail.provider || '未记录' }} / HTTP {{ detail.responseStatus || '—' }}
+          </el-descriptions-item>
           <el-descriptions-item label="会员计量规则">{{
             detail.billingRuleVersion || '未记录'
           }}</el-descriptions-item
           ><el-descriptions-item label="计量方式">{{
-            detail.billingSource || '未返回'
+            billing(detail)
           }}</el-descriptions-item>
           <el-descriptions-item v-if="detail.sourceCheckId" label="来源检查">{{
             detail.sourceCheckId
@@ -252,14 +260,17 @@ defineExpose({ refresh })
             :title="field.label"
             :name="field.key"
           >
-            <pre class="task-json">{{ pretty(detail[field.key]) }}</pre>
+            <p v-if="field.key === 'modelResponse' && detail.reusedFromTaskId">
+              本次未再次调用模型。点击上方执行编号可查看原始响应和用量。
+            </p>
+            <pre v-else class="task-json">{{ pretty(detail[field.key]) }}</pre>
           </el-collapse-item>
         </el-collapse>
         <el-divider content-position="left">同一业务请求的执行记录</el-divider>
         <el-table :data="detail.attempts">
           <el-table-column label="执行任务" min-width="230"
             ><template #default="{ row }"
-              ><el-button link type="primary" :disabled="retrying" @click="open(row.id)">{{
+              ><el-button link type="primary" :disabled="retrying" :aria-label="`查看执行记录 ${row.id}`" @click="open(row.id)">{{
                 row.id
               }}</el-button></template
             ></el-table-column

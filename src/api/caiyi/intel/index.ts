@@ -176,6 +176,7 @@ export interface ModelTask {
   currentReportVersion: number
   businessRequestId: string
   retryOf: string | null
+  reusedFromTaskId: string | null
   scope: string
   sourceCheckId: string | null
   error: string | null
