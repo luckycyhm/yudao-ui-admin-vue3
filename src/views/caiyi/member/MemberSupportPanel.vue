@@ -194,7 +194,7 @@ onMounted(load)
     v-model:limit="query.pageSize"
     @pagination="load"
   />
-  <section v-if="selected" v-loading="detailsLoading">
+  <section v-if="selected" v-loading="detailsLoading" class="member-detail">
     <h3>{{ selected.member.nickname }} · 会员 {{ selected.member.id }}</h3>
     <p
       >会员等级：{{
@@ -241,7 +241,7 @@ onMounted(load)
       <el-table-column prop="note" label="支持说明" min-width="150" />
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <span v-if="row.settlementLocked">原发放已结清，不能调整</span>
+          <span v-if="row.settlementLocked" class="settlement-note">原发放已结清，不能调整</span>
           <el-button v-else-if="row.status !== 'REFUNDED'" v-hasPermi="['caiyi:member:update']"
             link type="primary" @click="adjust(row)">调整</el-button>
           <el-button link @click="showHistory(row.id)">记录</el-button>
@@ -254,13 +254,13 @@ onMounted(load)
         prop="orderNo"
         label="订单号"
         min-width="190"
-      /><el-table-column prop="packageName" label="套餐" />
+      /><el-table-column prop="packageName" label="套餐" min-width="166" />
       <el-table-column prop="amount" label="原订单金额" width="110" />
       <el-table-column label="订单状态" min-width="245">
         <template #default="{ row }"><OrderStatusSummary :order="row" /></template>
       </el-table-column>
       <el-table-column label="支付渠道" width="110"
-        ><template #default="{ row }">{{ row.channel ?? '—' }}</template></el-table-column
+        ><template #default="{ row }">{{ row.channel && row.channel !== 'NONE' ? row.channel : '未发起支付' }}</template></el-table-column
       >
       <el-table-column label="支付时间（北京时间）" width="185"
         ><template #default="{ row }">{{
@@ -405,3 +405,24 @@ onMounted(load)
   /></Dialog>
   <RefundGroupDialog ref="refundDialog" @changed="refresh" />
 </template>
+
+<style scoped>
+.member-detail,
+.member-detail h4 {
+  clear: both;
+  padding-top: 16px;
+}
+.member-detail h3,
+.member-detail h4 {
+  margin-bottom: 12px;
+}
+.member-detail p {
+  margin: 6px 0 12px;
+  line-height: 1.6;
+}
+.settlement-note {
+  display: block;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+}
+</style>
