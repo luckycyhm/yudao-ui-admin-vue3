@@ -18,6 +18,7 @@ export interface ChannelHealth {
 
 export interface MonitorOverview {
   generatedAt: string
+  schedule: ExpectationCheck
   database: { reachable: boolean; canonicalTables?: number; error?: string }
   channels: {
     totalChannels: number
@@ -87,8 +88,14 @@ export interface ErrorCodeDef {
 
 export interface ExpectationCheck {
   check: string
-  status: 'PASS' | 'WARN' | 'FAIL'
+  status: 'PASS' | 'WARN' | 'FAIL' | 'SKIPPED'
   detail: string
+  observations?: Array<{
+    channel: string
+    intervalMs: number
+    successAgeMs: number | null
+    failed30m: number
+  }>
 }
 
 export interface MonitorScan extends MonitorFields, MonitorErrors {

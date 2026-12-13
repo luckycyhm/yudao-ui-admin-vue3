@@ -162,6 +162,8 @@ export interface ExternalSourceStatus {
   scheduledBatch: string
   cooldownRemainingSeconds: Record<string, number>
   oddsQuotaEmpty: boolean
+  oddsRetryAt: string | null
+  oddsRetryEnabled: boolean
   oddsQuota: {
     recordedAt: string
     used: number | null

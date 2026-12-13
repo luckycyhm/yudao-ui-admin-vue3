@@ -173,9 +173,15 @@
     <div v-if="externalStatus" class="batch-state">
       <span :class="{ warning: externalStatus.oddsQuotaEmpty }">{{
         externalStatus.oddsQuotaEmpty
-          ? '赔率接口额度已用尽，请核实配额后再采集'
+          ? '赔率接口额度已用尽，等待重新核对'
           : '赔率接口未报告额度耗尽'
       }}</span>
+      <span v-if="externalStatus.oddsQuotaEmpty && externalStatus.oddsRetryAt">
+        最早重试时间 {{ fmt(externalStatus.oddsRetryAt) }}（北京时间） ·
+        {{ externalStatus.oddsRetryEnabled
+          ? '每隔一小时核对一次，余额恢复后按原计划采集'
+          : '自动核对未运行，请检查定时批次、暂停状态和接口配置' }}
+      </span>
       <span>读取时冷却剩余</span>
       <span v-if="!cooldowns.length">无</span>
       <el-tag v-for="[name, seconds] in cooldowns" :key="name" type="warning"

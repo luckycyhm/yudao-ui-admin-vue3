@@ -9,6 +9,15 @@
     <div aria-live="polite">
       <el-alert v-if="unavailable" :title="unavailable" type="error" show-icon :closable="false" class="mb-12px" />
       <el-alert v-if="overview?.gate.error" title="入库状态不可用，请刷新重试" type="error" show-icon :closable="false" class="mb-12px" />
+      <el-alert
+        v-if="overview?.schedule && overview.schedule.status !== 'PASS'"
+        :title="'自动更新' + checkLabel(overview.schedule.status)"
+        :description="overview.schedule.detail"
+        :type="overview.schedule.status === 'FAIL' ? 'error' : overview.schedule.status === 'SKIPPED' ? 'info' : 'warning'"
+        show-icon
+        :closable="false"
+        class="mb-12px"
+      />
       <el-alert v-if="scanError" :title="scanError" type="error" show-icon :closable="false" class="mb-12px" />
     </div>
     <div class="summary">
@@ -183,8 +192,8 @@
         <el-empty v-if="!scan" :description="scanError ? '请重新扫描' : '点击「综合扫描」生成运行状态报告'" />
         <template v-else>
           <el-alert
-            :type="scanFailures ? 'error' : scanWarnings ? 'warning' : 'success'"
-            :title="`扫描结果 · ${scanFailures} 项失败，${scanWarnings} 项提醒`"
+            :type="scanFailures ? 'error' : scanWarnings ? 'warning' : scanSkipped ? 'info' : 'success'"
+            :title="`扫描结果 · ${scanFailures} 项失败，${scanWarnings} 项提醒，${scanSkipped} 项未运行`"
             :description="`${fmt(scan.generatedAt)} · 渠道 ${scan.channelSummary.totalChannels} 个 · 待处理隔离 ${scan.gate.openQuarantine ?? '—'} 条。刷新概览不会重新扫描。`"
             show-icon :closable="false" class="mb-12px"
           />
@@ -192,7 +201,7 @@
             <el-table-column label="检查项" prop="check" min-width="200" />
             <el-table-column label="结果" width="100">
               <template #default="{ row }">
-                <el-tag :type="checkType(row.status)" size="small">{{ row.status === 'FAIL' ? '失败' : row.status === 'PASS' ? '通过' : '需关注' }}</el-tag>
+                <el-tag :type="checkType(row.status)" size="small">{{ checkLabel(row.status) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="详情" prop="detail" min-width="320" />
@@ -231,7 +240,8 @@ const filteredChannels = computed(() => channelFilter.value !== 'ALL'
   : channels.value)
 const scanError = ref('')
 const scanFailures = computed(() => scan.value?.expectations.filter(row => row.status === 'FAIL').length)
-const scanWarnings = computed(() => scan.value?.expectations.filter(row => row.status !== 'PASS' && row.status !== 'FAIL').length)
+const scanWarnings = computed(() => scan.value?.expectations.filter(row => row.status === 'WARN').length)
+const scanSkipped = computed(() => scan.value?.expectations.filter(row => row.status === 'SKIPPED').length)
 const channelCount = computed(() => overview.value?.channels.byStatus ?? {})
 const outcomes = computed(() => overview.value?.gate.error ? undefined : overview.value?.gate.outcomeCounts)
 const gateCommitted = computed(() => outcomes.value
@@ -254,6 +264,8 @@ const statusLabel = (s: string) =>
   (({ HEALTHY: '健康', DEGRADED: '部分异常', FAILING: '失败', STALE: '停滞', NOT_COLLECTED: '暂无成功记录' } as Record<string, string>)[s] || s)
 const severityType = (s?: string | null): TagType =>
   (({ INFO: 'info', WARN: 'warning', ERROR: 'danger', CRITICAL: 'danger' } as Record<string, TagType>)[s || ''] || 'info')
+const checkLabel = (s: MonitorApi.ExpectationCheck['status']) =>
+  ({ PASS: '通过', WARN: '需关注', FAIL: '失败', SKIPPED: '未运行' })[s]
 const checkType = (s: string): TagType =>
   (({ PASS: 'success', WARN: 'warning', FAIL: 'danger' } as Record<string, TagType>)[s] || 'info')
 const codeSeverity = (code: string) => errorCodes.value.find((c) => c.code === code)?.severity
