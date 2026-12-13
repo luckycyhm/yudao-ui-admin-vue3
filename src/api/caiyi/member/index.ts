@@ -25,6 +25,7 @@ export interface RefundPreview {
   totalAmount: string
   confirmedAmount: string
   unconfirmedAmount: string
+  refundAction: 'REQUEST' | 'RECONCILE' | 'COMPLETE'
   previewVersion: string
   orders: {
     orderId: number
@@ -45,8 +46,11 @@ export interface RefundPreview {
 
 export const getRefundPreview = (orderId: number): Promise<RefundPreview> =>
   request.get({ url: '/caiyi/member/order/refund-preview', params: { orderId } })
-export const refundOrder = (data: { orderId: number; reason: string; previewVersion: string }): Promise<OrderView> =>
+type FullRefundInput = Pick<RefundPreview, 'orderId' | 'previewVersion'> & { reason: string }
+export const refundOrder = (data: FullRefundInput): Promise<OrderView> =>
   request.post({ url: '/caiyi/member/order/refund', data })
+export const reconcileRefund = (data: FullRefundInput): Promise<OrderView> =>
+  request.post({ url: '/caiyi/member/order/refund-reconcile', data })
 
 export interface EntitlementView {
   id: number

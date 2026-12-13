@@ -26,12 +26,37 @@ const reason = ref('')
 const confirmed = ref(false)
 const notice = ref('')
 const failure = ref('')
-const complete = computed(() => review.value?.unconfirmedAmount === '0.00')
-const actionable = computed(() => !!review.value && !complete.value)
+const complete = computed(() => review.value?.refundAction === 'COMPLETE')
+const reconcile = computed(() => review.value?.refundAction === 'RECONCILE')
+const actionable = computed(() => review.value?.refundAction === 'REQUEST' || reconcile.value)
+const pendingCount = computed(() => review.value?.orders.filter((row) => row.status === 'PAID').length)
 const processing = computed(() => review.value?.orders.some((o) => o.refundOrderStatus === 'WAITING'))
-const valid = computed(() => actionable.value && confirmed.value &&
+const valid = computed(() => actionable.value && !loading.value && !submitting.value && confirmed.value &&
   reason.value.trim().length > 0 && reason.value.trim().length <= 128)
 let sequence = 0
+
+// 操作由服务端指定。金额与回执只用于核对，预览不完整或互相矛盾时不允许提交。
+function matchesRefundAction(preview: MemberApi.RefundPreview) {
+  const { orders, refundAction, entitlementStatus, unconfirmedAmount } = preview
+  const ended = entitlementStatus === 'REFUNDED'
+  const amounts = [preview.totalAmount, preview.confirmedAmount, unconfirmedAmount]
+  if (!entitlementStatus || !amounts.every((value) => typeof value === 'string' && /^\d+\.\d{2}$/.test(value))) return false
+  if (!orders.every((row) => {
+    if (row.refundOrderStatus === 'SUCCESS') {
+      return !!row.payRefundId && row.refundState === 'FULL' && (row.status === 'PAID' || row.status === 'REFUNDED')
+    }
+    return row.status === 'PAID' && (row.refundOrderStatus === null ||
+      row.refundOrderStatus === 'WAITING' || row.refundOrderStatus === 'FAILURE')
+  })) return false
+  const allConfirmed = orders.every((row) => row.refundOrderStatus === 'SUCCESS')
+  if (refundAction === 'REQUEST') {
+    return !ended && !allConfirmed && unconfirmedAmount !== '0.00'
+  }
+  if (!allConfirmed || unconfirmedAmount !== '0.00' || preview.confirmedAmount !== preview.totalAmount) return false
+  const pending = orders.some((row) => row.status === 'PAID')
+  if (refundAction === 'RECONCILE') return !ended && pending
+  return refundAction === 'COMPLETE' && ended && !pending
+}
 
 async function readPreview() {
   const ticket = ++sequence
@@ -42,9 +67,9 @@ async function readPreview() {
   try {
     const next = await MemberApi.getRefundPreview(selected.value)
     if (ticket !== sequence) return
-    if (!next.previewVersion || next.orderId !== selected.value ||
-      !next.orders?.some((row) => row.orderId === selected.value)) {
-      failure.value = '订单与退款明细不匹配，请重新读取。'
+    if (!next.previewVersion?.trim() || next.orderId !== selected.value ||
+      !next.orders?.some((row) => row.orderId === selected.value) || !matchesRefundAction(next)) {
+      failure.value = '退款操作与订单、权益或渠道明细不匹配，请重新读取。'
       return
     }
     review.value = next
@@ -71,21 +96,32 @@ defineExpose({ open })
 
 async function submit() {
   const current = review.value
-  if (!current || submitting.value || !valid.value) return
+  if (!current || !valid.value) return
   submitting.value = true
   notice.value = ''
+  const input = {
+    orderId: current.orderId,
+    previewVersion: current.previewVersion,
+    reason: reason.value.trim()
+  }
   try {
-    await MemberApi.refundOrder({
-      orderId: current.orderId,
-      previewVersion: current.previewVersion,
-      reason: reason.value.trim()
-    })
+    if (current.refundAction === 'RECONCILE') {
+      await MemberApi.reconcileRefund(input)
+      notice.value = '补记请求已提交，未向渠道发起新退款。请核对下方订单和权益状态。'
+    } else if (current.refundAction === 'REQUEST') {
+      await MemberApi.refundOrder(input)
+      notice.value = '申请已提交。请按下方各笔支付的最新退款状态核对结果。'
+    }
     reason.value = ''
-    notice.value = '申请已提交。请按下方各笔支付的最新退款状态核对结果。'
   } catch (err: any) {
-    notice.value = err.response?.status === 409
-      ? '本次提交未通过核对。请查看最新订单和权益，重新确认范围。'
-      : '未能确认整组结果，部分订单可能已经受理。请先核对各笔状态。'
+    if (err.response?.status === 403) notice.value = '你没有退款权限。'
+    else if (err.response?.status === 409) {
+      notice.value = '本次提交未通过核对。请查看最新订单和权益，重新确认范围。'
+    } else {
+      notice.value = current.refundAction === 'RECONCILE'
+        ? '暂时无法确认补记结果。请先核对订单和权益，无需再次向渠道退款。'
+        : '未能确认整组结果，部分订单可能已经受理。请先核对各笔状态。'
+    }
   } finally {
     emit('changed')
     await readPreview()
@@ -113,14 +149,17 @@ async function submit() {
         </div>
         <div class="totals">
           <div>实付合计 · {{ review.orders.length }} 笔<strong>{{ review.totalAmount }} {{ review.currency }}</strong></div>
-          <div>已确认退款<strong>{{ review.confirmedAmount }} {{ review.currency }}</strong></div>
-          <div :class="{ attention: !complete }">未确认退款<strong>{{ review.unconfirmedAmount }} {{ review.currency }}</strong></div>
+          <div>渠道已确认退款<strong>{{ review.confirmedAmount }} {{ review.currency }}</strong></div>
+          <div :class="{ attention: review.refundAction === 'REQUEST' }">渠道未确认退款<strong>{{ review.unconfirmedAmount }} {{ review.currency }}</strong></div>
         </div>
-        <p v-if="complete" role="status">整组款项已全部确认退款，无需再次申请。</p>
-        <p v-else class="attention">退款覆盖同一权益下的全部实付订单。未确认金额包含处理中款项。全部确认后，权益终止，剩余次数失效。</p>
+        <p v-if="complete" role="status">整组退款已完成，全部软件订单已退款，权益已终止。</p>
+        <p v-else-if="reconcile" class="attention">
+          渠道已全额退款，仍有 {{ pendingCount }} 笔软件订单待补记。补记不会再次向渠道申请退款。补记后，权益终止，剩余次数失效。
+        </p>
+        <p v-else class="attention">整组退款覆盖该权益的全部实付订单，已确认的款项不会重复申请。未确认金额包含处理中款项。全部确认后，权益终止，剩余次数失效。</p>
         <div class="orders" tabindex="0" role="region" aria-label="整组退款明细">
           <table>
-            <thead><tr><th>订单与套餐</th><th>支付单与渠道</th><th>实付金额</th><th>退款状态</th></tr></thead>
+            <thead><tr><th>订单与套餐</th><th>支付单与渠道</th><th>实付金额</th><th>渠道退款状态</th></tr></thead>
             <tbody>
               <tr v-for="row in review.orders" :key="row.orderId">
                 <td>
@@ -128,7 +167,11 @@ async function submit() {
                   <span v-if="row.orderId === selected" class="selected">所选订单</span>
                   <small>{{ row.orderNo }}</small>
                 </td>
-                <td>{{ row.payOrderId }} · {{ row.channel || '未记录' }}<small>{{ orderStatusText(row.status) }}</small></td>
+                <td>
+                  {{ row.payOrderId }} · {{ row.channel || '未记录' }}
+                  <small v-if="reconcile && row.status === 'PAID'" class="attention">软件订单待补记</small>
+                  <small v-else>软件订单{{ orderStatusText(row.status) }}</small>
+                </td>
                 <td>{{ row.amount }} {{ row.currency }}</td>
                 <td>{{ refundStatusText(row.refundOrderStatus) }}<small v-if="row.payRefundId">退款单 {{ row.payRefundId }}</small></td>
               </tr>
@@ -137,11 +180,17 @@ async function submit() {
         </div>
         <template v-if="actionable">
           <p v-if="processing">已有退款在处理中，请先刷新结果。继续提交会沿用原退款单核对渠道状态。</p>
-          <label for="refund-reason">退款原因</label>
+          <label for="refund-reason">{{ reconcile ? '补记原因' : '退款原因' }}</label>
           <el-input v-model="reason" id="refund-reason" maxlength="128" show-word-limit type="textarea"
-            :rows="2" placeholder="请说明本次退款原因，勿填写联系方式或支付凭证" :disabled="submitting" />
+            :rows="2" :placeholder="reconcile ? '请说明补记原因，勿填写联系方式或支付凭证' : '请说明本次退款原因，勿填写联系方式或支付凭证'"
+            :disabled="submitting" />
           <el-checkbox v-model="confirmed" :disabled="submitting" class="ack">
-            已核对全部 {{ review.orders.length }} 笔订单和未确认金额 {{ review.unconfirmedAmount }} {{ review.currency }}，同意整组全额退款
+            <template v-if="reconcile">
+              已核对 {{ review.orders.length }} 笔渠道退款，合计 {{ review.confirmedAmount }} {{ review.currency }}，确认补记 {{ pendingCount }} 笔软件订单并终止权益
+            </template>
+            <template v-else>
+              已核对全部 {{ review.orders.length }} 笔订单和未确认金额 {{ review.unconfirmedAmount }} {{ review.currency }}，同意整组全额退款
+            </template>
           </el-checkbox>
         </template>
       </template>
@@ -150,7 +199,7 @@ async function submit() {
       <el-button :disabled="submitting" @click="visible = false">{{ actionable ? '取消' : '关闭' }}</el-button>
       <el-button :disabled="loading || submitting" @click="readPreview">{{ failure ? '重新读取' : '刷新结果' }}</el-button>
       <el-button v-if="actionable" class="confirm-refund" type="danger" :loading="submitting" :disabled="!valid" @click="submit">
-        {{ processing ? '核对并继续原退款' : '提交整组退款' }}
+        {{ reconcile ? '确认补记退款' : processing ? '核对并继续原退款' : '提交整组退款' }}
       </el-button>
     </template>
   </el-dialog>
