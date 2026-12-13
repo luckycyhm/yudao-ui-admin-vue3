@@ -8,7 +8,7 @@ export const grantEntitlement = (data: any) =>
   request.post({ url: '/caiyi/member/entitlement/grant', data })
 export const getEntitlementPage = (params: any) =>
   request.get({ url: '/caiyi/member/entitlement/page', params })
-export type OrderStatus = 'CREATED' | 'PAID' | 'REFUNDED' | 'CANCELLED' | 'SETTLED'
+export type OrderStatus = 'CREATED' | 'PAID' | 'REFUNDED' | 'CANCELLED' | 'SETTLED' | 'PAYMENT_CLOSED'
 export interface OrderPageQuery {
   pageNo: number
   pageSize: number
@@ -107,6 +107,7 @@ export interface OrderView {
   cancellationBlock?: 'PAYMENT' | 'ENTITLEMENT'
   cancelledAt: string | null
   settledAt: string | null
+  paymentClosedAt: string | null
   amount: string
   currency: string | null
   channel: string | null

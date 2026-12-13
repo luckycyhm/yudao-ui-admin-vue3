@@ -287,7 +287,7 @@ onMounted(load)
           <div v-if="row.payRefundId">{{ refundStatusText(row.refundOrderStatus) }} · {{ row.payRefundId }}</div>
           <el-button v-if="canPreviewRefund(row)" v-hasPermi="['caiyi:member:refund']"
             link type="primary" @click="refundDialog?.open(row.id)">核对整组退款</el-button>
-          <span v-else-if="row.status === 'SETTLED'">未支付，无需退款</span>
+          <span v-else-if="row.status === 'SETTLED' || row.status === 'PAYMENT_CLOSED'">未支付，无需退款</span>
         </template>
       </el-table-column>
       <el-table-column label="退款申请" min-width="230">

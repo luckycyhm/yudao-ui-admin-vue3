@@ -53,7 +53,7 @@
             <template #default="{ row }">
               <el-button v-if="canPreviewRefund(row)" v-hasPermi="['caiyi:member:refund']"
                 link type="primary" @click="refundDialog?.open(row.id)">核对整组退款</el-button>
-              <span v-else-if="row.status === 'SETTLED'">未支付，无需退款</span>
+              <span v-else-if="row.status === 'SETTLED' || row.status === 'PAYMENT_CLOSED'">未支付，无需退款</span>
               <span v-else>—</span>
             </template>
           </el-table-column>

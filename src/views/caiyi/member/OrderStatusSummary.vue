@@ -7,7 +7,8 @@ export const orderStatusLabels: Record<OrderStatus, string> = {
   PAID: '已支付',
   REFUNDED: '已退款',
   CANCELLED: '已取消',
-  SETTLED: '已结清'
+  SETTLED: '已结清',
+  PAYMENT_CLOSED: '支付已关闭'
 }
 const labels: Record<string, string> = {
   ...orderStatusLabels,
@@ -25,17 +26,23 @@ defineProps<{ order: OrderView }>()
 </script>
 
 <template>
-  <div>{{ statusText(order.status) }}</div>
+  <div>{{ order.status === 'CREATED' && order.payState === 'CLOSED' ? '关单待核实' : statusText(order.status) }}</div>
   <template v-if="order.status === 'SETTLED'">
     <div>系统自动结清时间（北京）</div>
     <div>{{ beijingTime(order.settledAt) }}</div>
     <div>人工发放的权益均已到期，结清时无占用，订单无支付或退款记录。</div>
   </template>
+  <template v-else-if="order.status === 'PAYMENT_CLOSED'">
+    <div>核实关单时间（北京）</div>
+    <div>{{ beijingTime(order.paymentClosedAt) }}</div>
+    <div>未收款，未发放或续期权益，本单不再阻挡注销。</div>
+  </template>
   <div v-else-if="order.status === 'CANCELLED'">
     本人取消于 {{ beijingTime(order.cancelledAt) }}（北京时间）
   </div>
   <template v-else-if="order.status === 'CREATED'">
-    <div v-if="order.cancellationBlock === 'ENTITLEMENT'">已发放权益，会员不能自行取消。</div>
+    <div v-if="order.payState === 'CLOSED'">请核对关单回执和资金、权益记录。核实前不释放此订单。</div>
+    <div v-else-if="order.cancellationBlock === 'ENTITLEMENT'">已发放权益，会员不能自行取消。</div>
     <div v-else-if="order.cancellationBlock === 'PAYMENT'">有支付或退款记录，会员不能自行取消。</div>
     <div v-else-if="order.canCancel">会员本人可确认取消。</div>
   </template>
