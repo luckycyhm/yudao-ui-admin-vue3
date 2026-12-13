@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import * as OpsApi from '@/api/caiyi/ops'
+// 管理接口保留原算法标识以便核账，展示时省略采集渠道前缀。
+const optimizationVersionLabel = (value?: string | null) => value?.replace(/^500-(?=\d+\.)/, '')
 const kinds: Record<OpsApi.CalculationRecordKind, string> = {
   CALCULATION: '金额计算',
   OPTIMIZATION: '奖金优化',
@@ -67,7 +69,7 @@ const versionReports = computed(() => [
     label: '奖金优化',
     rows: (rules.value?.optimizationVersions || []).map((row) => ({
       ...row,
-      version: row.optimization_version
+      version: optimizationVersionLabel(row.optimization_version)
     }))
   },
   {
@@ -189,11 +191,11 @@ onMounted(async () => {
       <el-descriptions-item label="计算引擎当前规则">{{
         rules.currentCalculationRule
       }}</el-descriptions-item>
-      <el-descriptions-item label="500 客户端优化版本">{{
-        rules.currentOptimizationRule
+      <el-descriptions-item label="客户端优化版本">{{
+        optimizationVersionLabel(rules.currentOptimizationRule) || '未登记'
       }}</el-descriptions-item>
-      <el-descriptions-item label="500 服务端优化结果版本">{{
-        rules.currentServerOptimizationRule
+      <el-descriptions-item label="服务端优化版本">{{
+        optimizationVersionLabel(rules.currentServerOptimizationRule) || '未登记'
       }}</el-descriptions-item>
       <el-descriptions-item label="当前情景规则">{{
         rules.currentComparisonRule
@@ -259,7 +261,9 @@ onMounted(async () => {
         min-width="240"
         show-overflow-tooltip
       >
-        <template #default="{ row }">{{ row.optimizationVersion || '未保存' }}</template>
+              <template #default="{ row }">{{
+                optimizationVersionLabel(row.optimizationVersion) || '未保存'
+              }}</template>
       </el-table-column>
       <el-table-column
         v-if="query.kind === 'OPTIMIZATION'"
@@ -315,7 +319,7 @@ onMounted(async () => {
           detail.solverVersion || '不适用'
         }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.kind === 'OPTIMIZATION'" label="优化算法">{{
-          detail.optimizationVersion || '原记录未保存'
+          optimizationVersionLabel(detail.optimizationVersion) || '原记录未保存'
         }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.kind === 'OPTIMIZATION'" label="情景规则">{{
           detail.comparisonVersion || '原记录未保存'
