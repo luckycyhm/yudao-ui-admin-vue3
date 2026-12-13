@@ -38,8 +38,9 @@
         <div v-if="overview" class="stat-sub">
           <button class="stat-link text-danger" @click="filterProblems('FAILING')">失败 {{ channelCount.FAILING ?? 0 }}</button>
           · <button class="stat-link" @click="filterProblems('DEGRADED')">部分异常 {{ channelCount.DEGRADED ?? 0 }}</button>
-          · 健康 {{ channelCount.HEALTHY ?? 0 }}
+          · 有成功且无失败 {{ channelCount.HEALTHY ?? 0 }}
           <div>停滞 {{ channelCount.STALE ?? 0 }} · 暂无成功记录 {{ channelCount.NOT_COLLECTED ?? 0 }}</div>
+          <button class="stat-link" @click="filterProblems('PARTIAL')">有部分完成记录 {{ partialChannels.length }}</button>
         </div>
       </section>
       <section>
@@ -66,9 +67,10 @@
           <el-select v-model="channelFilter" style="width: 190px" aria-label="筛选渠道状态">
             <el-option label="全部渠道" value="ALL" />
             <el-option label="失败和部分异常" value="ISSUES" />
+            <el-option label="有部分完成记录" value="PARTIAL" />
             <el-option v-for="status in statuses" :key="status" :value="status" :label="statusLabel(status)" />
           </el-select>
-          <span class="stat-sub" aria-live="polite">{{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }} · 最近运行和最近成功可追溯到更早时间</span>
+          <span class="stat-sub" aria-live="polite">{{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }} · 部分完成单独计数，可与成功、失败并存。最近运行和最近成功可追溯到更早时间。</span>
         </div>
         <el-table :data="filteredChannels" v-loading="pending.has('概览') && !overview" :empty-text="overview ? '没有符合条件的渠道' : '尚无渠道数据'" border size="small" max-height="560">
           <el-table-column label="渠道" prop="source" min-width="200" show-overflow-tooltip />
@@ -86,6 +88,12 @@
           <el-table-column label="失败" width="80" align="right">
             <template #default="{ row }">
               <span :class="{ 'text-danger': row.recentFailed > 0 }">{{ row.recentFailed }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="部分完成" width="88" align="right">
+            <template #default="{ row }">
+              <el-tag v-if="row.recentPartial > 0" type="warning" size="small">{{ row.recentPartial }}</el-tag>
+              <span v-else>{{ row.recentPartial ?? '—' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="最近运行" width="170">
@@ -246,6 +254,16 @@
         <dt>发生时间</dt><dd>{{ fmt(selectedError.at) }} · 北京时间</dd>
         <dt>来源</dt><dd>{{ selectedError.source || '—' }}</dd>
         <dt>记录编号</dt><dd>{{ selectedError.id }}</dd>
+        <template v-if="selectedError.kind === 'INGEST_RUN'">
+          <dt>比赛编号</dt><dd>{{ selectedError.fixtureId || '—' }}</dd>
+          <dt>原件编号</dt><dd>{{ selectedError.rawId || '—' }}</dd>
+        </template>
+        <template v-else>
+          <dt>实体类型</dt><dd>{{ selectedError.entityType || '—' }}</dd>
+          <dt>实体编号</dt><dd>{{ selectedError.entityId || '—' }}</dd>
+          <dt>属性</dt><dd>{{ selectedError.attribute || '—' }}</dd>
+        </template>
+        <dt>市场</dt><dd>{{ selectedError.market || '—' }}</dd>
         <dt>错误码</dt><dd>{{ selectedError.errorCode }} · {{ selectedError.title }}</dd>
         <dt>详情</dt><dd>{{ selectedError.message || '暂无补充信息' }}</dd>
         <dt>处理建议</dt><dd>{{ selectedError.remediation || '请根据记录编号查看运行日志' }}</dd>
@@ -263,6 +281,7 @@ const tab = ref('channels')
 const scanning = ref(false)
 const overview = ref<MonitorApi.MonitorOverview>()
 const channels = computed(() => overview.value?.channelRows ?? [])
+const partialChannels = computed(() => channels.value.filter(row => row.recentPartial > 0))
 const fields = ref<MonitorApi.MonitorFields>()
 const errors = ref<MonitorApi.MonitorErrors>()
 const selectedError = ref<MonitorApi.ErrorEntry>()
@@ -272,6 +291,7 @@ const channelFilter = ref('ALL')
 const statuses: MonitorApi.ChannelHealth['status'][] = ['FAILING', 'DEGRADED', 'HEALTHY', 'STALE', 'NOT_COLLECTED']
 const filteredChannels = computed(() => {
   if (channelFilter.value === 'ALL') return channels.value
+  if (channelFilter.value === 'PARTIAL') return partialChannels.value
   if (channelFilter.value === 'ISSUES') {
     return channels.value.filter(row => row.status === 'FAILING' || row.status === 'DEGRADED')
   }
@@ -299,7 +319,7 @@ type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
 const statusType = (s: string): TagType =>
   (({ HEALTHY: 'success', DEGRADED: 'warning', FAILING: 'danger', STALE: 'info', NOT_COLLECTED: 'info' } as Record<string, TagType>)[s] || 'info')
 const statusLabel = (s: string) =>
-  (({ HEALTHY: '健康', DEGRADED: '部分异常', FAILING: '失败', STALE: '停滞', NOT_COLLECTED: '暂无成功记录' } as Record<string, string>)[s] || s)
+  (({ HEALTHY: '有成功且无失败', DEGRADED: '部分异常', FAILING: '失败', STALE: '停滞', NOT_COLLECTED: '暂无成功记录' } as Record<string, string>)[s] || s)
 const severityType = (s?: string | null): TagType =>
   (({ INFO: 'info', WARN: 'warning', ERROR: 'danger', CRITICAL: 'danger' } as Record<string, TagType>)[s || ''] || 'info')
 const checkLabel = (s: MonitorApi.ExpectationCheck['status']) =>

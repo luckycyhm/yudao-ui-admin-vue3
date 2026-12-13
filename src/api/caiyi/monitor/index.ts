@@ -8,6 +8,7 @@ export interface ChannelHealth {
   recentRuns: number
   recentSuccess: number
   recentFailed: number
+  recentPartial: number
   successRate: number | null
   lastRunAt: string | null
   lastSuccessAt: string | null
@@ -63,18 +64,22 @@ export interface MonitorFields {
   quoteCurrentByMarket: { market: string; count: number }[]
 }
 
-export interface ErrorEntry {
-  kind: 'INGEST_RUN' | 'CANONICAL_GATE'
+interface ErrorFacts {
   id: string | number
-  source: string
+  source: string | null
+  market: string | null
   errorCode: string
   severity: 'INFO' | 'WARN' | 'ERROR' | 'CRITICAL'
   title: string
   remediation: string
   message: string | null
   at: string | null
-  [key: string]: unknown
 }
+
+export type ErrorEntry = ErrorFacts & (
+  | { kind: 'INGEST_RUN'; fixtureId: string | null; rawId: string | null }
+  | { kind: 'CANONICAL_GATE'; entityType: string | null; entityId: string | null; attribute: string | null }
+)
 
 export interface MonitorErrors {
   runErrorCodeCounts: Record<string, number>
@@ -97,7 +102,9 @@ export interface ExpectationCheck {
     channel: string
     intervalMs: number
     successAgeMs: number | null
+    /** 失败与部分完成的合计，partial30m 为其中的部分完成次数。 */
     failed30m: number
+    partial30m: number
   }>
 }
 
