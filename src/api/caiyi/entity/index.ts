@@ -53,7 +53,38 @@ export const getCorrectionPage = (params: any) => {
 export const getCorrectionCurrent = (entityId: string, field: string) =>
   request.get({ url: '/caiyi/entity/correction/current', params: { entityId, field } })
 
-export const getFixtureImpact = (entityId: string) =>
+export interface LinkImpact {
+  linkType: 'SCHEME_SHARE' | 'REPORT_SHARE' | 'ANALYSIS_SHARE' | 'REPORT_PUBLICATION'
+  /** 发布编号，分享记录为关联对象编号与不可打开链接的 SHA-256 指纹。 */
+  id: string
+  kind: string | null
+  reportId: string | null
+  createdAt: string
+  expiresAt: string | null
+  revokedAt: string | null
+}
+
+export interface FixtureImpact {
+  entityId: string
+  entityType: string
+  fixtures: string[]
+  schemes: { id: string; revision: number }[]
+  reports: { id: string; version: number }[]
+  quotes: Record<string, unknown>[]
+  fundamentals: Record<string, unknown>[]
+  publicLinks: LinkImpact[]
+  counts: Record<'fixtures' | 'schemes' | 'reports' | 'quotes' | 'fundamentals' | 'publicLinks', number>
+  score: {
+    observed?: 'data-service' | 'unavailable'
+    fixtureId?: string
+    homeScore?: number | null
+    awayScore?: number | null
+    status?: string
+    kickoff?: string | null
+  }
+}
+
+export const getFixtureImpact = (entityId: string): Promise<FixtureImpact> =>
   request.get({ url: '/caiyi/entity/correction/impact', params: { entityId } })
 
 /** 合并/拆分只开放球队、联赛、公司（数据服务 mergeTable 的同一范围）。 */

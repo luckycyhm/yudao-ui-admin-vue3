@@ -327,7 +327,7 @@
 
   <Dialog
     v-model="impactVisible"
-    :title="'关联业务 · ' + (impact?.entityId || '') + (impact?.entityType ? '（' + impact.entityType + '）' : '')"
+    :title="'关联业务 · ' + (impact?.entityId || '') + (impact?.entityType ? '（' + entityNames[impact.entityType] + '）' : '')"
     width="880"
   >
     <template v-if="impact">
@@ -339,10 +339,17 @@
         <el-descriptions-item label="基本面">{{ impact.counts?.fundamentals ?? 0 }}</el-descriptions-item>
         <el-descriptions-item label="公开链接">{{ impact.counts?.publicLinks ?? 0 }}</el-descriptions-item>
       </el-descriptions>
-      <div v-if="impact.score?.fixtureId" class="mb-12px text-13px">
+      <el-alert
+        v-if="impact.score?.observed === 'unavailable'"
+        class="mb-12px"
+        title="暂时无法读取比赛资料，请稍后重新打开。下方关联记录仍可查看。"
+        type="warning"
+        :closable="false"
+      />
+      <div v-else-if="impact.score?.fixtureId" class="mb-12px text-13px">
         比分：{{ impact.score.homeScore ?? '—' }} : {{ impact.score.awayScore ?? '—' }}
         <span class="ml-2 opacity-70">
-          状态 {{ impact.score.status || '—' }} · 开赛 {{ impact.score.kickoff || '—' }}
+          {{ saleStatus[impact.score.status ?? ''] || '销售状态未知' }} · 开赛时间（北京）{{ beijingTime(impact.score.kickoff) }}
         </span>
       </div>
       <div class="mb-6px text-12px opacity-70">报价</div>
@@ -364,11 +371,21 @@
       </el-table>
       <div class="mb-6px text-12px opacity-70">公开链接</div>
       <el-table :data="impact.publicLinks" empty-text="没有受影响公开链接" class="mb-12px">
-        <el-table-column label="类型" prop="linkType" width="150" />
-        <el-table-column label="标识" prop="id" min-width="220" show-overflow-tooltip />
-        <el-table-column label="状态" prop="kind" width="100" />
-        <el-table-column label="撤回到期" min-width="170">
-          <template #default="{ row }">{{ row.revokedAt || row.expiresAt || '—' }}</template>
+        <el-table-column label="类型" width="108">
+          <template #default="{ row }">{{ linkLabel(row) }}</template>
+        </el-table-column>
+        <el-table-column label="关联对象 / 指纹" min-width="230">
+          <template #default="{ row }">
+            <el-tooltip :content="row.id" placement="top">
+              <span class="break-all">{{ linkSummary(row) }}</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="94">
+          <template #default="{ row }">{{ linkStatus(row) }}</template>
+        </el-table-column>
+        <el-table-column label="撤回或到期时间（北京）" min-width="174">
+          <template #default="{ row }">{{ beijingTime(row.revokedAt || row.expiresAt) }}</template>
         </el-table-column>
       </el-table>
       <div class="mb-6px text-12px opacity-70">方案 / 报告</div>
@@ -927,7 +944,31 @@ const submitCorrection = async () => {
   }
 }
 const impactVisible = ref(false)
-const impact = ref<any>()
+const impact = ref<EntityApi.FixtureImpact>()
+const linkNames: Record<EntityApi.LinkImpact['linkType'], string> = {
+  SCHEME_SHARE: '方案分享',
+  REPORT_SHARE: '报告分享',
+  ANALYSIS_SHARE: '分析分享',
+  REPORT_PUBLICATION: '报告发布'
+}
+const linkLabel = (row: EntityApi.LinkImpact) => linkNames[row.linkType]
+const linkStatus = (link: EntityApi.LinkImpact) => {
+  if (link.revokedAt || link.kind === 'REVOKED') return '已撤回'
+  if (link.expiresAt && Date.parse(link.expiresAt) <= Date.now()) return '已到期'
+  if (link.kind === 'HIDDEN') return '已隐藏'
+  if (link.kind === 'PUBLISHED') return '已发布'
+  return link.linkType === 'REPORT_PUBLICATION' ? '未发布' : '未撤回'
+}
+const entityNames: Record<string, string> = { FIXTURE: '比赛', TEAM: '球队', LEAGUE: '联赛' }
+const saleStatus: Record<string, string> = { OPEN: '在售', CLOSED: '已截止' }
+const beijingTime = (value?: string | null) =>
+  value && Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+    : '—'
+const linkSummary = (link: EntityApi.LinkImpact) => {
+  const [objectId, digest] = link.id.split(':sha256:')
+  return digest ? `${objectId} · ${digest.slice(0, 12)}` : objectId
+}
 const showImpact = async (id: string) => {
   impact.value = await EntityApi.getFixtureImpact(id)
   impactVisible.value = true
