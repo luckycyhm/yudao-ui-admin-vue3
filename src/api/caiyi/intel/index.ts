@@ -63,6 +63,8 @@ export interface SaleItem extends SaleKey {
   kickoff: string
   sourceSpan: string
   openMarkets: string[]
+  drawCoverage: Array<{ market: string; draw: string; prize: string; revision: string | null
+    historyCount: number; historyRevision: number | null; historyState: string }>
   saleState: 'ON_SALE' | 'UNCONFIRMED'
   fixtureId: string | null
   bindingRevision: number | null

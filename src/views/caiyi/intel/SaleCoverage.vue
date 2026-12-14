@@ -13,6 +13,11 @@ const saving = ref(false)
 const reviewing = ref(false)
 const inventory = reactive({ evidenceRef: '', total: undefined as number | undefined, text: '' })
 const labels: Record<string, string> = {
+  SPF: '胜平负', RQSPF: '让球胜平负', JQS: '总进球', BF: '比分', BQC: '半全场',
+  IDENTITY_PENDING: '身份待核', VOID: '无效场次', SCORE_CONFLICT: '比分冲突', SINGLE: '单次存档',
+  NOT_OBSERVED: '未取得公布证据', PUBLISHED_NOT_INGESTED: '官方已公布，彩果未取得',
+  NOT_RELEASED: '已有原件，未核准发布', PENDING_RESULT: '待开奖', INITIAL_KNOWN: '已核初始',
+  INITIAL_UNKNOWN: '初始待核',
   UNKNOWN: '清单范围未知', GROUPS_UNAVAILABLE: '缺少官方分组，无法确认清单范围',
   INDEPENDENT_CHECK_REQUIRED: '等待独立清单核对', MATCHED: '清单一致', MISMATCH: '清单不一致',
   VERIFIED: '已核准', NOT_ASSESSED: '尚未核对', NOT_REOBSERVED: '后续清单未出现',
@@ -124,6 +129,13 @@ onMounted(load)
                   <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
                   <el-table-column label="计划与策略" min-width="178"><template #default="{row: r}">{{ r.planId || '—' }}<div>版本 {{ r.planRevision ?? '—' }} · {{ r.policyVersion }}</div></template></el-table-column>
                   <el-table-column label="发布与原件" min-width="190"><template #default="{row: r}">{{ r.publicationRevision ?? '—' }} · {{ time(r.publishedAt) }}<div>{{ r.evidenceRawId }}</div></template></el-table-column>
+                </el-table>
+                <p>已开售玩法 · 当前彩果与开奖奖金单独核对，存档报价不代替实奖。</p>
+                <el-table :data="row.drawCoverage" empty-text="尚无确认开售的玩法">
+                  <el-table-column label="玩法" min-width="108"><template #default="{row: r}">{{ label(r.market) }}</template></el-table-column>
+                  <el-table-column label="彩果" min-width="155"><template #default="{row: r}">{{ label(r.draw) }}<div>{{ r.revision }}</div></template></el-table-column>
+                  <el-table-column label="开奖奖金" min-width="160"><template #default="{row: r}">{{ label(r.prize) }}</template></el-table-column>
+                  <el-table-column label="固定奖金历史" min-width="195"><template #default="{row: r}">{{ label(r.historyState) }}<div v-if="r.historyRevision">修订 {{ r.historyRevision }} · {{ r.historyCount }} 笔</div></template></el-table-column>
                 </el-table>
               </div>
             </template>
