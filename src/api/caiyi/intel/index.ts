@@ -18,8 +18,14 @@ export interface ContextPlanSource {
   revision?: number
   rawRef?: string
   runId?: string
+  taskId?: string
+  publishedAt?: string
+  reused?: boolean
   reason?: string
   state?: string
+  detail?: string | null
+  nextAttemptAt?: string | null
+  results?: ContextPlanSource[]
 }
 export interface ContextPlanRun {
   id: string
@@ -43,9 +49,19 @@ export interface ContextPlan extends ContextPlanSave {
     detail: string | null
     taskId: string | null
     taskState: string | null
+    nextAttemptAt: string | null
     changedAt: string
   }[]
-  window: { windowFrom: string; windowTo: string; state: string }
+  window: {
+    windowFrom: string
+    windowTo: string
+    state: string
+    bindingRevision?: number | null
+    saleId?: string | null
+    saleBlock?: string | null
+    slot?: number
+    dueAt?: string
+  }
   latestRun: ContextPlanRun[]
 }
 const plansUrl = '/caiyi/intel/context/plans'
@@ -188,7 +204,13 @@ export const setNewsGrant = (data: {
 }) => request.post({ url: plansUrl + '/news-review', data })
 export const saveContextPlan = (data: ContextPlanSave): Promise<ContextPlan> =>
   request.post({ url: '/caiyi/intel/context/plans/save', data })
-export const dispatchContextPlan = (id: string): Promise<{ queued: string[]; plans: { state: string }[] }> =>
+export interface ContextPlanDispatchResult {
+  state?: string
+  observedAt?: string
+  queued: string[]
+  plans: { planId?: string; state: string; reason?: string }[]
+}
+export const dispatchContextPlan = (id: string): Promise<ContextPlanDispatchResult> =>
   request.post({ url: '/caiyi/intel/context/plans/dispatch', params: { id } })
 export const getContextPlanRuns = (params: { id: string; pageNo: number; pageSize: number }): Promise<{ list: ContextPlanRun[]; total: number }> =>
   request.get({ url: '/caiyi/intel/context/plans/runs', params })

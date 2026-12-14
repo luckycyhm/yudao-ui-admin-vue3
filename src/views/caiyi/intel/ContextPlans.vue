@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
 import { beijingTime as time } from '../beijingTime'
+import { contextReason, contextReasonGuidance, contextReasonGuidanceIn, contextReasonLabel, formatContextReasons } from './contextReasons'
 import SaleCoverage from './SaleCoverage.vue'
 import NewsRefresh from './NewsRefresh.vue'
 
@@ -25,15 +26,26 @@ const sources = [
 ]
 const sourceLabel = (key: string) => sources.find(s => s.key === key)?.label || key
 const sourceRows = (items: any[]) => items.flatMap(source => Array.isArray(source.results) ? source.results.map(result => ({ ...result, endpoint: source.endpoint })) : [source])
-const states: Record<string, string> = { WAITING: '等待窗口', OPEN: '窗口内', CLOSED: '窗口已结束', MISSED: '窗口已结束', COMPLETED: '采集完成', FAILED: '未全部取得', PAUSED: '已暂停', QUEUED: '等待执行', RUNNING: '采集中', PUBLISHED: '已保存' }
+const states: Record<string, string> = {
+  WAITING: '等待窗口', OPEN: '窗口内', CLOSED: '窗口已结束', MISSED: '窗口已结束', COMPLETED: '采集完成',
+  FAILED: '未全部取得', PAUSED: '已暂停', QUEUED: '等待执行', RUNNING: '采集中', PUBLISHED: '已保存',
+  SUPERSEDED: '已失效', RETIRED: '已结束', DISABLED: '已停用'
+}
 const decisions: Record<string, string> = {
-  BLOCKED: '受阻', DEPENDENCY: '等待同场产出', TRACKING: '沿用任务', WAITING: '同场占用',
-  PUBLISHED: '已发布', NEWS_APPROVAL_REQUIRED: '需要先授权报道',
+  BLOCKED: '受阻', DEPENDENCY: '等待同场产出', TRACKING: '沿用任务', WAITING: '等待后续',
+  PUBLISHED: '已发布', FAILED: '未取得', NEWS_APPROVAL_REQUIRED: '需要先授权报道',
   SYSTEM: '系统计划', REMEDIATION: '人工补救', MANUAL: '手工计划',
   UNSCHEDULED: '等待重新派发', MISSING_PUBLICATION: '尚无有效发布', OCCUPANT_FINISHED: '同场任务已结束'
 }
 const stateLabel = (key: string) => states[key] || key
 const decisionLabel = (key: string) => decisions[key] || stateLabel(key)
+const detailLabel = (key: string) => contextReason(key)?.label || decisionLabel(key)
+const detailGuidance = (key: string) => contextReasonGuidance(key)
+const sourceResultLabel = (source: IntelApi.ContextPlanSource) => source.ok
+  ? '已保存'
+  : source.reason ? contextReasonLabel(source.reason, stateLabel(source.reason)) : stateLabel(source.state || '') || '未取得'
+const sourceResultGuide = (source: IntelApi.ContextPlanSource) =>
+  contextReasonGuidance(source.reason || source.state)
 const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 const emptyForm = (): IntelApi.ContextPlanSave => ({ id: '', revision: undefined, origin: 'MANUAL', fixtureId: '', name: '', sourceKeys: ['baseinfo', 'lineup', 'lineupnew', 'ai_news'], beforeKickoffMinutes: 1440, windowMinutes: 60, intervalMinutes: 30, enabled: true })
 const form = reactive(emptyForm())
@@ -93,7 +105,19 @@ const toggle = async (plan: IntelApi.ContextPlan) => {
 const dispatching = shallowRef('')
 const dispatch = async (plan: IntelApi.ContextPlan) => {
   dispatching.value = plan.id
-  try { const result = await IntelApi.dispatchContextPlan(plan.id); result.queued.length ? message.success('已加入采集队列') : message.info('当前没有需要新增的窗口任务'); await load() } finally { dispatching.value = '' }
+  try {
+    const result = await IntelApi.dispatchContextPlan(plan.id)
+    if (result.queued.length) message.success('已加入采集队列')
+    else if (result.state === 'PAUSED') message.warning('采集已暂停，当前未派发')
+    else {
+      const outcome = result.plans?.find(item => item.planId === plan.id) || result.plans?.[0]
+      if (outcome?.reason) {
+        const guide = contextReasonGuidance(outcome.reason)
+        message.warning(`${decisionLabel(outcome.state)}：${contextReasonLabel(outcome.reason, decisionLabel(outcome.reason))}${guide ? `。${guide}` : ''}`)
+      } else message.info(`当前没有需要新增的窗口任务${outcome?.state ? `：${decisionLabel(outcome.state)}` : ''}`)
+    }
+    await load()
+  } finally { dispatching.value = '' }
 }
 const selected = shallowRef<IntelApi.ContextPlan>()
 const runs = shallowRef<IntelApi.ContextPlanRun[]>([])
@@ -182,7 +206,16 @@ onMounted(load)
         <el-table :data="row.assignments" empty-text="当前版本尚未分派">
           <el-table-column label="应采资料" min-width="150"><template #default="{row: a}">{{ sourceLabel(a.endpoint) }}</template></el-table-column>
           <el-table-column label="应采时间" min-width="170"><template #default="{row: a}">{{ time(a.dueAt) }}</template></el-table-column>
-          <el-table-column label="分派结果" min-width="160"><template #default="{row: a}">{{ decisionLabel(a.decision) }}<div v-if="a.detail">{{ decisionLabel(a.detail) }}</div></template></el-table-column>
+          <el-table-column label="分派结果" min-width="230"><template #default="{row: a}">
+            <div>{{ decisionLabel(a.decision) }}</div>
+            <div v-if="a.nextAttemptAt" class="guide">
+              {{ a.decision === 'BLOCKED' ? '本窗口内无法再试，最早恢复' : '最早可重试' }} {{ time(a.nextAttemptAt) }}（北京时间）
+            </div>
+            <template v-if="a.detail">
+              <div>{{ detailLabel(a.detail) }}</div>
+              <div v-if="detailGuidance(a.detail)" class="guide">处理：{{ detailGuidance(a.detail) }}</div>
+            </template>
+          </template></el-table-column>
           <el-table-column label="实际任务" min-width="220"><template #default="{row: a}">{{ a.taskId || '—' }}<div v-if="a.taskState">{{ stateLabel(a.taskState) }}</div></template></el-table-column>
           <el-table-column label="更新时间" min-width="170"><template #default="{row: a}">{{ time(a.changedAt) }}</template></el-table-column>
         </el-table>
@@ -191,7 +224,15 @@ onMounted(load)
     <el-table-column label="发起方式" width="112"><template #default="{row}">{{ decisionLabel(row.origin) }}<div>版本 {{ row.revision }}</div></template></el-table-column>
     <el-table-column label="计划" min-width="170"><template #default="{ row }">{{ row.name }}<div>{{ row.fixtureId }}</div></template></el-table-column>
     <el-table-column label="北京时间窗口" min-width="215"><template #default="{ row }">{{ time(row.window.windowFrom) }}<div>至 {{ time(row.window.windowTo) }}</div></template></el-table-column>
-    <el-table-column label="安排" min-width="140"><template #default="{ row }">{{ row.retiredAt ? '已结束' : row.enabled ? stateLabel(row.window.state) : '已停用' }}<div v-if="row.retiredAt">{{ time(row.retiredAt) }}</div><div v-else>每 {{ row.intervalMinutes }} 分钟</div></template></el-table-column>
+    <el-table-column label="安排" min-width="160"><template #default="{ row }">
+      <div>{{ row.retiredAt ? '已结束' : row.enabled ? stateLabel(row.window.state) : '已停用' }}</div>
+      <div v-if="row.retiredAt">{{ time(row.retiredAt) }}</div>
+      <div v-else>每 {{ row.intervalMinutes }} 分钟</div>
+      <template v-if="row.window.saleBlock">
+        <div>{{ contextReasonLabel(row.window.saleBlock, row.window.saleBlock) }}</div>
+        <div v-if="contextReasonGuidance(row.window.saleBlock)" class="guide">处理：{{ contextReasonGuidance(row.window.saleBlock) }}</div>
+      </template>
+    </template></el-table-column>
     <el-table-column label="最近执行" min-width="160"><template #default="{ row }">{{ row.latestRun[0] ? stateLabel(row.latestRun[0].state) : '尚无执行记录' }}<div>{{ time(row.latestRun[0]?.started_at) }}</div></template></el-table-column>
     <el-table-column label="操作" min-width="265"><template #default="{ row }">
       <el-button v-if="row.origin !== 'SYSTEM'" link @click="edit(row)">编辑</el-button><el-button link @click="openRuns(row)">执行记录</el-button>
@@ -210,16 +251,40 @@ onMounted(load)
       <el-table-column type="expand"><template #default="{ row }">
         <el-table :data="sourceRows(row.result.sources || [])">
           <el-table-column label="来源" min-width="160"><template #default="{ row: source }">{{ source.title || sourceLabel(source.endpoint) }}</template></el-table-column>
-          <el-table-column label="取得结果" min-width="100"><template #default="{ row: source }">{{ source.ok ? '已保存' : source.reason || source.state || '未取得' }}</template></el-table-column>
+          <el-table-column label="取得结果" min-width="260"><template #default="{ row: source }">
+            <div>{{ sourceResultLabel(source) }}</div>
+            <template v-if="!source.ok">
+              <div v-if="source.detail" class="guide">{{ source.detail }}</div>
+              <div v-if="sourceResultGuide(source)" class="guide">处理：{{ sourceResultGuide(source) }}</div>
+            </template>
+            <div v-if="source.nextAttemptAt" class="guide">最早可重试：{{ time(source.nextAttemptAt) }}（北京时间）</div>
+          </template></el-table-column>
           <el-table-column label="固定原文" width="130"><template #default="{ row: source }"><el-button link :disabled="source.revision == null" @click="openSource(row, source)">展开原文</el-button></template></el-table-column>
         </el-table>
-        <el-table :data="row.sourceTasks"><el-table-column label="来源任务" prop="id" min-width="240" /><el-table-column label="状态" prop="state" /><el-table-column label="原件" prop="raw_id" min-width="240" /><el-table-column label="缺口" prop="error" min-width="180" /></el-table>
+        <el-table :data="row.sourceTasks">
+          <el-table-column label="来源任务" prop="id" min-width="240" />
+          <el-table-column label="状态" min-width="100"><template #default="{ row: task }">{{ stateLabel(task.state) }}</template></el-table-column>
+          <el-table-column label="原件" prop="raw_id" min-width="240" />
+          <el-table-column label="缺口" min-width="200"><template #default="{ row: task }">
+            <template v-if="task.error">
+              <div>{{ formatContextReasons(task.error) }}</div>
+              <div v-if="contextReasonGuidanceIn(task.error)" class="guide">处理：{{ contextReasonGuidanceIn(task.error) }}</div>
+            </template>
+            <span v-else>—</span>
+          </template></el-table-column>
+        </el-table>
         <details><summary>本次固定输入与逐来源结果</summary><pre class="original">{{ pretty({ input: row.input, result: row.result }) }}</pre></details>
       </template></el-table-column>
       <el-table-column label="开始（北京时间）" min-width="180"><template #default="{ row }">{{ time(row.started_at) }}</template></el-table-column>
       <el-table-column label="结束（北京时间）" min-width="180"><template #default="{ row }">{{ time(row.finished_at) }}</template></el-table-column>
       <el-table-column label="状态"><template #default="{ row }">{{ stateLabel(row.state) }}</template></el-table-column>
-      <el-table-column label="具体缺口" prop="error" min-width="220" />
+      <el-table-column label="具体缺口" min-width="240"><template #default="{ row }">
+        <template v-if="row.error">
+          <div>{{ formatContextReasons(row.error) }}</div>
+          <div v-if="contextReasonGuidanceIn(row.error)" class="guide">处理：{{ contextReasonGuidanceIn(row.error) }}</div>
+        </template>
+        <span v-else>—</span>
+      </template></el-table-column>
     </el-table>
     <Pagination v-if="runTotal" :total="runTotal" v-model:page="runQuery.pageNo" v-model:limit="runQuery.pageSize" @pagination="loadRuns" />
   </el-dialog>
@@ -228,5 +293,6 @@ onMounted(load)
 
 <style scoped>
 .hint { overflow-wrap: anywhere; color: var(--el-text-color-secondary); margin: 0 0 16px; }
+.guide { overflow-wrap: anywhere; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
 .original { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 65vh; overflow: auto; }
 </style>

@@ -2,6 +2,7 @@
 import * as IntelApi from '@/api/caiyi/intel'
 import { checkPermi } from '@/utils/permission'
 import { beijingTime as time } from '../beijingTime'
+import { contextReasonGuidance, contextReasonLabel } from './contextReasons'
 
 const emit = defineEmits<{ plans: [fixtureId: string]; reconciled: [] }>()
 const message = useMessage()
@@ -37,6 +38,7 @@ const labels: Record<string, string> = {
   INDEPENDENT_CHECK_REQUIRED: '等待独立清单核对', MATCHED: '清单一致', MISMATCH: '清单不一致',
   VERIFIED: '已核准', NOT_ASSESSED: '尚未核对', NOT_REOBSERVED: '后续清单未出现',
   PENDING: '待处理', BLOCKED: '受阻', PUBLISHED: '已发布', LATE: '逾期',
+  PARTIAL: '部分取得', WAITING: '等待后续执行', PAUSED: '已暂停',
   SUPERSEDED: '已失效', UNCONFIRMED: '在售状态未确认', NEWS_APPROVAL_REQUIRED: '需授权报道',
   DISABLE: '停用归属', DISABLED: '已停用', REBIND: '改绑比赛',
   requirements: '应采项', plans: '计划', publications: '发布记录', fixtures: '比赛',
@@ -49,6 +51,8 @@ const labels: Record<string, string> = {
   NO_VALID_OUTPUT_BEFORE_DEADLINE: '截止前未取得有效资料'
 }
 const label = (key: string) => labels[key] || key || '—'
+const requirementReasonLabel = (key?: string | null) => contextReasonLabel(key, key ? label(key) : '')
+const requirementReasonGuide = (key?: string | null) => contextReasonGuidance(key)
 let generation = 0
 async function load() {
   const serial = ++generation
@@ -293,7 +297,13 @@ onMounted(load)
                 <details v-if="row.evidence"><summary>查看匹配依据</summary><pre>{{ JSON.stringify(row.evidence, null, 2) }}</pre></details>
                 <el-table :data="row.requirements" empty-text="尚未生成应采明细">
                   <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ r.scope }}</div></template></el-table-column>
-                  <el-table-column label="状态与原因" min-width="145"><template #default="{row: r}">{{ label(r.state) }}<div v-if="r.reason">{{ label(r.reason) }}</div></template></el-table-column>
+                  <el-table-column label="状态与原因" min-width="190"><template #default="{row: r}">
+                    <div>{{ label(r.state) }}</div>
+                    <template v-if="r.reason">
+                      <div>{{ requirementReasonLabel(r.reason) }}</div>
+                      <div v-if="requirementReasonGuide(r.reason)" class="reason-guide">处理：{{ requirementReasonGuide(r.reason) }}</div>
+                    </template>
+                  </template></el-table-column>
                   <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
                   <el-table-column label="计划与策略" min-width="178"><template #default="{row: r}">{{ r.planId || '—' }}<div>版本 {{ r.planRevision ?? '—' }} · {{ r.policyVersion }}</div></template></el-table-column>
                   <el-table-column label="发布与原件" min-width="190"><template #default="{row: r}">{{ r.publicationRevision ?? '—' }} · {{ time(r.publishedAt) }}<div>{{ r.evidenceRawId }}</div></template></el-table-column>
@@ -309,7 +319,13 @@ onMounted(load)
                         <p>历史评估 · 归属版本 {{ a.bindingRevision }} · 不可操作，仅供查阅应采项</p>
                         <el-table :data="a.requirements || []" empty-text="该版本尚未生成应采明细">
                           <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ r.scope }}</div></template></el-table-column>
-                          <el-table-column label="状态与原因" min-width="145"><template #default="{row: r}">{{ label(r.state) }}<div v-if="r.reason">{{ label(r.reason) }}</div></template></el-table-column>
+                          <el-table-column label="状态与原因" min-width="190"><template #default="{row: r}">
+                            <div>{{ label(r.state) }}</div>
+                            <template v-if="r.reason">
+                              <div>{{ requirementReasonLabel(r.reason) }}</div>
+                              <div v-if="requirementReasonGuide(r.reason)" class="reason-guide">处理：{{ requirementReasonGuide(r.reason) }}</div>
+                            </template>
+                          </template></el-table-column>
                           <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
                           <el-table-column label="计划与策略" min-width="178"><template #default="{row: r}">{{ r.planId || '—' }}<div>版本 {{ r.planRevision ?? '—' }} · {{ r.policyVersion }}</div></template></el-table-column>
                           <el-table-column label="发布与原件" min-width="190"><template #default="{row: r}">{{ r.publicationRevision ?? '—' }} · {{ time(r.publishedAt) }}<div>{{ r.evidenceRawId }}</div></template></el-table-column>
@@ -405,4 +421,5 @@ onMounted(load)
 .proof { padding: 0 20px 12px; }
 .proof pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
 .proof summary { cursor: pointer; }
+.reason-guide { overflow-wrap: anywhere; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
 </style>
