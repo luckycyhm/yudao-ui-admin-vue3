@@ -128,18 +128,99 @@ export const collectContext = (fixtureId: string) =>
   request.post({ url: '/caiyi/intel/context/collect', params: { fixtureId }, timeout: 170000 })
 export const getContext = (fixtureId: string, revision?: number) =>
   request.get({ url: '/caiyi/intel/context', params: { fixtureId, revision } })
+export interface ContextRevision {
+  revision: number
+  kind: string
+  hasOriginal?: boolean
+  sourceTitle?: string
+  collectedAt: string
+}
+export interface SourceEvidence {
+  id: string
+  revision: string
+  sourceSpan: string
+  label: string
+  value: unknown
+  confirmationState?: string
+  sourceContext?: {
+    side?: string
+    isCurrent?: number | string
+    declaredTeamId?: number | string
+    declaredGameId?: number | string
+  }
+}
+export interface SourcePlayer {
+  entityType: string
+  mappingSource: string
+  sourcePlayerId: string
+  sourceName: string
+  entityRef: string
+}
+export interface LineupPlayers {
+  fixtureId: string
+  revision: number
+  endpoint: string
+  playerAssociations?: SourcePlayer[]
+}
+export interface ContextSource {
+  fixtureId: string
+  revision: number
+  document: { id: string; revision: string; title?: string; sourceKey?: string; collectedAt?: string; publishedAt?: string; canonicalUrl?: string; url?: string }
+  digestVerified: boolean
+  normalizedEvidence?: SourceEvidence[]
+  playerAssociations?: SourcePlayer[]
+  entityAssociations?: {
+    evidenceId: string
+    evidenceRevision: string
+    entityRef: string
+    side: 'home' | 'away'
+  }[]
+  body: unknown
+}
 export const getContextSource = (fixtureId: string, revision: number) =>
-  request.get({ url: '/caiyi/intel/context/source', params: { fixtureId, revision } })
+  request.get<ContextSource>({ url: '/caiyi/intel/context/source', params: { fixtureId, revision }, timeout: 70000 })
 export interface FactLocator { fixtureId: string; revision: number; documentId: string; sourceSpan: string }
-export interface FactRevision { id: number; version: number; previous_value: unknown; corrected_value: unknown; reason: string }
+export interface FactConfirmationInput extends Omit<FactLocator, 'fixtureId'> {
+  previousPlayerId: string
+  confirmedPlayerId: string
+}
+export interface FactRevision {
+  id: number
+  version: number
+  previous_value: unknown
+  corrected_value: unknown
+  reason: string
+  confirmation: {
+    confirmationState: 'CONFIRMED_LINEUP'
+    previousPlayerId: string
+    confirmedPlayerId: string
+    playerName: string
+    side: 'home' | 'away'
+    shirtNumber: string
+    substitute: boolean
+    previousSourceUpdatedAt: string | null
+    source: {
+      fixtureId: string
+      contextRevision: number
+      documentId: string
+      sourceSpan: string
+      sourceKey: string
+      publishedAt: string | null
+      collectedAt: string | null
+    }
+  } | null
+}
 export interface FactReport { reportId: string; version: number; current: boolean }
 
-export const factHistory = (params: FactLocator) =>
+export const factHistory = (params: FactLocator & { pageNo?: number }) =>
   request.get<FactRevision[]>({ url: '/caiyi/intel/context/corrections', params })
 export const factReports = (params: FactLocator & { pageNo: number }) =>
   request.get<{ list: FactReport[]; total: number }>({ url: '/caiyi/intel/context/affected-reports', params })
-export const correctFact = (data: FactLocator & { expectedVersion: number; correctedValue: unknown; reason: string }) =>
-  request.post<FactRevision>({ url: '/caiyi/intel/context/corrections', data })
+export type FactEdit =
+  | { correctedValue: unknown; confirmation?: never }
+  | { confirmation: FactConfirmationInput; correctedValue?: never }
+export const correctFact = (data: FactLocator & { expectedVersion: number; reason: string } & FactEdit) =>
+  request.post<FactRevision>({ url: '/caiyi/intel/context/corrections', data, timeout: 140000 })
 
 export type ModelDailyUsage = { available: false } | {
   available: true
@@ -334,3 +415,17 @@ export const collectVenueWeather = (fixtureId:string) =>
   request.post({url:'/caiyi/intel/weather/collect',params:{fixtureId}})
 export const bindVenueArticle = (data: {fixtureId:string;url:string;reason:string;rawRef?:string}) =>
   request.post({url:'/caiyi/intel/context/venue-article',data})
+
+export interface FootballArticleBinding {
+  fixtureId: string
+  url: string
+  lineupRevision: number
+  sourcePlayerId: string
+  alias: string
+  reason: string
+  originalRevision?: number
+}
+export const bindFootballArticle = (data: FootballArticleBinding) =>
+  request.post<{ ok: boolean; revision: number; playerAssociations: SourcePlayer[] }>({
+    url: '/caiyi/intel/context/news-article', data, timeout: 70000
+  })

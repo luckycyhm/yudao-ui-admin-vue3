@@ -7,6 +7,7 @@ import ModelUsagePanel from './ModelUsagePanel.vue'
 import ReportNotifications from './ReportNotifications.vue'
 import ContextPlans from './ContextPlans.vue'
 import FactCorrections from './FactCorrections.vue'
+import NewsArticleBinding from './NewsArticleBinding.vue'
 import { checkPermi } from '@/utils/permission'
 
 defineOptions({ name: 'CaiyiIntel' })
@@ -53,12 +54,15 @@ const fixtureId = computed(() => collectForm.fixtureId.trim())
 const collectResult = shallowRef<{ fixtureId: string; action: string; ok: boolean; reason?: string }>()
 const contextError = shallowRef('')
 const context = ref<any>(null)
+const contextHistory = computed<IntelApi.ContextRevision[]>(() => context.value?.history ?? [])
+const lineups = computed(() => contextHistory.value.filter(item => item.kind === 'CONTEXT_LINEUPNEW'))
+const newsRevision = shallowRef<number>()
 const contextLoading = ref(false)
 const contextRevision = ref<number | undefined>()
 const contextSourceEndpoint = ref('')
 const contextSourceState = ref('')
 const contextAttemptState = ref('')
-const source = ref<any>(null)
+const source = shallowRef<IntelApi.ContextSource | null>(null)
 const sourceVisible = ref(false)
 interface SourceStatusRow {
   endpoint?: string
@@ -76,6 +80,7 @@ const filteredContextSources = computed(() => contextSources.value
     && (!contextSourceState.value || item.state === contextSourceState.value)
     && (!contextAttemptState.value || item.lastAttempt?.state === contextAttemptState.value)))
 const sourceLocator = ref<{ fixtureId: string; revision: number }>()
+const canBindNews = checkPermi(['caiyi:entity:query']) && checkPermi(['caiyi:entity:update'])
 const canReadFactCorrections = checkPermi(['caiyi:entity:query']) && checkPermi(['caiyi:ops:query'])
 const canEditFactCorrections = checkPermi(['caiyi:entity:update']) && checkPermi(['caiyi:ops:update'])
 const richSourceText = (value: any): string => {
@@ -102,6 +107,7 @@ watch(fixtureId, () => {
   contextRequest++
   contextLoading.value = false
   collectResult.value = undefined
+  newsRevision.value = undefined
   clearContext()
   Object.assign(fixtureVenue, { entityId: '', reason: '', rawRef: '' })
   Object.assign(venueArticle, { url: '', reason: '', rawRef: '' })
@@ -130,7 +136,9 @@ const readContext = async (revision?: number, action?: ContextAction) => {
     }
     const data = await IntelApi.getContext(id, revision)
     if (!current()) return
-    if (data.fixtureId !== id) throw new Error('比赛情报与查询对象不一致')
+    if (data.fixtureId !== id || (revision != null && (data.records?.length !== 1 || data.records[0].revision !== revision))) {
+      throw new Error('比赛情报与查询对象或版本不一致')
+    }
     context.value = data
   } catch {
     if (current()) {
@@ -164,10 +172,34 @@ const bindArticle = () => {
     })
   })
 }
+const bindNews = (input: IntelApi.FootballArticleBinding, entityRef: string) => {
+  if (!canBindNews || input.fixtureId !== fixtureId.value) return
+  return readContext(undefined, {
+    label: `新闻关联（${input.alias} · 来源编号 ${input.sourcePlayerId}）`,
+    submit: async id => {
+      const request = contextRequest
+      const result = await IntelApi.bindFootballArticle(input)
+      const player = result.playerAssociations?.[0]
+      if (result.ok !== true || !Number.isSafeInteger(result.revision) || result.revision <= 0
+        || result.playerAssociations?.length !== 1 || player?.entityRef !== entityRef
+        || player.sourcePlayerId !== input.sourcePlayerId || player.sourceName !== input.alias) {
+        throw new Error('未能核实新闻关联回执')
+      }
+      if (request === contextRequest && id === fixtureId.value) newsRevision.value = result.revision
+      return result
+    }
+  })
+}
 const openSource = async (revision: number) => {
   const id = context.value.fixtureId
   const request = ++sourceRequest
-  const data = await IntelApi.getContextSource(id, revision)
+  let data: IntelApi.ContextSource
+  try {
+    data = await IntelApi.getContextSource(id, revision)
+  } catch {
+    if (request === sourceRequest && id === fixtureId.value) message.error('固定版本原文读取失败，请重试。')
+    return
+  }
   if (request !== sourceRequest || id !== fixtureId.value) return
   if (data.fixtureId !== id || data.revision !== revision) {
     return message.error('原文与当前比赛或版本不一致，请重新读取情报。')
@@ -317,6 +349,15 @@ onMounted(async () => {
           <el-form-item label="报道原件"><el-input v-model="venueArticle.rawRef" placeholder="可选，重新解析已保存的原件" /></el-form-item>
           <el-form-item><el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="bindArticle">取得并关联球场报道</el-button></el-form-item>
         </el-form>
+        <NewsArticleBinding
+          v-if="canBindNews && fixtureId"
+          :key="`${fixtureId}-${newsRevision}`"
+          :fixture-id="fixtureId"
+          :history="contextHistory"
+          :lineups="lineups"
+          :disabled="contextLoading || !context"
+          @bind="bindNews"
+        />
         <div v-if="context" class="mt-10px">
           <div>比赛 {{ context.fixtureId }}</div>
           <template v-if="contextRevision == null && context.sources?.length">
@@ -365,6 +406,12 @@ onMounted(async () => {
               >
             </template>
             <div v-if="record.document?.publishedAt" class="mb-10px">来源发布：{{ sourceTime(record.document.publishedAt) }}（北京时间）</div>
+            <div v-if="record.lineupBinding?.association && record.playerAssociations?.length" class="mb-10px">
+              阵容第 {{ record.lineupBinding.revision }} 版 · {{ record.lineupBinding.association.sourceName }}
+              （来源编号 {{ record.lineupBinding.association.sourcePlayerId }}） · 报道姓名 {{ record.playerAssociations[0].sourceName }}
+              <span v-if="record.document?.reprintOfRevision"> · 转载自第 {{ record.document.reprintOfRevision }} 版</span>
+              <div>关联依据：{{ record.lineupBinding.reason }}</div>
+            </div>
             <el-table :data="record.evidence">
               <el-table-column label="内容" prop="label" width="180" />
               <el-table-column label="原文值"
@@ -396,10 +443,11 @@ onMounted(async () => {
         <div v-if="source?.document?.publishedAt">来源发布：{{ sourceTime(source.document.publishedAt) }}（北京时间）</div>
         <div v-if="source">来源地址：{{ source.document?.canonicalUrl || source.document?.url }}</div>
         <FactCorrections
-          v-if="sourceVisible && sourceLocator && canReadFactCorrections && source?.digestVerified && source?.document?.id != null"
+          v-if="sourceVisible && sourceLocator && canReadFactCorrections && source?.digestVerified === true && source?.document?.id && source.document.revision"
           :key="JSON.stringify([sourceLocator.fixtureId, sourceLocator.revision, source.document.id])"
           :fixture-id="sourceLocator.fixtureId" :revision="sourceLocator.revision"
           :document-id="String(source.document.id)" :evidence="source.normalizedEvidence || []"
+          :associations="source.entityAssociations || []" :lineups="lineups"
           :can-edit="canEditFactCorrections"
         />
         <el-scrollbar max-height="600px">

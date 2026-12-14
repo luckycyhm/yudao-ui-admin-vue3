@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { beijingTime } from '../beijingTime'
+import InjuryConfirmation from './InjuryConfirmation.vue'
 
 const props = defineProps<{
   fixtureId: string
   revision: number
   documentId: string
   canEdit: boolean
-  evidence: { sourceSpan: string; label: string; value: unknown }[]
+  evidence: IntelApi.SourceEvidence[]
+  associations: NonNullable<IntelApi.ContextSource['entityAssociations']>
+  lineups: IntelApi.ContextRevision[]
 }>()
 const span = shallowRef<string>()
 const history = shallowRef<IntelApi.FactRevision[]>([])
@@ -17,30 +21,51 @@ const value = shallowRef('')
 const reason = shallowRef('')
 const loading = shallowRef(false)
 const ready = shallowRef(false)
+const error = shallowRef('')
+const confirming = shallowRef(false)
+const confirmation = shallowRef<IntelApi.FactConfirmationInput>()
+let active = true
+onBeforeUnmount(() => { active = false })
 const message = useMessage()
 const facts = computed(() => props.evidence.filter(
   (fact) => props.evidence.filter((item) => item.sourceSpan === fact.sourceSpan).length === 1
 ))
 const selected = computed(() => facts.value.find((item) => item.sourceSpan === span.value))
+const injurySide = computed(() => {
+  const fact = selected.value
+  if (fact?.confirmationState !== 'SOURCE_INJURY_LISTING') return
+  const teams = props.associations.filter(team => team.evidenceId === fact.id
+    && team.evidenceRevision === fact.revision && team.entityRef && ['home', 'away'].includes(team.side))
+  return teams.length === 1 ? teams[0].side : undefined
+})
 const locator = computed<IntelApi.FactLocator | undefined>(() => selected.value && ({
   fixtureId: props.fixtureId, revision: props.revision, documentId: props.documentId, sourceSpan: selected.value.sourceSpan
 }))
 const show = (input: unknown) => JSON.stringify(input, null, 2) ?? ''
 
-async function load(reset = false) {
+function selectConfirmation(input?: IntelApi.FactConfirmationInput) {
+  confirmation.value = input
+  reason.value = ''
+}
+
+async function load(reset = false, saved = false) {
   const key = locator.value
   if (!key) return
+  error.value = ''
   if (reset) {
     page.value = 1
     reason.value = ''
+    confirming.value = false
+    confirmation.value = undefined
+    ready.value = false
   }
-  if (reset) ready.value = false
   loading.value = true
   try {
     const [versions, affected] = await Promise.all([
       reset ? IntelApi.factHistory(key) : Promise.resolve(undefined),
       IntelApi.factReports({ ...key, pageNo: page.value })
     ])
+    if (!active || key !== locator.value) return
     reports.value = affected.list
     total.value = affected.total
     if (versions) {
@@ -48,6 +73,32 @@ async function load(reset = false) {
       value.value = show(versions.length ? versions[0].corrected_value : selected.value?.value)
       ready.value = true
     }
+  } catch {
+    if (!active || key !== locator.value) return
+    reports.value = []
+    error.value = saved ? '更正已保存，历史与受影响报告刷新失败，请重新读取。'
+      : reset ? '更正历史或受影响报告读取失败，请重新读取。' : '受影响报告读取失败，请重新读取。'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function earlierHistory() {
+  const key = locator.value
+  const oldest = history.value.at(-1)
+  if (!key || loading.value || !oldest || oldest.version <= 1) return
+  loading.value = true
+  error.value = ''
+  try {
+    const versions = await IntelApi.factHistory({ ...key, pageNo: history.value.length / 20 + 1 })
+    if (!active || key !== locator.value) return
+    if (versions[0]?.version !== oldest.version - 1) {
+      error.value = '更正历史已变化，请重新读取。'
+      return
+    }
+    history.value = [...history.value, ...versions]
+  } catch {
+    error.value = '更早的更正历史读取失败，请重试。'
   } finally {
     loading.value = false
   }
@@ -55,20 +106,37 @@ async function load(reset = false) {
 
 async function save() {
   const key = locator.value
-  if (!key || !props.canEdit || loading.value || !ready.value) return
-  let correctedValue: unknown
-  try {
-    correctedValue = JSON.parse(value.value)
-  } catch {
-    message.error('更正值须为有效 JSON')
-    return
+  if (!key || !props.canEdit || loading.value || !ready.value || !reason.value.trim()) return
+  let edit: IntelApi.FactEdit
+  if (confirming.value) {
+    if (!injurySide.value || !confirmation.value) return
+    edit = { confirmation: confirmation.value }
+  } else {
+    try {
+      edit = { correctedValue: JSON.parse(value.value) }
+    } catch {
+      message.error('更正值须为有效 JSON')
+      return
+    }
   }
   loading.value = true
+  error.value = ''
   try {
-    await IntelApi.correctFact({ ...key, expectedVersion: history.value[0]?.version ?? 0,
-      correctedValue, reason: reason.value.trim() })
+    const expectedVersion = history.value[0]?.version ?? 0
+    const result = await IntelApi.correctFact({ ...key, expectedVersion, ...edit, reason: reason.value.trim() })
+    if (!active || key !== locator.value) return
+    if (result.version !== expectedVersion + 1) throw new Error('更正版本不一致')
+    const saved = result.confirmation
+    const input = edit.confirmation
+    if (input && (saved?.source.fixtureId !== key.fixtureId || saved.source.contextRevision !== input.revision
+      || saved.source.documentId !== input.documentId || saved.source.sourceSpan !== input.sourceSpan
+      || saved.previousPlayerId !== input.previousPlayerId || saved.confirmedPlayerId !== input.confirmedPlayerId)) {
+      throw new Error('确认名单与提交的原件或球员不一致')
+    }
     message.success('事实更正已保存')
-    await load(true)
+    await load(true, true)
+  } catch {
+    if (active && key === locator.value) error.value = '未能确认更正是否保存，请重新读取并核对版本后再提交。'
   } finally {
     loading.value = false
   }
@@ -79,10 +147,12 @@ async function save() {
   <section v-if="facts.length" class="mb-4">
     <h3>固定事实更正</h3>
     <el-select v-model="span" :disabled="loading" placeholder="选择证据片段" @change="load(true)">
-      <el-option v-for="fact in facts" :key="fact.sourceSpan" :value="fact.sourceSpan"
+      <el-option
+        v-for="fact in facts" :key="fact.sourceSpan" :value="fact.sourceSpan"
         :label="fact.label + ' · ' + fact.sourceSpan" />
     </el-select>
     <el-button v-if="selected" :disabled="loading" @click="load(true)">重新读取</el-button>
+    <el-alert v-if="error" :title="error" type="error" :closable="false" />
     <div v-if="selected && ready" v-loading="loading">
       <p>原件值</p>
       <pre class="whitespace-pre-wrap">{{ show(selected.value) }}</pre>
@@ -90,12 +160,41 @@ async function save() {
         <el-table-column prop="version" label="版本" width="70" />
         <el-table-column label="更正前"><template #default="{ row }">{{ show(row.previous_value) }}</template></el-table-column>
         <el-table-column label="更正后"><template #default="{ row }">{{ show(row.corrected_value) }}</template></el-table-column>
+        <el-table-column label="确认名单与来源" min-width="245">
+          <template #default="{ row }">
+            <template v-if="row.confirmation">
+              {{ row.confirmation.side === 'home' ? '主队' : '客队' }} {{ row.confirmation.shirtNumber }} 号
+              {{ row.confirmation.playerName }} · {{ row.confirmation.substitute ? '替补' : '首发' }}
+              <div>原伤停编号 {{ row.confirmation.previousPlayerId }} · 名单编号 {{ row.confirmation.confirmedPlayerId }}</div>
+              <div>原伤停更新时间（原值）{{ row.confirmation.previousSourceUpdatedAt ?? '—' }}</div>
+              <div>{{ row.confirmation.source.sourceKey }} · 第 {{ row.confirmation.source.contextRevision }} 版</div>
+              <div>原件 {{ row.confirmation.source.documentId }} · {{ row.confirmation.source.sourceSpan }}</div>
+              <div>采集（北京时间）{{ beijingTime(row.confirmation.source.collectedAt) }}</div>
+              <div>发布（北京时间）{{ beijingTime(row.confirmation.source.publishedAt) }}</div>
+            </template>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="reason" label="理由" />
       </el-table>
+      <el-button
+        v-if="history.length && history[history.length - 1].version > 1"
+        :disabled="loading" @click="earlierHistory">查看更多更正</el-button>
       <template v-if="canEdit">
-        <el-input v-model="value" type="textarea" aria-label="更正值（JSON）" placeholder="更正值（JSON）" />
-        <el-input v-model="reason" maxlength="128" aria-label="更正理由" placeholder="更正理由" />
-        <el-button type="primary" :disabled="loading || !reason.trim()" @click="save">保存更正</el-button>
+        <el-checkbox
+          v-if="injurySide" v-model="confirming" :disabled="loading"
+          @change="selectConfirmation()">引用同场确认名单</el-checkbox>
+        <InjuryConfirmation
+          v-if="confirming && injurySide"
+          :fixture-id="fixtureId" :document-id="documentId" :injury="selected"
+          :side="injurySide" :lineups="lineups" :disabled="loading"
+          @change="selectConfirmation"
+        />
+        <el-input v-else v-model="value" :disabled="loading" type="textarea" aria-label="更正值（JSON）" placeholder="更正值（JSON）" />
+        <el-input v-model="reason" :disabled="loading || (confirming && !confirmation)" maxlength="128" aria-label="更正理由" placeholder="更正理由" />
+        <el-button type="primary" :disabled="loading || !reason.trim() || (confirming && !confirmation)" @click="save">
+          {{ confirming ? '保存名单确认' : '保存更正' }}
+        </el-button>
       </template>
       <h4>受影响报告（{{ total }}）</h4>
       <el-table v-if="total" :data="reports">
@@ -103,7 +202,8 @@ async function save() {
         <el-table-column prop="version" label="固定版本" />
         <el-table-column label="当前版本"><template #default="{ row }">{{ row.current ? '是' : '否' }}</template></el-table-column>
       </el-table>
-      <el-pagination v-if="total > 20" v-model:current-page="page" :page-size="20" :total="total"
+      <el-pagination
+        v-if="total > 20" v-model:current-page="page" :page-size="20" :total="total"
         :disabled="loading" layout="prev, pager, next" @current-change="load()" />
     </div>
   </section>
