@@ -8,7 +8,7 @@ const notices = ref<IntelApi.ReportNotice[]>([])
 const runTotal = ref(0)
 const noticeTotal = ref(0)
 const runQuery = reactive({ pageNo: 1, pageSize: 20, state: undefined as number | undefined })
-const noticeQuery = reactive({ pageNo: 1, pageSize: 20, ownerId: '', reportId: '' })
+const noticeQuery = reactive({ pageNo: 1, pageSize: 20, ownerId: '', reportId: '', eventKind: '' as '' | IntelApi.ReportNotice['eventKind'] })
 const loading = ref(false)
 const error = ref('')
 const selectedRun = ref<IntelApi.ReportCheckRun>()
@@ -23,8 +23,12 @@ const detailError = ref('')
 const noticeNames: Record<IntelApi.ReportNotice['eventKind'], string> = {
   REPORT_VERSION: '新版报告已生成',
   EVIDENCE_CHANGE: '资料变化',
-  FACT_CORRECTION: '事实更正'
+  FACT_CORRECTION: '事实更正',
+  REPORT_WITHDRAWN: '平台报告停发'
 }
+const noticeEvents = (Object.entries(noticeNames) as [IntelApi.ReportNotice['eventKind'], string][]).map(
+  ([value, label]) => ({ value, label })
+)
 const eventLabel = (row: IntelApi.ReportNotice) => noticeNames[row.eventKind]
 const canRetry = checkPermi(['caiyi:ops:update'])
 const states: Record<number, string> = { 0: '运行中', 1: '成功', 2: '失败' }
@@ -40,7 +44,7 @@ const loadRuns = async () => {
   runTotal.value = result.total
 }
 const loadNotices = async () => {
-  const result = await IntelApi.getReportNotices(noticeQuery)
+  const result = await IntelApi.getReportNotices({ ...noticeQuery, eventKind: noticeQuery.eventKind || undefined })
   notices.value = result.list
   noticeTotal.value = result.total
 }
@@ -184,6 +188,13 @@ onMounted(refresh)
       ><el-form-item label="会员"><el-input v-model="noticeQuery.ownerId" clearable /></el-form-item
       ><el-form-item label="报告"
         ><el-input v-model="noticeQuery.reportId" clearable /></el-form-item
+      ><el-form-item label="事件"
+        ><el-select v-model="noticeQuery.eventKind" style="width: 180px"
+          ><el-option label="全部事件" value="" /><el-option
+            v-for="option in noticeEvents"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value" /></el-select></el-form-item
       ><el-form-item><el-button native-type="submit">查询</el-button></el-form-item></el-form
     >
     <el-table :data="notices"

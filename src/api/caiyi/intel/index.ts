@@ -211,7 +211,7 @@ export interface ReportNotice {
   reportId: string
   reportVersion: number
   checkId: string | null
-  eventKind: 'EVIDENCE_CHANGE' | 'REPORT_VERSION' | 'FACT_CORRECTION'
+  eventKind: 'EVIDENCE_CHANGE' | 'REPORT_VERSION' | 'FACT_CORRECTION' | 'REPORT_WITHDRAWN'
   sourceTaskId: string | null
   eventId: string
   fixtureId: string
@@ -255,6 +255,7 @@ export const getReportNotices = (params: {
   pageSize: number
   ownerId?: string
   reportId?: string
+  eventKind?: ReportNotice['eventKind']
 }): Promise<{ list: ReportNotice[]; total: number }> =>
   request.get({ url: '/caiyi/intel/notifications/page', params })
 export const getReportNotice = (id: string): Promise<ReportNotice> =>
