@@ -162,14 +162,8 @@ const readCostText = (row: ReadCostRow, reads: number) => {
   if (row.unknownCount > 0 || row.reservedCount > 0) return '未核'
   return '—'
 }
-const legacyCost = (value: CostNumber) => (value == null ? '未回报' : fmtMoney(value))
-const legacyTokens = (value: number | null) =>
+const activityTokens = (value: number | null) =>
   value == null ? '未回报' : value.toLocaleString('zh-CN')
-const legacyNote = computed(() => {
-  const legacy = summary.value?.legacyModelDailyUsage
-  if (!legacy) return ''
-  return legacy.costCurrencyRecorded ? '' : '未记录币种'
-})
 
 const matchCostText = (row: MatchCostRow) => {
   if (row.costPerMatch != null) return fmtMoney(row.costPerMatch)
@@ -1651,54 +1645,42 @@ onMounted(() => {
           </div>
         </section>
 
-        <section aria-label="早期每日模型用量" class="cost-section">
-          <h4>早期每日模型用量（独立统计）</h4>
+        <section aria-label="模型调用技术指标" class="cost-section">
+          <h4>模型调用技术指标</h4>
           <p class="cost-note">
-            按北京时间日汇总，缺少币种、费用路径、供应商与期次，费用为供应方回报原值；未回报保持未知，不按零处理，也不与上方费用台账相加。
+            按北京时间日汇总请求量、复用、响应、回执覆盖与异常；可证 Token 仅统计供应方明确返回的用量回执，未回报保持未知，不按零处理。本板块不计费用，费用仅按上方研究费用台账查看，未决不按零计。
           </p>
           <dl class="metric-grid compact">
             <div>
               <dt>发起调用</dt>
-              <dd>{{ fmtCount(summary.legacyModelDailyUsage.totals.startedCalls) }}</dd>
+              <dd>{{ fmtCount(summary.modelActivity.totals.startedCalls) }}</dd>
               <span>含失败调用</span>
             </div>
             <div>
               <dt>复用响应</dt>
-              <dd>{{ fmtCount(summary.legacyModelDailyUsage.totals.reusedResponses) }}</dd>
-              <span>不计入发起调用与费用</span>
+              <dd>{{ fmtCount(summary.modelActivity.totals.reusedResponses) }}</dd>
+              <span>不计入发起调用</span>
             </div>
             <div>
               <dt>收到响应</dt>
-              <dd>{{ fmtCount(summary.legacyModelDailyUsage.totals.httpResponses) }}</dd>
+              <dd>{{ fmtCount(summary.modelActivity.totals.httpResponses) }}</dd>
               <span>
-                非成功响应 {{ fmtCount(summary.legacyModelDailyUsage.totals.httpErrors) }} 次 · 传输失败
-                {{ fmtCount(summary.legacyModelDailyUsage.totals.transportFailures) }} 次
+                非成功响应 {{ fmtCount(summary.modelActivity.totals.httpErrors) }} 次 · 传输失败
+                {{ fmtCount(summary.modelActivity.totals.transportFailures) }} 次
               </span>
             </div>
             <div>
-              <dt>用量回执（Token）</dt>
-              <dd>{{ legacyTokens(summary.legacyModelDailyUsage.totals.totalTokens) }}</dd>
-              <span>有用量回执 {{ fmtCount(summary.legacyModelDailyUsage.totals.tokenReports) }} 次</span>
-            </div>
-            <div>
-              <dt>回报费用合计</dt>
-              <dd>{{ legacyCost(summary.legacyModelDailyUsage.totals.reportedCost) }}</dd>
+              <dt>用量回执覆盖与可证 Token</dt>
+              <dd>{{ activityTokens(summary.modelActivity.totals.totalTokens) }}</dd>
               <span>
-                有费用回执 {{ fmtCount(summary.legacyModelDailyUsage.totals.costReports) }} 次
-                <template v-if="legacyNote"> · {{ legacyNote }}</template>
+                有用量回执 {{ fmtCount(summary.modelActivity.totals.tokenReports) }} 次 / 收到响应
+                {{ fmtCount(summary.modelActivity.totals.httpResponses) }} 次
               </span>
             </div>
           </dl>
-          <p
-            v-if="summary.legacyModelDailyUsage.totals.responsesWithoutCostReport > 0"
-            class="cost-warn"
-          >
-            有 {{ fmtCount(summary.legacyModelDailyUsage.totals.responsesWithoutCostReport) }}
-            次响应没有费用回执，对应费用未知。
-          </p>
           <el-table
-            v-if="summary.legacyModelDailyUsage.days.length"
-            :data="summary.legacyModelDailyUsage.days"
+            v-if="summary.modelActivity.days.length"
+            :data="summary.modelActivity.days"
             size="small"
             border
             max-height="360"
@@ -1719,25 +1701,22 @@ onMounted(() => {
             <el-table-column label="异常响应" min-width="110" align="right">
               <template #default="{ row }">
                 {{ fmtCount(row.httpErrors + row.transportFailures) }}
+                <span class="cell-sub">
+                  非成功 {{ fmtCount(row.httpErrors) }} · 传输失败 {{ fmtCount(row.transportFailures) }}
+                </span>
               </template>
             </el-table-column>
-            <el-table-column label="Token 回执" min-width="110" align="right">
+            <el-table-column label="用量回执覆盖" min-width="125" align="right">
               <template #default="{ row }">
-                <span class="cell-amount">{{ legacyTokens(row.totalTokens) }}</span>
-                <span class="cell-sub">{{ fmtCount(row.tokenReports) }} 次</span>
+                <span class="cell-amount">{{ fmtCount(row.tokenReports) }} 次</span>
+                <span class="cell-sub">收到响应 {{ fmtCount(row.httpResponses) }} 次</span>
               </template>
             </el-table-column>
-            <el-table-column label="回报费用" min-width="115" align="right">
-              <template #default="{ row }">
-                <span class="cell-amount">{{ legacyCost(row.reportedCost) }}</span>
-                <span class="cell-sub">{{ fmtCount(row.costReports) }} 次</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="无费用回执响应" min-width="120" align="right">
-              <template #default="{ row }">{{ fmtCount(row.responsesWithoutCostReport) }}</template>
+            <el-table-column label="可证 Token" min-width="115" align="right">
+              <template #default="{ row }">{{ activityTokens(row.totalTokens) }}</template>
             </el-table-column>
           </el-table>
-          <p v-else class="cost-empty">统计区间内暂无每日模型用量记录（无增量）。</p>
+          <p v-else class="cost-empty">统计区间内暂无模型调用技术指标记录（无增量）。</p>
         </section>
 
         <section v-hasPermi="['caiyi:ops:query']" aria-label="公开研究增量汇总" class="cost-section">
@@ -2047,7 +2026,7 @@ onMounted(() => {
             <li>日、月与个人回答交付时间均按北京时间统计；统计区间为闭区间，最多 366 天。</li>
             <li>待核金额表示结果不明时保留的原预留占用，不代表已确认成本；已释放记录不计入成本。</li>
             <li>账单价差按账单金额减已结算金额单列；每次成本与每千阅读成本仅按已结算金额计算。</li>
-            <li>复用响应不重复计费；早期每日模型用量与当前费用台账分列，避免重复计价。</li>
+            <li>复用响应不重复计费；模型调用技术指标与费用台账分开统计，费用仅按研究费用台账查看，未决不按零计。</li>
           </ul>
         </section>
 

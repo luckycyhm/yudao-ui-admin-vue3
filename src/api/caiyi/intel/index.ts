@@ -382,8 +382,6 @@ export type ModelDailyUsage = { available: false } | {
   transportFailures: number
   tokenReports: number
   tokens: number | null
-  costReports: number
-  reportedCost: string | null
 }
 
 export interface ModelStatus {

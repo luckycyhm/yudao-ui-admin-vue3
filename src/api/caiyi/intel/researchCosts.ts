@@ -77,7 +77,7 @@ export interface ReadCostRow {
   noIncrement: boolean
 }
 
-export interface LegacyDailyRow {
+export interface ModelActivityDay {
   day: string
   startedCalls: number
   reusedResponses: number
@@ -86,12 +86,9 @@ export interface LegacyDailyRow {
   transportFailures: number
   tokenReports: number
   totalTokens: number | null
-  costReports: number
-  reportedCost: CostNumber
-  responsesWithoutCostReport: number
 }
 
-export interface LegacyTotals {
+export interface ModelActivityTotals {
   startedCalls: number
   reusedResponses: number
   httpResponses: number
@@ -99,9 +96,6 @@ export interface LegacyTotals {
   transportFailures: number
   tokenReports: number
   totalTokens: number | null
-  costReports: number
-  reportedCost: CostNumber
-  responsesWithoutCostReport: number
 }
 
 export type MatchCostState = 'COMPLETE' | 'INCOMPLETE' | 'NO_MATCH' | 'NO_INCREMENT'
@@ -227,15 +221,12 @@ export interface ResearchCostSummary {
     noIncrement: boolean
     note: string
   }
-  legacyModelDailyUsage: {
+  modelActivity: {
     source: string
     available: boolean
-    currency: string | null
-    costCurrencyRecorded: boolean
-    pathProviderBreakdown: boolean
     note: string
-    days: LegacyDailyRow[]
-    totals: LegacyTotals
+    days: ModelActivityDay[]
+    totals: ModelActivityTotals
   }
   notes: string[]
   gaps: string[]

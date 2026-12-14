@@ -50,14 +50,14 @@ onMounted(() => refresh())
 </script>
 
 <template>
-  <section aria-label="模型用量与费用" :aria-busy="loading">
+  <section aria-label="模型用量与任务" :aria-busy="loading">
     <header>
       <h3>全站模型用量</h3>
       <span v-if="readAt">上次读取 {{ readAt }}（北京时间）</span>
       <el-button :loading="loading" @click="refresh(true)">刷新状态</el-button>
     </header>
     <p v-if="failed" class="warn" role="alert">
-      刷新失败。{{ model ? '以下是上次读取的记录，当前可用次数和费用尚未确认。' : '暂时无法核对配置和用量，请重试。' }}
+      刷新失败。{{ model ? '以下是上次读取的记录，当前可用次数和用量尚未确认。' : '暂时无法核对配置和用量，请重试。' }}
     </p>
     <template v-if="model">
       <div class="identity">
@@ -84,16 +84,11 @@ onMounted(() => refresh())
           <div>
             <dt>用量回执（Token）</dt>
             <dd>{{ daily.tokens === null ? '未回报' : count(daily.tokens) }}</dd>
-            <span>有用量回执 {{ count(daily.tokenReports) }} 次</span>
-          </div>
-          <div>
-            <dt>回报费用合计</dt>
-            <dd>{{ daily.reportedCost ?? '未回报' }}</dd>
-            <span>有费用回执 {{ count(daily.costReports) }} 次<span v-if="daily.costReports < daily.started"> · 部分费用未知</span></span>
+            <span>有用量回执 {{ count(daily.tokenReports) }} / 响应 {{ count(daily.responses) }} 次</span>
           </div>
         </dl>
         <p v-if="outstanding > 0" class="warn">{{ count(outstanding) }} 次已占用，仍在执行或未确认结果。请先核对任务记录再决定是否重试。</p>
-        <p>外发按发起日计数，失败也占次数。费用仅汇总已回报的原值，未回报部分金额未知，不含订阅费。请以账单为准。</p>
+        <p>外发按发起日计数，失败也占次数。用量回执仅统计供应方明确返回的 Token，未回报部分保持未知，不按零计；费用按研究费用台账核对。</p>
       </template>
       <details>
         <summary>查看服务入口与调用限制</summary>
