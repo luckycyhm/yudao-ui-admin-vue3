@@ -1,0 +1,744 @@
+<script setup lang="ts">
+import * as PublishingApi from '@/api/caiyi/intel/publishing'
+import type { DailyEditorialMove, DailyPreview, MatchAccess, MatchPhase, MatchPreview } from '@/api/caiyi/intel/publishing'
+import { checkPermi } from '@/utils/permission'
+import { beijingTime as time } from '../beijingTime'
+
+const message = useMessage()
+const canPreview = checkPermi(['caiyi:ops:query'])
+const canManage = checkPermi(['caiyi:ops:update'])
+const activeTab = ref<'daily' | 'match'>('daily')
+
+const labels: Record<string, string> = {
+  OBSERVING: '观察中', READY: '就绪', BLOCKED: '受阻', PUBLISHED: '满足发布条件',
+  NO_SALES: '当日无销售场次', LIST_UNAVAILABLE: '销售清单不可用', WITHDRAWN: '已撤回',
+  SELECTED: '入选', OBSERVE: '观察', REJECTED: '未纳入',
+  REJECTED_IDENTITY_NOT_VERIFIED: '销售身份尚未核实',
+  REJECTED_MATCH_NOT_BOUND: '尚未绑定到已核准比赛',
+  REJECTED_NOT_ON_SALE: '当前售态不在售或待确认',
+  REJECTED_MISSING_KICKOFF: '开球时间待核',
+  REJECTED_ALREADY_STARTED: '已开赛，不再纳入本期',
+  REJECTED_NO_PUBLICATION_RIGHT: '单场内容暂未获展示许可或已更正撤回',
+  OBSERVE_REPORT_PENDING: '单场情报尚未就绪',
+  OBSERVE_REPORT_NOT_REVIEWABLE: '单场版本缺少固定标识',
+  OBSERVE_REPORT_NOT_APPROVED: '单场情报尚未审核通过',
+  OBSERVE_REPORT_AFTER_CUTOFF: '单场冻结时间晚于本期截止',
+  OBSERVE_INSUFFICIENT_FACTS: '支持事实不足',
+  OBSERVE_COUNTER_EVIDENCE_MISSING: '反证核查尚未完成',
+  OBSERVE_EDITORIAL_FIELDS_MISSING: '标题、关注理由或前瞻待补齐',
+  OBSERVE_DUPLICATE_MATCH: '同场已有主条目',
+  OBSERVE_OUTSIDE_EDITION_CAP: '本期排序未进入精选',
+  SELECTED_SUBSTANTIVE_CHANGE: '实质变化优先',
+  SELECTED_INDEPENDENT_DISAGREEMENT: '独立分歧优先',
+  SELECTED_UPCOMING_CHECKPOINT: '临近节点优先',
+  SELECTED_ELIGIBLE: '符合基本条件',
+  SUBSTANTIVE_CHANGE: '实质变化', INDEPENDENT_DISAGREEMENT: '独立分歧',
+  UPCOMING_CHECKPOINT: '临近节点', ELIGIBLE_ONLY: '仅合规',
+  COMPETITION_DIVERSITY: '赛事多样性', KICKOFF_ASC: '开球升序',
+  OFFICIAL_NUMBER_ASC: '官方编号升序', EDITORIAL_REORDER: '编辑调序',
+  ON_SALE: '在售', UNCONFIRMED: '待确认', VERIFIED: '已核准', MATCHED: '清单一致',
+  OPEN: '公开全文', SUMMARY: '仅摘要', PREMATCH: '赛前', REVIEW: '赛后复盘',
+  EVIDENCE: '证据', LINEUP: '阵容', SCHEDULE: '赛程', STATUS: '状态'
+}
+const label = (key?: string | null) => (key == null ? '—' : labels[key] || key)
+const labelList = (keys?: string[] | null) => (keys || []).map(k => label(k)).join('、') || '—'
+
+const dailyDay = ref(time(Date.now()).slice(0, 10))
+const dailyMoves = ref<DailyEditorialMove[]>([])
+const dailyPreview = shallowRef<DailyPreview | null>(null)
+const dailyReason = ref('')
+const dailyError = ref('')
+const dailyOutcome = ref('')
+const dailyPreviewing = ref(false)
+const dailySubmitting = ref(false)
+let dailySerial = 0
+
+function clearDailyPreview() {
+  dailySerial++
+  dailyPreview.value = null
+  dailyError.value = ''
+  dailyOutcome.value = ''
+  dailyPreviewing.value = false
+}
+watch(dailyDay, clearDailyPreview)
+watch(dailyMoves, clearDailyPreview, { deep: true })
+function addMove() {
+  if (dailySubmitting.value) return
+  dailyMoves.value.push({ salesIdentityId: '', newPosition: dailyMoves.value.length + 1, reason: '' })
+}
+function removeMove(index: number) {
+  if (dailySubmitting.value) return
+  dailyMoves.value.splice(index, 1)
+}
+function buildDailyMoves(): DailyEditorialMove[] | null {
+  const moves: DailyEditorialMove[] = []
+  const seen = new Set<string>()
+  for (const move of dailyMoves.value) {
+    const salesIdentityId = move.salesIdentityId.trim()
+    const reason = move.reason.trim()
+    if (!salesIdentityId) {
+      message.error('请填写调序的销售身份')
+      return null
+    }
+    if (!Number.isInteger(move.newPosition) || move.newPosition < 1) {
+      message.error('调序位置须为正整数')
+      return null
+    }
+    if (!reason) {
+      message.error('调序必须说明理由')
+      return null
+    }
+    if (seen.has(salesIdentityId)) {
+      message.error('同一销售身份不能重复调序')
+      return null
+    }
+    seen.add(salesIdentityId)
+    moves.push({ salesIdentityId, newPosition: move.newPosition, reason })
+  }
+  return moves
+}
+function buildDailyInput() {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dailyDay.value)) {
+    message.error('请选择销售日')
+    return
+  }
+  const editorialMoves = buildDailyMoves()
+  if (!editorialMoves) return
+  return { businessDate: dailyDay.value, editorialMoves }
+}
+async function previewDaily() {
+  if (dailyPreviewing.value || dailySubmitting.value || !canPreview) return
+  const input = buildDailyInput()
+  if (!input) return
+  const serial = ++dailySerial
+  dailyPreviewing.value = true
+  dailyError.value = ''
+  dailyOutcome.value = ''
+  try {
+    const result = await PublishingApi.previewDaily(input)
+    if (serial !== dailySerial) return
+    if (result.businessDate !== input.businessDate) {
+      dailyPreview.value = null
+      dailyError.value = '预览销售日与原请求不一致，请重新读取'
+      return
+    }
+    dailyPreview.value = result
+  } catch {
+    if (serial !== dailySerial) return
+    dailyPreview.value = null
+    dailyError.value = '预览失败，已保留当前输入，请核对后重试'
+  } finally {
+    if (serial === dailySerial) dailyPreviewing.value = false
+  }
+}
+async function publishDaily() {
+  if (dailySubmitting.value || !canManage) return
+  const preview = dailyPreview.value
+  if (!preview) {
+    message.error('请先预览当日情报')
+    return
+  }
+  const input = buildDailyInput()
+  if (!input) return
+  const signature = preview.signature
+  if (!preview.publishable || !signature) {
+    message.warning('当前预览未达到发布条件，请按预览原因补齐后重新预览')
+    return
+  }
+  const reason = dailyReason.value.trim()
+  if (!reason) {
+    message.error('请填写发布理由')
+    return
+  }
+  const serial = dailySerial
+  dailySubmitting.value = true
+  dailyError.value = ''
+  try {
+    const consent = await ElMessageBox.confirm(
+      `确认发布 ${preview.businessDate} 每日情报（基版 ${preview.baseRevision}，入选 ${preview.items.length} 项，调序 ${preview.editorialChanges.length} 项，截止 ${time(preview.cutoff)}）？发布将冻结本期内容并按新版本公开。理由：${reason}`,
+      '确认发布每日情报',
+      { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' }
+    ).then(() => true, () => false)
+    if (!consent) return
+    if (dailySerial !== serial || dailyPreview.value !== preview || dailyDay.value !== preview.businessDate) {
+      dailyError.value = '预览对象已变化，本次未提交，请重新预览'
+      return
+    }
+    let result: PublishingApi.DailyEditionResult
+    try {
+      result = await PublishingApi.publishDaily({
+        businessDate: preview.businessDate,
+        editorialMoves: input.editorialMoves,
+        baseRevision: preview.baseRevision,
+        signature,
+        reason
+      })
+    } catch {
+      dailyError.value = '发布失败或结果未确认，已保留输入与预览；如提示预览过期或版本冲突，请重新预览后再提交'
+      return
+    }
+    clearDailyPreview()
+    dailyReason.value = ''
+    dailyOutcome.value = `已发布 ${preview.businessDate} · 版本 ${result?.revision ?? result?.currentRevision ?? '—'} · 状态 ${label(result?.state)}`
+    message.success('已发布每日情报')
+  } finally {
+    dailySubmitting.value = false
+  }
+}
+async function withdrawDaily() {
+  if (dailySubmitting.value || !canManage) return
+  const preview = dailyPreview.value
+  if (!preview) {
+    message.error('请先预览当日版本再撤回')
+    return
+  }
+  if (preview.withdrawn) {
+    message.error('当前基版已撤回，不能再次撤回')
+    return
+  }
+  if (!Number.isInteger(preview.baseRevision) || preview.baseRevision < 1) {
+    message.error('当日尚无已发布版本可撤回')
+    return
+  }
+  const reason = dailyReason.value.trim()
+  if (!reason) {
+    message.error('请填写撤回理由')
+    return
+  }
+  const serial = dailySerial
+  dailySubmitting.value = true
+  dailyError.value = ''
+  try {
+    const consent = await ElMessageBox.confirm(
+      `确认撤回 ${preview.businessDate} 每日情报当前版本 ${preview.baseRevision}？撤回将生成新版本并停止公开展示。理由：${reason}`,
+      '确认撤回每日情报',
+      { type: 'warning', confirmButtonText: '确认撤回', cancelButtonText: '取消' }
+    ).then(() => true, () => false)
+    if (!consent) return
+    if (dailySerial !== serial || dailyPreview.value !== preview || dailyDay.value !== preview.businessDate) {
+      dailyError.value = '预览对象已变化，本次未提交，请重新预览'
+      return
+    }
+    let result: PublishingApi.DailyEditionResult
+    try {
+      result = await PublishingApi.withdrawDaily({
+        businessDate: preview.businessDate,
+        baseRevision: preview.baseRevision,
+        reason
+      })
+    } catch {
+      dailyError.value = '撤回失败或结果未确认，已保留输入与预览；如提示版本已更新，请重新预览后再核对'
+      return
+    }
+    clearDailyPreview()
+    dailyReason.value = ''
+    dailyOutcome.value = `已撤回 ${preview.businessDate} · 当前版本 ${result?.currentRevision ?? result?.revision ?? '—'} · 状态 ${label(result?.state)}`
+    message.success('已撤回每日情报')
+  } finally {
+    dailySubmitting.value = false
+  }
+}
+
+const matchFixtureId = ref('')
+const matchPhase = ref<MatchPhase>('PREMATCH')
+const matchAccess = ref<MatchAccess>('OPEN')
+const matchCorrection = ref(false)
+const matchPreview = shallowRef<MatchPreview | null>(null)
+const matchMeta = shallowRef<PublishingApi.MatchPreviewInput | null>(null)
+const matchReason = ref('')
+const matchError = ref('')
+const matchOutcome = ref('')
+const matchPreviewing = ref(false)
+const matchSubmitting = ref(false)
+let matchSerial = 0
+
+function clearMatchPreview() {
+  matchSerial++
+  matchPreview.value = null
+  matchMeta.value = null
+  matchError.value = ''
+  matchOutcome.value = ''
+  matchPreviewing.value = false
+}
+watch([matchFixtureId, matchPhase, matchAccess, matchCorrection], clearMatchPreview)
+function buildMatchInput() {
+  const fixtureId = matchFixtureId.value.trim()
+  if (!fixtureId) {
+    message.error('请填写比赛编号')
+    return
+  }
+  if (matchPhase.value !== 'PREMATCH' && matchPhase.value !== 'REVIEW') {
+    message.error('请选择赛前或赛后阶段')
+    return
+  }
+  if (matchAccess.value !== 'OPEN' && matchAccess.value !== 'SUMMARY') {
+    message.error('请选择公开发布范围')
+    return
+  }
+  return { fixtureId, phase: matchPhase.value, access: matchAccess.value, correction: matchCorrection.value }
+}
+async function loadMatchPreview() {
+  if (matchPreviewing.value || matchSubmitting.value || !canPreview) return
+  const input = buildMatchInput()
+  if (!input) return
+  const serial = ++matchSerial
+  matchPreviewing.value = true
+  matchError.value = ''
+  matchOutcome.value = ''
+  try {
+    const result = await PublishingApi.previewMatch(input)
+    if (serial !== matchSerial) return
+    if (result.fixtureId !== input.fixtureId) {
+      matchPreview.value = null
+      matchMeta.value = null
+      matchError.value = '预览比赛与原请求不一致，请重新读取'
+      return
+    }
+    matchPreview.value = result
+    matchMeta.value = input
+  } catch {
+    if (serial !== matchSerial) return
+    matchPreview.value = null
+    matchMeta.value = null
+    matchError.value = '预览失败，已保留当前输入，请核对后重试'
+  } finally {
+    if (serial === matchSerial) matchPreviewing.value = false
+  }
+}
+async function publishMatch() {
+  if (matchSubmitting.value || !canManage) return
+  const preview = matchPreview.value
+  const meta = matchMeta.value
+  if (!preview || !meta) {
+    message.error('请先预览单场内容')
+    return
+  }
+  const signature = preview.signature
+  if (preview.state !== 'READY' || !preview.publishable || !signature) {
+    message.warning('当前单场预览未达到发布条件，请按预览原因补齐后重新预览')
+    return
+  }
+  const correction = meta.correction
+  if (correction && (preview.withdrawn || preview.baseRevision < 1)) {
+    message.warning('当前基版为初发或已撤回，不能纠错；请取消纠错后重新预览')
+    return
+  }
+  const reason = matchReason.value.trim()
+  if (!reason) {
+    message.error('请填写发布理由')
+    return
+  }
+  if (reason.length > 400) {
+    message.error('单场发布理由最多 400 字')
+    return
+  }
+  const serial = matchSerial
+  matchSubmitting.value = true
+  matchError.value = ''
+  try {
+    const accessText = meta.access === 'OPEN'
+      ? '公开全文'
+      : '仅公开摘要，不公开全文；若该场此前公开全文，本版发布后停用该场此前公开全文'
+    const modeText = correction ? '纠错发布：停用上个版本' : `修订发布（基版 ${preview.baseRevision}）`
+    const consent = await ElMessageBox.confirm(
+      `确认发布 ${preview.fixtureId} ${label(meta.phase)}（${label(meta.access)}）？${accessText}，${modeText}，截止 ${time(preview.cutoff)}。理由：${reason}`,
+      correction ? '确认纠错发布单场内容' : '确认发布单场内容',
+      { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' }
+    ).then(() => true, () => false)
+    if (!consent) return
+    if (matchSerial !== serial || matchPreview.value !== preview || matchMeta.value !== meta) {
+      matchError.value = '预览对象已变化，本次未提交，请重新预览'
+      return
+    }
+    let result: PublishingApi.MatchPublishResult
+    try {
+      result = await PublishingApi.publishMatch({
+        fixtureId: meta.fixtureId,
+        phase: meta.phase,
+        access: meta.access,
+        baseRevision: preview.baseRevision,
+        signature,
+        reason,
+        correction
+      })
+    } catch {
+      matchError.value = '发布失败或结果未确认，已保留输入与预览；如提示预览过期或版本冲突，请重新预览后再提交'
+      return
+    }
+    clearMatchPreview()
+    matchReason.value = ''
+    matchCorrection.value = false
+    matchOutcome.value = `已${correction ? '纠错' : ''}发布 ${preview.fixtureId} · 报告 ${result?.reportId ?? '—'} · 版本 ${result?.version ?? '—'} · 状态 ${label(result?.state)}`
+    message.success(correction ? '已纠错发布单场内容' : '已发布单场内容')
+  } finally {
+    matchSubmitting.value = false
+  }
+}
+async function withdrawMatch() {
+  if (matchSubmitting.value || !canManage) return
+  const preview = matchPreview.value
+  const meta = matchMeta.value
+  if (!preview || !meta) {
+    message.error('请先预览单场内容再撤回')
+    return
+  }
+  if (preview.withdrawn) {
+    message.error('当前基版已撤回，不能再次撤回')
+    return
+  }
+  if (!Number.isInteger(preview.baseRevision) || preview.baseRevision < 1) {
+    message.error('当前比赛尚无已发布版本可撤回')
+    return
+  }
+  const reason = matchReason.value.trim()
+  if (!reason) {
+    message.error('请填写撤回理由')
+    return
+  }
+  if (reason.length > 400) {
+    message.error('单场撤回理由最多 400 字')
+    return
+  }
+  const serial = matchSerial
+  matchSubmitting.value = true
+  matchError.value = ''
+  try {
+    const consent = await ElMessageBox.confirm(
+      `确认撤回 ${preview.fixtureId} 当前已发布版本 ${preview.baseRevision}（${label(meta.phase)} · ${label(meta.access)}）？撤回后停止公开展示。理由：${reason}`,
+      '确认撤回单场内容',
+      { type: 'warning', confirmButtonText: '确认撤回', cancelButtonText: '取消' }
+    ).then(() => true, () => false)
+    if (!consent) return
+    if (matchSerial !== serial || matchPreview.value !== preview || matchMeta.value !== meta) {
+      matchError.value = '预览对象已变化，本次未提交，请重新预览'
+      return
+    }
+    let result: PublishingApi.MatchPublishResult
+    try {
+      result = await PublishingApi.withdrawMatch({
+        fixtureId: preview.fixtureId,
+        baseRevision: preview.baseRevision,
+        reason
+      })
+    } catch {
+      matchError.value = '撤回失败或结果未确认，已保留输入与预览；如提示版本已更新，请重新预览后再核对'
+      return
+    }
+    clearMatchPreview()
+    matchReason.value = ''
+    matchOutcome.value = `已撤回 ${preview.fixtureId} · 报告 ${result?.reportId ?? '—'} · 版本 ${result?.version ?? '—'} · 状态 ${label(result?.state)}`
+    message.success('已撤回单场内容')
+  } finally {
+    matchSubmitting.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="publishing">
+    <el-alert
+      type="info"
+      :closable="false"
+      class="mb-10px"
+      title="每日情报与单场刊发均先人工预览再发布。预览只读取资料，不改变线上内容；更改对象会清除旧预览；发布与撤回须填写理由并确认。"
+    />
+    <el-tabs v-model="activeTab">
+      <el-tab-pane label="每日情报" name="daily">
+        <el-form inline @submit.prevent="previewDaily">
+          <el-form-item label="销售日">
+            <el-date-picker v-model="dailyDay" value-format="YYYY-MM-DD" :clearable="false" :disabled="dailySubmitting" />
+          </el-form-item>
+          <el-form-item>
+            <el-button v-hasPermi="['caiyi:ops:query']" native-type="submit" :loading="dailyPreviewing"
+              :disabled="dailyPreviewing || dailySubmitting">预览本期</el-button>
+          </el-form-item>
+        </el-form>
+        <section class="moves">
+          <p class="section-title">编辑调序（仅调整已入选条目顺序，须逐项说明理由；修改后需重新预览）</p>
+          <el-table :data="dailyMoves" size="small" empty-text="未设置调序，按规则默认排序">
+            <el-table-column label="销售身份" min-width="150">
+              <template #default="{ row }">
+                <el-input v-model="row.salesIdentityId" :disabled="dailySubmitting" />
+              </template>
+            </el-table-column>
+            <el-table-column label="新位置" width="140">
+              <template #default="{ row }">
+                <el-input-number v-model="row.newPosition" :min="1" :precision="0" :disabled="dailySubmitting" />
+              </template>
+            </el-table-column>
+            <el-table-column label="调序理由" min-width="220">
+              <template #default="{ row }">
+                <el-input v-model="row.reason" maxlength="500" :disabled="dailySubmitting" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="80">
+              <template #default="{ $index }">
+                <el-button link type="danger" :disabled="dailySubmitting" @click="removeMove($index)">移除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button class="mt-6px" :disabled="dailySubmitting" @click="addMove">添加调序项</el-button>
+        </section>
+        <el-alert v-if="dailyError" class="mb-10px" type="error" :closable="false" :title="dailyError" />
+        <el-alert v-if="dailyOutcome" class="mb-10px" type="success" :closable="false" :title="dailyOutcome" />
+        <template v-if="dailyPreview">
+          <div class="preview-head">
+            <p><strong>{{ dailyPreview.businessDate }}</strong> · 状态 {{ label(dailyPreview.state) }} · 可发布 {{ dailyPreview.publishable ? '是' : '否' }}
+              · 基版 {{ dailyPreview.baseRevision }}{{ dailyPreview.withdrawn ? '（已撤回）' : '' }} · 截止 {{ time(dailyPreview.cutoff) }} · 下次更新 {{ time(dailyPreview.nextUpdateAt) }}</p>
+            <p v-if="dailyPreview.signature">预览签名 {{ dailyPreview.signature }}</p>
+            <el-alert v-if="dailyPreview.withdrawn" type="info" :closable="false"
+              title="当前基版已撤回，不能再次撤回；如需恢复公开展示，请重新预览并发布新版本。" />
+            <el-alert v-if="dailyPreview.reason" type="warning" :closable="false" :title="'未达发布条件：' + dailyPreview.reason" />
+            <el-alert v-if="!dailyPreview.publishable || !dailyPreview.signature" type="warning" :closable="false"
+              title="当前预览未达到发布条件，不能发布" />
+          </div>
+          <h4>销售覆盖</h4>
+          <el-descriptions v-if="dailyPreview.salesProof" :column="3" border size="small">
+            <el-descriptions-item label="销售日">{{ dailyPreview.salesProof.businessDate || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="观察号">{{ dailyPreview.salesProof.observationId || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="快照">{{ dailyPreview.salesProof.snapshotId || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="观察时间">{{ time(dailyPreview.salesProof.observedAt) }}</el-descriptions-item>
+            <el-descriptions-item label="清单状态">{{ label(dailyPreview.salesProof.state) }}</el-descriptions-item>
+            <el-descriptions-item label="清单范围">{{ label(dailyPreview.salesProof.scope) }}</el-descriptions-item>
+            <el-descriptions-item label="分组数">{{ dailyPreview.salesProof.groupCount ?? '—' }}</el-descriptions-item>
+            <el-descriptions-item label="观察/声明">{{ dailyPreview.salesProof.observedCount ?? '—' }} / {{ dailyPreview.salesProof.declaredCount ?? '—' }}</el-descriptions-item>
+            <el-descriptions-item label="在售分母">{{ dailyPreview.salesProof.denominator ?? '待确认' }}</el-descriptions-item>
+            <el-descriptions-item label="明确在售">{{ dailyPreview.salesProof.observedOnSale ?? '—' }}</el-descriptions-item>
+            <el-descriptions-item label="已核准在售">{{ dailyPreview.salesProof.boundOnSale ?? '—' }}</el-descriptions-item>
+            <el-descriptions-item label="全量核对">{{ dailyPreview.salesProof.inventoryCount ?? '—' }} 场</el-descriptions-item>
+            <el-descriptions-item label="独立核对">
+              {{ label(dailyPreview.salesProof.review?.verdict) }} · {{ dailyPreview.salesProof.review?.total ?? '—' }} 场
+            </el-descriptions-item>
+            <el-descriptions-item label="核对凭证">{{ dailyPreview.salesProof.review?.evidenceRef || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="采集暂停">{{ dailyPreview.salesProof.paused ? '是' : '否' }}</el-descriptions-item>
+          </el-descriptions>
+          <el-table v-if="dailyPreview.salesProof?.salesStates?.length" :data="dailyPreview.salesProof.salesStates"
+            size="small" class="mt-6px" max-height="260">
+            <el-table-column label="编号" min-width="120">
+              <template #default="{ row }">{{ row.number }}<div>{{ row.saleId }}</div></template>
+            </el-table-column>
+            <el-table-column label="销售状态" min-width="100">
+              <template #default="{ row }">{{ label(row.saleState) }}</template>
+            </el-table-column>
+            <el-table-column label="官方状态" min-width="100">
+              <template #default="{ row }">{{ row.officialState || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="归属" min-width="140">
+              <template #default="{ row }">{{ label(row.bindingState) }} · 版本 {{ row.bindingRevision ?? '—' }}<div v-if="row.supersededAt">已于 {{ time(row.supersededAt) }} 失效</div></template>
+            </el-table-column>
+            <el-table-column label="比赛" min-width="120">
+              <template #default="{ row }">{{ row.fixtureId || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="开球" min-width="150">
+              <template #default="{ row }">{{ time(row.kickoff) }}</template>
+            </el-table-column>
+          </el-table>
+
+          <h4>全部处置（{{ dailyPreview.dispositions.length }}）</h4>
+          <el-table :data="dailyPreview.dispositions" row-key="salesIdentityId" size="small" max-height="440">
+            <el-table-column type="expand">
+              <template #default="{ row }">
+                <div class="detail">
+                  <p>固定版本：{{ row.fixedVersion ? row.fixedVersion.reportId + ' · 修订 ' + row.fixedVersion.revision + ' · ' + row.fixedVersion.contentHash : '—' }}</p>
+                  <p>排序依据：{{ labelList(row.rankingBases) }} · 编辑理由：{{ row.editorReason || '—' }}</p>
+                  <p v-if="row.editorial">标题：{{ row.editorial.headline }}<br />关注理由：{{ row.editorial.watchReason }}<br />前瞻：{{ row.editorial.outlook }}</p>
+                  <p>下一节点：{{ row.nextCheckpoint ? time(row.nextCheckpoint.at) + ' · ' + row.nextCheckpoint.description : '—' }}</p>
+                  <h5>支持证据</h5>
+                  <ul>
+                    <li v-for="(e, ei) in row.supportingEvidence" :key="'sp' + ei">{{ e.claim }}（{{ e.sourceRef }} · {{ time(e.knownAt) }} · 组 {{ e.sourceGroupId }}）</li>
+                    <li v-if="!row.supportingEvidence?.length">—</li>
+                  </ul>
+                  <h5>反向证据</h5>
+                  <ul>
+                    <li v-for="(e, ei) in row.counterEvidence" :key="'ct' + ei">{{ e.claim }}（{{ e.sourceRef }} · {{ time(e.knownAt) }} · 组 {{ e.sourceGroupId }}）</li>
+                    <li v-if="!row.counterEvidence?.length">—</li>
+                  </ul>
+                  <template v-if="row.disagreements?.length">
+                    <h5>独立分歧</h5>
+                    <p v-for="(d, di) in row.disagreements" :key="'d' + di">{{ d.measure }}：
+                      <span v-for="(j, ji) in d.judgments" :key="ji">{{ j.sourceGroupId }} {{ j.stance }}（{{ j.basis }} / {{ j.condition }}）；</span>
+                    </p>
+                  </template>
+                  <template v-if="row.substantiveChanges?.length">
+                    <h5>实质变化</h5>
+                    <p v-for="(c, ci) in row.substantiveChanges" :key="'s' + ci">{{ label(c.kind) }} · {{ c.changedJudgment }} · {{ c.detail }}（{{ time(c.knownAt) }}）</p>
+                  </template>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="销售身份" min-width="110">
+              <template #default="{ row }">{{ row.salesIdentityId }}<div>{{ row.matchId || '—' }}</div></template>
+            </el-table-column>
+            <el-table-column label="处置与原因" min-width="200">
+              <template #default="{ row }">{{ label(row.disposition) }} · {{ label(row.reason) }}</template>
+            </el-table-column>
+            <el-table-column label="序号" width="70">
+              <template #default="{ row }">{{ row.rank }}</template>
+            </el-table-column>
+            <el-table-column label="标题" min-width="200">
+              <template #default="{ row }">{{ row.editorial?.headline || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="反向证据" min-width="200">
+              <template #default="{ row }">{{ row.counterEvidence?.map(e => e.claim).join('；') || '—' }}</template>
+            </el-table-column>
+          </el-table>
+
+          <h4>入选（{{ dailyPreview.items.length }}）</h4>
+          <el-table :data="dailyPreview.items" size="small" empty-text="本期暂无入选条目">
+            <el-table-column label="序号" width="70">
+              <template #default="{ row }">{{ row.rank }}</template>
+            </el-table-column>
+            <el-table-column label="比赛" min-width="200">
+              <template #default="{ row }">{{ row.number }} · {{ row.competition }}<div>{{ row.home }} 对 {{ row.away }}</div><div>{{ time(row.kickoff) }} · {{ row.fixtureId }}</div></template>
+            </el-table-column>
+            <el-table-column label="报告版本" min-width="150">
+              <template #default="{ row }">{{ row.reportId }}<div>固定修订 {{ row.reportVersion }} · 最新 {{ row.latestVersion }}</div></template>
+            </el-table-column>
+            <el-table-column label="刊发文案" min-width="260">
+              <template #default="{ row }"><div>{{ row.headline }}</div><div>关注理由：{{ row.watchReason }}</div><div>前瞻：{{ row.outlook }}</div></template>
+            </el-table-column>
+            <el-table-column label="反向证据" min-width="200">
+              <template #default="{ row }">{{ row.counterEvidence?.join('；') || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="下一节点与变化" min-width="200">
+              <template #default="{ row }">{{ row.nextCheckpoint ? time(row.nextCheckpoint.at) + ' · ' + row.nextCheckpoint.description : '—' }}<div v-if="row.change">变化：{{ row.change }}</div></template>
+            </el-table-column>
+          </el-table>
+
+          <template v-if="dailyPreview.editorialChanges?.length">
+            <h4>编辑调序记录</h4>
+            <el-table :data="dailyPreview.editorialChanges" size="small">
+              <el-table-column label="销售身份" prop="salesIdentityId" min-width="120" />
+              <el-table-column label="原位置 → 新位置" min-width="130">
+                <template #default="{ row }">{{ row.fromRank }} → {{ row.toRank }}</template>
+              </el-table-column>
+              <el-table-column label="调序理由" prop="reason" min-width="240" />
+            </el-table>
+          </template>
+
+          <h4>观察</h4>
+          <ul v-if="dailyPreview.observations?.length" class="observations">
+            <li v-for="(o, oi) in dailyPreview.observations" :key="oi">{{ o }}</li>
+          </ul>
+          <p v-else>—</p>
+
+          <el-form class="mt-10px" label-position="top">
+            <el-form-item label="发布/撤回理由（必填）">
+              <el-input type="textarea" :rows="2" v-model="dailyReason" maxlength="500" show-word-limit :disabled="dailySubmitting" />
+            </el-form-item>
+          </el-form>
+          <div class="actions">
+            <el-button type="primary" v-hasPermi="['caiyi:ops:update']" :loading="dailySubmitting"
+              :disabled="dailySubmitting || dailyPreviewing || !canManage || !dailyPreview.publishable || !dailyPreview.signature || !dailyReason.trim()"
+              @click="publishDaily">发布每日情报</el-button>
+            <el-button type="danger" plain v-hasPermi="['caiyi:ops:update']" :loading="dailySubmitting"
+              :disabled="dailySubmitting || dailyPreviewing || !canManage || dailyPreview.withdrawn || dailyPreview.baseRevision < 1 || !dailyReason.trim()"
+              @click="withdrawDaily">撤回当前版本</el-button>
+            <span class="hint">预览需 caiyi:ops:query，发布与撤回需 caiyi:ops:update。</span>
+          </div>
+        </template>
+      </el-tab-pane>
+
+      <el-tab-pane label="单场刊发" name="match">
+        <el-alert type="info" :closable="false"
+          title="OPEN 公开全文，SUMMARY 仅公开摘要；公开范围以本选择为准，会员权限不能扩大公开范围。公开范围由 OPEN 改为 SUMMARY 后，仅公开摘要，并从此停用该场此前公开的全文。" />
+        <el-form inline class="mt-10px" @submit.prevent="loadMatchPreview">
+          <el-form-item label="比赛编号">
+            <el-input v-model="matchFixtureId" maxlength="40" :disabled="matchSubmitting || matchPreviewing" />
+          </el-form-item>
+          <el-form-item label="阶段">
+            <el-select v-model="matchPhase" :disabled="matchSubmitting || matchPreviewing">
+              <el-option label="赛前（PREMATCH）" value="PREMATCH" />
+              <el-option label="赛后复盘（REVIEW）" value="REVIEW" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="公开范围">
+            <el-select v-model="matchAccess" :disabled="matchSubmitting || matchPreviewing">
+              <el-option label="公开全文（OPEN）" value="OPEN" />
+              <el-option label="仅摘要（SUMMARY）" value="SUMMARY" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button v-hasPermi="['caiyi:ops:query']" native-type="submit" :loading="matchPreviewing"
+              :disabled="matchPreviewing || matchSubmitting">预览单场</el-button>
+          </el-form-item>
+        </el-form>
+        <p class="hint">切换比赛、阶段、公开范围或纠错选项会清除旧预览，须重新预览。</p>
+        <el-alert v-if="matchError" class="mb-10px" type="error" :closable="false" :title="matchError" />
+        <el-alert v-if="matchOutcome" class="mb-10px" type="success" :closable="false" :title="matchOutcome" />
+        <template v-if="matchPreview">
+          <div class="preview-head">
+            <p><strong>{{ matchPreview.fixtureId }}</strong> · {{ label(matchMeta?.phase) }} · {{ label(matchMeta?.access) }}{{ matchMeta?.correction ? ' · 纠错发布' : ' · 修订发布' }}
+              · 状态 {{ label(matchPreview.state) }} · 可发布 {{ matchPreview.publishable ? '是' : '否' }}
+              · 基版 {{ matchPreview.baseRevision }}{{ matchPreview.withdrawn ? '（已撤回）' : '' }} · 截止 {{ time(matchPreview.cutoff) }}</p>
+            <p v-if="matchPreview.signature">预览签名 {{ matchPreview.signature }}</p>
+            <el-alert v-if="matchPreview.reason" :type="matchPreview.publishable ? 'info' : 'warning'" :closable="false"
+              :title="matchPreview.publishable ? matchPreview.reason : '不可发布：' + matchPreview.reason" />
+            <el-alert v-if="matchPreview.state !== 'READY' || !matchPreview.publishable || !matchPreview.signature" type="warning" :closable="false"
+              title="当前预览未达到发布条件，不能发布" />
+            <el-alert v-if="matchPreview.withdrawn" type="info" :closable="false"
+              title="当前基版已撤回，不能再次撤回，也不能纠错；如需恢复公开展示，请取消纠错后重新预览发布。" />
+            <el-alert v-if="matchPreview.baseRevision < 1" type="info" :closable="false"
+              title="当前尚无已发布版本：不能纠错，也不能撤回。" />
+            <el-alert v-if="matchMeta?.correction && (matchPreview.withdrawn || matchPreview.baseRevision < 1)" type="warning" :closable="false"
+              title="当前基版为初发或已撤回，不能纠错；请取消纠错后重新预览。" />
+            <el-alert v-if="matchMeta?.access === 'OPEN'" type="info" :closable="false" title="公开范围 OPEN：发布后公开全文内容。" />
+            <el-alert v-else type="info" :closable="false" title="公开范围 SUMMARY：发布后仅公开摘要；若该场此前公开全文，本版发布后停用该场此前公开全文。" />
+          </div>
+          <h4>刊发内容</h4>
+          <p v-if="matchPreview.title"><strong>标题：</strong>{{ matchPreview.title }}</p>
+          <p v-if="matchPreview.summary"><strong>摘要：</strong>{{ matchPreview.summary }}</p>
+          <p v-if="matchPreview.change"><strong>变化：</strong>{{ matchPreview.change }}</p>
+          <el-table :data="matchPreview.items" size="small" empty-text="暂无可刊发条目">
+            <el-table-column label="判断" prop="claim" min-width="200" />
+            <el-table-column label="证据" min-width="220">
+              <template #default="{ row }">{{ row.evidence?.join('；') || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="反向证据" min-width="220">
+              <template #default="{ row }">{{ row.counterEvidence?.join('；') || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="局限" min-width="200">
+              <template #default="{ row }">{{ row.limitations?.join('；') || '—' }}</template>
+            </el-table-column>
+          </el-table>
+          <el-form class="mt-10px" label-position="top">
+            <el-form-item label="发布/撤回理由（必填，最多 400 字）">
+              <el-input type="textarea" :rows="2" v-model="matchReason" maxlength="400" show-word-limit :disabled="matchSubmitting" />
+            </el-form-item>
+            <el-form-item label="发布方式">
+              <el-checkbox v-model="matchCorrection" :disabled="matchSubmitting">作为纠错发布</el-checkbox>
+              <div class="hint">{{ matchCorrection
+                ? '纠错发布：停用上个版本。若公开范围由 OPEN 改为 SUMMARY，也会从此后停用该场此前公开全文。'
+                : '修订发布：作为新版本发布，不作纠错标记。' }}</div>
+            </el-form-item>
+          </el-form>
+          <div class="actions">
+            <el-button type="primary" v-hasPermi="['caiyi:ops:update']" :loading="matchSubmitting"
+              :disabled="matchSubmitting || matchPreviewing || !canManage || matchPreview.state !== 'READY' || !matchPreview.publishable || !matchPreview.signature || (!!matchMeta?.correction && (matchPreview.withdrawn || matchPreview.baseRevision < 1)) || !matchReason.trim()"
+              @click="publishMatch">{{ matchMeta?.correction ? '纠错发布' : '发布单场' }}</el-button>
+            <el-button type="danger" plain v-hasPermi="['caiyi:ops:update']" :loading="matchSubmitting"
+              :disabled="matchSubmitting || matchPreviewing || !canManage || matchPreview.withdrawn || matchPreview.baseRevision < 1 || !matchReason.trim()"
+              @click="withdrawMatch">撤回当前版本</el-button>
+            <span class="hint">预览需 caiyi:ops:query，发布与撤回需 caiyi:ops:update。</span>
+          </div>
+        </template>
+      </el-tab-pane>
+    </el-tabs>
+  </div>
+</template>
+
+<style scoped>
+.publishing { margin-block-end: 24px; }
+.moves { margin-block-end: 12px; }
+.moves .mt-6px { margin-block-start: 6px; }
+.section-title { margin-block: 0 6px; font-weight: 600; }
+.preview-head { margin-block: 12px; }
+.preview-head p { margin-block: 4px; overflow-wrap: anywhere; }
+.detail { padding: 0 20px 8px; }
+.detail h5 { margin-block: 8px 4px; }
+.detail ul { margin: 0; padding-inline-start: 18px; }
+.observations { margin: 0; padding-inline-start: 18px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 10px; }
+.hint { color: var(--el-text-color-secondary); font-size: 12px; }
+h4 { margin-block: 14px 6px; }
+</style>

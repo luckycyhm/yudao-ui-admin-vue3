@@ -4,6 +4,8 @@ import { beijingTime as sourceTime } from '../beijingTime'
 import ReportManagement from './ReportManagement.vue'
 import PublicationManagement from './PublicationManagement.vue'
 import ModelUsagePanel from './ModelUsagePanel.vue'
+import ResearchCosts from './ResearchCosts.vue'
+import IntelPublishing from './IntelPublishing.vue'
 import ReportNotifications from './ReportNotifications.vue'
 import ContextPlans from './ContextPlans.vue'
 import FactCorrections from './FactCorrections.vue'
@@ -240,6 +242,8 @@ onMounted(async () => {
     />
     <el-tabs v-model="activeTab">
       <el-tab-pane v-if="canReadTasks" label="采集计划" name="plans" lazy><ContextPlans /></el-tab-pane>
+      <el-tab-pane v-if="canReadTasks" label="情报出版" name="publishing" lazy><IntelPublishing /></el-tab-pane>
+      <el-tab-pane v-if="canReadTasks" label="研究成本" name="research-costs" lazy><ResearchCosts /></el-tab-pane>
       <el-tab-pane v-if="canReadTasks" label="通知运行" name="notifications" lazy><ReportNotifications /></el-tab-pane>
       <el-tab-pane v-if="canReadTasks" label="公开报告摘要" name="publications" lazy
         ><PublicationManagement
