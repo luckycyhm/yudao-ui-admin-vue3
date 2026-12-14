@@ -366,6 +366,35 @@ export interface PendingResearchDispatch {
   reservedAt?: string | null
 }
 
+export type ResearchReviewDecision = 'ADOPTED' | 'FALSE_POSITIVE' | 'NOT_ADOPTED'
+export type ResearchReviewStatus = 'PENDING' | ResearchReviewDecision
+
+export interface ResearchReview {
+  executionId: string
+  fixtureId: string
+  side: ResearchSide
+  subjectKey: string
+  question: ResearchQuestion
+  cutoffAt: string
+  originalDomain: string | null
+  locatorDigest: string | null
+  sourceGroup: string | null
+  publishedAt: string | null
+  availableAt: string | null
+  status: ResearchReviewStatus
+  announcementId: string | null
+  reason: string | null
+  operatorId: number | null
+  reviewedAt: string | null
+}
+
+export interface ResearchReviewRequest {
+  executionId: string
+  decision: ResearchReviewDecision
+  announcementId?: string
+  reason: string
+}
+
 export const getResearchOutcomeSummary = (): Promise<ResearchOutcomeSummary[]> =>
   request.get({ url: '/caiyi/intel/context/plans/research/summary' })
 
@@ -374,3 +403,9 @@ export const runControlledResearch = (data: ResearchRunRequest): Promise<Researc
 
 export const getPendingResearchDispatches = (): Promise<PendingResearchDispatch[]> =>
   request.get({ url: '/caiyi/intel/context/plans/research/pending' })
+
+export const getResearchReviews = (): Promise<ResearchReview[]> =>
+  request.get({ url: '/caiyi/intel/context/plans/research/reviews' })
+
+export const reviewResearchClue = (data: ResearchReviewRequest): Promise<ResearchReview> =>
+  request.post({ url: '/caiyi/intel/context/plans/research/review', data })
