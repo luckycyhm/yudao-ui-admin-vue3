@@ -2,6 +2,8 @@ import request from '@/config/axios'
 
 export interface ContextPlanSave {
   id?: string
+  revision?: number
+  origin?: 'MANUAL' | 'REMEDIATION' | 'SYSTEM'
   fixtureId: string
   name: string
   sourceKeys: string[]
@@ -32,12 +34,108 @@ export interface ContextPlanRun {
 }
 export interface ContextPlan extends ContextPlanSave {
   id: string
+  retiredAt: string | null
   revision: number
+  assignments: {
+    endpoint: string
+    dueAt: string
+    decision: string
+    detail: string | null
+    taskId: string | null
+    taskState: string | null
+    changedAt: string
+  }[]
   window: { windowFrom: string; windowTo: string; state: string }
   latestRun: ContextPlanRun[]
 }
-export const getContextPlans = (fixtureId?: string): Promise<{ list: ContextPlan[] }> =>
-  request.get({ url: '/caiyi/intel/context/plans', params: { fixtureId } })
+const plansUrl = '/caiyi/intel/context/plans'
+export const getContextPlans = (fixtureId?: string, pageNo = 1, pageSize = 20): Promise<{ list: ContextPlan[]; total: number }> =>
+  request.get({ url: plansUrl, params: { fixtureId, pageNo, pageSize } })
+
+export interface SaleKey {
+  saleId: string
+  number: string
+}
+export interface SaleItem extends SaleKey {
+  home: string
+  away: string
+  league: string
+  kickoff: string
+  sourceSpan: string
+  openMarkets: string[]
+  saleState: 'ON_SALE' | 'UNCONFIRMED'
+  fixtureId: string | null
+  bindingRevision: number | null
+  bindingState: string
+  evidence: unknown
+  assessedAt: string | null
+  supersededAt: string | null
+  requirements: {
+    subject: string
+    side: string
+    scope: string
+    state: string
+    reason: string | null
+    opensAt: string | null
+    deadline: string | null
+    planId: string | null
+    planRevision: number | null
+    policyVersion: string
+    checkedAt: string
+    publicationRevision: number | null
+    evidenceRawId: string | null
+    publishedAt: string | null
+  }[]
+}
+export interface SaleCoverage {
+  businessDate: string
+  state: 'OBSERVED' | 'NO_OBSERVATION' | 'OBSERVED_EMPTY'
+  paused: boolean
+  observationId?: string
+  observedAt?: string
+  snapshotId?: number
+  groupCount?: number | null
+  observedCount?: number
+  declaredCount?: number | null
+  observedOnSale?: number
+  boundOnSale?: number
+  scope: string
+  denominator: number | null
+  review?: { evidenceRef: string; verdict: string; total: number; comparedAt: string }
+  list: SaleItem[]
+}
+export const getSaleCoverage = (businessDate: string, observationId?: string): Promise<SaleCoverage> =>
+  request.get({ url: plansUrl + '/sales', params: { businessDate, observationId } })
+export const reconcileSales = (businessDate: string) =>
+  request.post({ url: plansUrl + '/reconcile', params: { businessDate } })
+export const reviewSales = (data: {
+  businessDate: string
+  observationId: string
+  asOf: string
+  evidenceRef: string
+  total: number
+  items: SaleKey[]
+}) => request.post({ url: plansUrl + '/sales/review', data })
+
+export interface NewsGrant {
+  revision: number
+  title: string
+  decisionId: number
+  recordedAt: string | null
+  expiresAt: string | null
+  deadline: string | null
+  canApprove: boolean
+  authorized: boolean
+}
+export const reviewableNews = (fixtureId: string): Promise<{fixtureId: string; list: NewsGrant[]}> =>
+  request.get({ url: plansUrl + '/news-review', params: { fixtureId } })
+export const setNewsGrant = (data: {
+  fixtureId: string
+  revision: number
+  expectedDecision: number
+  expiresAt: string | null
+  reason: string
+}) => request.post({ url: plansUrl + '/news-review', data })
 export const saveContextPlan = (data: ContextPlanSave): Promise<ContextPlan> =>
   request.post({ url: '/caiyi/intel/context/plans/save', data })
 export const dispatchContextPlan = (id: string): Promise<{ queued: string[]; plans: { state: string }[] }> =>
