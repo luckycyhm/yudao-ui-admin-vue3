@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import * as IntelApi from '@/api/caiyi/intel'
+import * as TaskApi from '@/api/caiyi/intel/modelTask'
 import { ElMessageBox } from 'element-plus'
 import { beijingTime } from '../beijingTime'
 const emit = defineEmits<{ (event: 'recovery-submitted'): void }>()
@@ -7,21 +7,34 @@ const message = useMessage()
 const states: Record<string, string> = {
   QUEUED: '等待处理',
   RUNNING: '处理中',
+  PENDING_RECONCILE: '待核',
   COMPLETED: '完成',
   FAILED: '失败'
 }
 const query = reactive({ pageNo: 1, pageSize: 20, state: '', kind: '', reportId: '' })
-const rows = ref<IntelApi.ModelTask[]>([])
+const rows = ref<TaskApi.ModelTask[]>([])
 const total = ref(0)
-const summary = ref<IntelApi.ModelRequestSummary>()
+const summary = ref<TaskApi.ModelRequestSummary>()
 const loading = ref(false)
 const pageError = ref('')
 const visible = ref(false)
 const detailLoading = ref(false)
 const detailError = ref('')
-const detail = ref<IntelApi.ModelTaskDetail>()
+const detail = ref<TaskApi.ModelTaskDetail>()
 const reason = ref('')
 const retrying = ref(false)
+const resolving = ref(false)
+const resolveReference = ref('')
+const resolveReason = ref('')
+const resolveError = ref('')
+const busy = computed(() => retrying.value || resolving.value)
+const currentPendingReconcile = computed(() => {
+  const task = detail.value
+  if (!task || task.state !== 'PENDING_RECONCILE' || task.canResolve === false) return false
+  if (task.canResolve === true) return true
+  return task.attemptNo === Math.max(task.attemptNo, ...task.attempts.map((item) => item.attemptNo))
+})
+const charCount = (value: string) => Array.from(value).length
 const snapshots = [
   { key: 'input', label: '原业务输入与证据' },
   { key: 'request', label: '原模型请求体' },
@@ -31,9 +44,11 @@ const snapshots = [
 const pretty = (value: unknown) =>
   value == null ? '尚无已保存记录' : JSON.stringify(value, null, 2)
 const fmt = (value: string | null) => value ? beijingTime(value) : '未记录'
-const billing = (row: IntelApi.ModelTask) =>
+const callStart = (value: string | null | undefined) => value ? fmt(value) : '未调用'
+const billing = (row: TaskApi.ModelTask) =>
   row.reusedFromTaskId ? '复用原响应' : row.billingSource || '未返回'
-const problem = (row: IntelApi.ModelTask) => {
+const problem = (row: TaskApi.ModelTask) => {
+  if (row.state === 'PENDING_RECONCILE') return '模型调用结果尚未确认，已保留占用待核对'
   if (row.state !== 'FAILED') return '—'
   const error = row.error || ''
   if (row.responseStatus === '429' || /HTTP 429/.test(error)) return '请求过多，请稍后核对'
@@ -50,7 +65,7 @@ const refresh = async () => {
   loading.value = true
   pageError.value = ''
   try {
-    const page = await IntelApi.getModelTaskPage({ ...query, reportId: query.reportId.trim() })
+    const page = await TaskApi.getModelTaskPage({ ...query, reportId: query.reportId.trim() })
     if (current !== listRead) return
     rows.value = page.list
     total.value = page.total
@@ -70,14 +85,18 @@ const search = async () => {
   await refresh()
 }
 const open = async (id: string) => {
+  if (resolving.value) return
   const current = ++taskRead
   visible.value = true
   detailLoading.value = true
   detailError.value = ''
   detail.value = undefined
   reason.value = ''
+  resolveReference.value = ''
+  resolveReason.value = ''
+  resolveError.value = ''
   try {
-    const result = await IntelApi.getModelTask(id)
+    const result = await TaskApi.getModelTask(id)
     if (current === taskRead) detail.value = result
   } catch {
     if (current === taskRead) detailError.value = '无法读取此任务，请刷新列表或核对权限。'
@@ -87,7 +106,7 @@ const open = async (id: string) => {
 }
 const retry = async () => {
   const attempt = detail.value
-  if (retrying.value || !attempt?.canRetry) return
+  if (busy.value || !attempt?.canRetry || attempt.state !== 'FAILED') return
   if (!reason.value.trim()) {
     message.error('请填写恢复原因')
     return
@@ -99,7 +118,7 @@ const retry = async () => {
   if (!consent || retrying.value || !visible.value || attempt !== detail.value) return
   retrying.value = true
   try {
-    const result = await IntelApi.retryModelTask({
+    const result = await TaskApi.retryModelTask({
       taskId: attempt.id,
       reason: reason.value.trim()
     })
@@ -114,6 +133,55 @@ const retry = async () => {
     retrying.value = false
     // 即使提交回执丢失也只重新读取用量，不能重复发起恢复。
     emit('recovery-submitted')
+  }
+}
+const resolveTask = async () => {
+  const attempt = detail.value
+  if (busy.value || !attempt || !currentPendingReconcile.value) return
+  const reference = resolveReference.value.trim()
+  const note = resolveReason.value.trim()
+  if (!reference || charCount(reference) > 160) {
+    message.error('请填写 1 至 160 字的核实凭证')
+    return
+  }
+  if (!note || charCount(note) > 400) {
+    message.error('请填写 1 至 400 字的处置原因')
+    return
+  }
+  resolving.value = true
+  resolveError.value = ''
+  let sent = false
+  try {
+    const first = await ElMessageBox.confirm(
+      '核实任务 ' + attempt.id + '（第 ' + attempt.attemptNo
+        + ' 次执行）本次未交付。提交后仅释放该请求的会员占用，供应商费用独立待核，不会自动重发请求。',
+      '确认核实未交付', { type: 'warning', confirmButtonText: '继续核对', cancelButtonText: '取消' }
+    ).then(() => true, () => false)
+    if (!first || retrying.value || !visible.value || attempt !== detail.value) return
+    const second = await ElMessageBox.confirm(
+      '核实凭证：' + reference + '；处置原因：' + note
+        + '。确认后只处理本次待核执行，释放会员占用，供应商费用仍独立待核。',
+      '再次确认释放占用', { type: 'warning', confirmButtonText: '确认释放占用', cancelButtonText: '返回修改' }
+    ).then(() => true, () => false)
+    if (!second || retrying.value || !visible.value || attempt !== detail.value) return
+    sent = true
+    const result = await TaskApi.resolveModelTask(attempt.id, {
+      reference,
+      reason: note,
+      attemptNo: attempt.attemptNo
+    })
+    if (attempt === detail.value) {
+      detail.value = result
+      resolveReference.value = ''
+      resolveReason.value = ''
+    }
+    await refresh()
+    message.success('已核实本次未交付并释放会员占用，供应商费用仍独立待核')
+  } catch {
+    resolveError.value = '未确认处置结果，核实凭证和原因已保留；请刷新列表核对当前执行状态后再处理。'
+  } finally {
+    resolving.value = false
+    if (sent) emit('recovery-submitted')
   }
 }
 onMounted(refresh)
@@ -146,18 +214,22 @@ defineExpose({ refresh })
     </p>
     <dl>
       <div><dt>已完成</dt><dd>{{ summary.completed.toLocaleString() }}</dd></div>
-      <div><dt>等待或处理中</dt><dd>{{ summary.pending.toLocaleString() }}</dd></div>
+      <div><dt>等待、处理中或待核</dt><dd>{{ summary.pending.toLocaleString() }}</dd></div>
       <div><dt>仍失败</dt><dd>{{ summary.failed.toLocaleString() }}</dd></div>
       <div><dt>失败过两次及以上</dt><dd>{{ summary.repeatedFailures.toLocaleString() }}</dd></div>
       <div><dt>失败后已完成</dt><dd>{{ summary.recovered.toLocaleString() }}</dd></div>
     </dl>
     <p class="outcome-note">
-      按用户请求合并重试，统计所有符合筛选的请求及其后续结果。同一请求可以多次失败后完成。
+      按用户请求合并重试，统计所有符合筛选的请求及其后续结果。同一请求可以多次失败后完成；
+      待处理按当前执行统计，待核执行继续保留占用。
     </p>
   </section>
   <el-table :data="rows" v-loading="loading" :empty-text="pageError ? '暂时无法读取' : '没有符合条件的任务'">
     <el-table-column label="发起时间（北京时间）" width="182">
       <template #default="{ row }">{{ fmt(row.createdAt) }}</template>
+    </el-table-column>
+    <el-table-column label="模型调用开始（北京时间）" width="190">
+      <template #default="{ row }">{{ callStart(row.providerCallStartedAt) }}</template>
     </el-table-column>
     <el-table-column label="比赛编号" width="115">
       <template #default="{ row }">{{ row.fixtureId?.replace(/^f500-/, '') || '—' }}</template>
@@ -167,6 +239,9 @@ defineExpose({ refresh })
         row.kind === 'ASK' ? '追问' : '生成报告'
       }}</template></el-table-column
     >
+    <el-table-column label="执行号" width="86">
+      <template #default="{ row }">第 {{ row.attemptNo }} 次</template>
+    </el-table-column>
     <el-table-column label="状态" width="100"
       ><template #default="{ row }">{{ states[row.state] || row.state }}</template></el-table-column
     >
@@ -197,7 +272,7 @@ defineExpose({ refresh })
   />
 
   <el-dialog v-model="visible" title="生成任务" width="min(1140px, 94vw)" append-to-body
-    :close-on-click-modal="!retrying" :show-close="!retrying" :close-on-press-escape="!retrying">
+    :close-on-click-modal="!busy" :show-close="!busy" :close-on-press-escape="!busy">
     <div v-loading="detailLoading">
       <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" />
       <template v-if="detail">
@@ -205,6 +280,10 @@ defineExpose({ refresh })
           <el-descriptions-item label="任务">{{ detail.id }}</el-descriptions-item
           ><el-descriptions-item label="业务请求">{{
             detail.businessRequestId
+          }}</el-descriptions-item>
+          <el-descriptions-item label="执行号">第 {{ detail.attemptNo }} 次</el-descriptions-item
+          ><el-descriptions-item label="模型调用开始">{{
+            callStart(detail.providerCallStartedAt)
           }}</el-descriptions-item>
           <el-descriptions-item label="报告">{{ detail.reportId }}</el-descriptions-item
           ><el-descriptions-item label="会员">{{ detail.ownerId }}</el-descriptions-item>
@@ -231,7 +310,7 @@ defineExpose({ refresh })
           }}</el-descriptions-item
           >
           <el-descriptions-item v-if="detail.reusedFromTaskId" label="复用原响应">
-            <el-button link type="primary" :disabled="retrying"
+            <el-button link type="primary" :disabled="busy"
               :aria-label="`查看原响应和用量 ${detail.reusedFromTaskId}`" @click="open(detail.reusedFromTaskId)">
               {{ detail.reusedFromTaskId }}
             </el-button>
@@ -253,14 +332,56 @@ defineExpose({ refresh })
           }}</el-descriptions-item>
         </el-descriptions>
         <el-alert
-          v-if="detail.error"
-          :title="detail.error"
+          v-if="detail.error || detail.state === 'PENDING_RECONCILE'"
+          :title="detail.error || '模型调用结果尚未确认，本次保留额度占用，待核对后再处理。'"
           class="my-12px"
-          type="error"
+          :type="detail.state === 'PENDING_RECONCILE' ? 'warning' : 'error'"
           :closable="false"
         />
         <el-form
-          v-if="detail.canRetry"
+          v-if="currentPendingReconcile"
+          v-hasPermi="['caiyi:ops:update']"
+          label-position="top"
+          class="mt-12px"
+          @submit.prevent="resolveTask"
+        >
+          <el-alert
+            title="仅核实本次未交付并释放会员占用；供应商费用独立待核，不自动重发。"
+            type="info"
+            :closable="false"
+            class="mb-12px"
+          />
+          <el-form-item label="核实凭证（1 至 160 字）">
+            <el-input
+              v-model="resolveReference"
+              :disabled="busy"
+              maxlength="160"
+              show-word-limit
+              placeholder="填写供应商回执、查询记录或其他核实凭证"
+              style="max-width: 520px"
+            />
+          </el-form-item>
+          <el-form-item label="处置原因（1 至 400 字）">
+            <el-input
+              v-model="resolveReason"
+              :disabled="busy"
+              type="textarea"
+              :rows="3"
+              maxlength="400"
+              show-word-limit
+              placeholder="说明核实本次未交付的依据"
+              style="max-width: 760px"
+            />
+          </el-form-item>
+          <el-alert v-if="resolveError" :title="resolveError" type="error" :closable="false" class="mb-12px" />
+          <el-form-item>
+            <el-button :loading="resolving" :disabled="busy" type="warning" native-type="submit">
+              核实未交付并释放占用
+            </el-button>
+          </el-form-item>
+        </el-form>
+        <el-form
+          v-if="detail.canRetry && detail.state === 'FAILED'"
           v-hasPermi="['caiyi:ops:update']"
           inline
           class="mt-12px"
@@ -292,7 +413,7 @@ defineExpose({ refresh })
         <el-table :data="detail.attempts">
           <el-table-column label="执行任务" min-width="230"
             ><template #default="{ row }"
-              ><el-button link type="primary" :disabled="retrying" :aria-label="`查看执行记录 ${row.id}`" @click="open(row.id)">{{
+              ><el-button link type="primary" :disabled="busy" :aria-label="`查看执行记录 ${row.id}`" @click="open(row.id)">{{
                 row.id
               }}</el-button></template
             ></el-table-column
@@ -302,6 +423,12 @@ defineExpose({ refresh })
               states[row.state] || row.state
             }}</template></el-table-column
           >
+          <el-table-column label="执行号" width="86">
+            <template #default="{ row }">第 {{ row.attemptNo }} 次</template>
+          </el-table-column>
+          <el-table-column label="模型调用开始（北京时间）" width="190">
+            <template #default="{ row }">{{ callStart(row.providerCallStartedAt) }}</template>
+          </el-table-column>
           <el-table-column
             label="恢复自"
             prop="retryOf"
