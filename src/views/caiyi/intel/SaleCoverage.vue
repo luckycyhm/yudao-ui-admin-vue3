@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { checkPermi } from '@/utils/permission'
 import { beijingTime as time } from '../beijingTime'
 
 const emit = defineEmits<{ plans: [fixtureId: string]; reconciled: [] }>()
@@ -12,6 +13,20 @@ const failed = ref(false)
 const saving = ref(false)
 const reviewing = ref(false)
 const inventory = reactive({ evidenceRef: '', total: undefined as number | undefined, text: '' })
+const canCorrect = checkPermi(['caiyi:ops:update'])
+const correction = reactive({
+  visible: false,
+  row: null as IntelApi.SaleItem | null,
+  observationId: '',
+  observedAt: '',
+  action: '' as '' | 'DISABLE' | 'REBIND',
+  targetFixtureId: '',
+  effectiveAt: '',
+  evidenceRef: '',
+  reason: ''
+})
+const submitting = ref(false)
+const submitError = ref('')
 const labels: Record<string, string> = {
   SPF: '胜平负', RQSPF: '让球胜平负', JQS: '总进球', BF: '比分', BQC: '半全场',
   IDENTITY_PENDING: '身份待核', VOID: '无效场次', SCORE_CONFLICT: '比分冲突', SINGLE: '单次存档',
@@ -23,6 +38,12 @@ const labels: Record<string, string> = {
   VERIFIED: '已核准', NOT_ASSESSED: '尚未核对', NOT_REOBSERVED: '后续清单未出现',
   PENDING: '待处理', BLOCKED: '受阻', PUBLISHED: '已发布', LATE: '逾期',
   SUPERSEDED: '已失效', UNCONFIRMED: '在售状态未确认', NEWS_APPROVAL_REQUIRED: '需授权报道',
+  DISABLE: '停用归属', DISABLED: '已停用', REBIND: '改绑比赛',
+  requirements: '应采项', plans: '计划', publications: '发布记录', fixtures: '比赛',
+  MISSING_IDENTITY: '缺少比赛身份', PENDING_CATALOG: '待建档', UNPUBLISHED_FIXTURE: '比赛未发布',
+  INACTIVE_MAPPING: '映射失效', CONFLICTING_IDENTITIES: '比赛身份冲突', SALE_ID_MISMATCH: '销售身份不符',
+  SALE_DAY_MISMATCH: '销售日或编号不符', KICKOFF_CHANGED: '开球时间变更', INCOMPLETE_SIDES: '双方身份不完整',
+  UNVERIFIED_SIDE_OR_LEAGUE: '球队或赛事未核', BINDING_CHANGED: '归属已变化',
   HOME: '主队', AWAY: '客队', BOTH: '双方', RANK: '积分', FORM: '近况', NEWS: '新闻',
   MEETINGS: '交锋', MISSING: '未取得', EMPTY: '已核空', REJECTED: '未核准',
   NO_VALID_OUTPUT_BEFORE_DEADLINE: '截止前未取得有效资料'
@@ -88,6 +109,145 @@ async function review() {
     saving.value = false
   }
 }
+function canCorrectRow(row: IntelApi.SaleItem) {
+  return canCorrect && !!coverage.value?.observationId && !!coverage.value?.observedAt
+    && row.currentObservation === true && !row.supersededAt
+    && typeof row.bindingRevision === 'number' && row.bindingRevision > 0
+}
+function formatImpact(impact?: Record<string, number> | null) {
+  const parts = Object.entries(impact || {})
+    .filter(([, count]) => typeof count === 'number')
+    .map(([key, count]) => `${label(key)} ${count}`)
+  return parts.join('；') || '—'
+}
+function openCorrection(row: IntelApi.SaleItem) {
+  const sale = coverage.value
+  if (submitting.value || !sale?.observationId || !sale.observedAt || !canCorrectRow(row)) return
+  Object.assign(correction, {
+    visible: true,
+    row,
+    observationId: sale.observationId,
+    observedAt: sale.observedAt,
+    action: '',
+    targetFixtureId: '',
+    effectiveAt: time(sale.observedAt),
+    evidenceRef: '',
+    reason: ''
+  })
+  submitError.value = ''
+}
+const correctionPreview = computed(() => {
+  const row = correction.row
+  if (!row) return ''
+  const activeRequirements = (row.requirements || []).filter(r => r.state !== 'SUPERSEDED').length
+  const target = correction.targetFixtureId.trim() || '待填写的新比赛'
+  const actionText = correction.action === 'DISABLE'
+    ? '停用当前错误归属'
+    : correction.action === 'REBIND'
+      ? `将当前归属改绑至已核实比赛 ${target}`
+      : '请选择停用归属或改绑比赛'
+  return `${actionText}（原归属版本 ${row.bindingRevision ?? '—'} · 当前比赛 ${row.fixtureId || '未关联比赛'}，有效应采项 ${activeRequirements} 项、已开售玩法核对 ${(row.drawCoverage || []).length} 项）。纠正生效后旧归属停用并生成新映射版本，相关应采项、计划、页面跳转、榜单样本与报告引用重算，已冻结方案、结算和报告保持原记录。`
+})
+function buildCorrectionPayload() {
+  const sale = coverage.value
+  const row = correction.row
+  if (!sale?.observationId || !row || !canCorrectRow(row) || correction.observationId !== sale.observationId) {
+    message.error('只能纠正当前最新观察中的有效归属，请重新读取')
+    return
+  }
+  const baseRevision = row.bindingRevision
+  if (typeof baseRevision !== 'number') {
+    message.error('当前归属版本缺失，请重新读取')
+    return
+  }
+  const action = correction.action
+  if (action !== 'DISABLE' && action !== 'REBIND') {
+    message.error('请选择停用归属或改绑比赛')
+    return
+  }
+  const targetFixtureId = correction.targetFixtureId.trim()
+  if (action === 'REBIND') {
+    if (!/^f500-[1-9]\d{0,17}$/.test(targetFixtureId)) {
+      message.error('请填写已核实的目标比赛编号，如 f500-1234567')
+      return
+    }
+    if (targetFixtureId === row.fixtureId) {
+      message.error('目标比赛与当前归属相同，无需改绑')
+      return
+    }
+  }
+  const evidenceRef = correction.evidenceRef.trim()
+  if (!evidenceRef) {
+    message.error('请填写纠正依据')
+    return
+  }
+  const reason = correction.reason.trim()
+  if (!reason) {
+    message.error('请填写纠正原因')
+    return
+  }
+  const effectiveMs = Date.parse(correction.effectiveAt.trim().replace(' ', 'T') + '+08:00')
+  if (!Number.isFinite(effectiveMs)) {
+    message.error('请填写有效的生效起点（北京时间）')
+    return
+  }
+  const observedMs = Date.parse(correction.observedAt)
+  if (!Number.isFinite(observedMs) || effectiveMs < observedMs) {
+    message.error('生效起点不得早于销售观察时间 ' + time(correction.observedAt))
+    return
+  }
+  if (effectiveMs > Date.now()) {
+    message.error('生效起点不能晚于当前时间')
+    return
+  }
+  return {
+    saleId: row.saleId,
+    observationId: correction.observationId,
+    baseRevision,
+    action,
+    ...(action === 'REBIND' ? { targetFixtureId } : {}),
+    effectiveAt: new Date(effectiveMs).toISOString(),
+    evidenceRef,
+    reason
+  }
+}
+async function submitCorrection() {
+  if (submitting.value) return
+  const sale = coverage.value
+  const row = correction.row
+  const payload = buildCorrectionPayload()
+  if (!payload || !sale || !row) return
+  const actionSummary = payload.action === 'DISABLE'
+    ? '停用当前错误归属'
+    : `改绑至已核实比赛 ${payload.targetFixtureId}`
+  submitting.value = true
+  submitError.value = ''
+  try {
+    const consent = await ElMessageBox.confirm(
+      `销售行 ${row.number}（${row.saleId}）${row.home} 对 ${row.away}：${actionSummary}，基于归属版本 ${payload.baseRevision}，生效起点 ${time(payload.effectiveAt)}。影响：${correctionPreview.value} 依据 ${payload.evidenceRef}；原因 ${payload.reason}。提交后生成新归属版本，请核对无误后确认。`,
+      '确认纠正销售归属',
+      { type: 'warning', confirmButtonText: '确认纠正', cancelButtonText: '取消' }
+    ).then(() => true, () => false)
+    if (!consent) return
+    if (coverage.value !== sale || correction.row !== row || !canCorrectRow(row)
+        || correction.observationId !== sale.observationId) {
+      submitError.value = '当前观察或归属已变化，本次未提交，请关闭后重新读取当前观察。'
+      return
+    }
+    let result: IntelApi.SaleCorrectionResult
+    try {
+      result = await IntelApi.correctSale(payload)
+    } catch {
+      submitError.value = '提交失败或结果未确认，草稿已保留。如原归属或观察状态已变化，请关闭后重新读取当前观察再核对提交。'
+      return
+    }
+    correction.visible = false
+    message.success(`已记录归属纠正 #${result.correctionId} · 新归属版本 ${result.bindingRevision}${result.fixtureId ? ' · 当前比赛 ' + result.fixtureId : ''} · 影响 ${formatImpact(result.impact)}`)
+    await load()
+  } finally {
+    submitting.value = false
+  }
+}
 onMounted(load)
 </script>
 
@@ -121,7 +281,12 @@ onMounted(load)
             <template #default="{row}">
               <div class="proof">
                 <p>{{ row.league }} · {{ row.sourceSpan }} · 在售玩法 {{ row.openMarkets.join('、') || '未确认' }}</p>
-                <p>核准版本 {{ row.bindingRevision ?? '—' }} · 评估于 {{ time(row.assessedAt) }} <span v-if="row.supersededAt"> · 已于 {{ time(row.supersededAt) }} 失效</span></p>
+                <p>核准版本 {{ row.bindingRevision ?? '—' }} · 评估于 {{ time(row.assessedAt) }} <span v-if="row.supersededAt"> · 已于 {{ time(row.supersededAt) }} 失效</span><span v-else-if="row.currentObservation !== true"> · 非最新观察，不可纠正</span></p>
+                <template v-if="row.correction">
+                  <p>归属纠正 #{{ row.correction.id }} · {{ label(row.correction.action) }} · 起点 {{ time(row.correction.effectiveAt) }} · 记录于 {{ time(row.correction.appliedAt) }}</p>
+                  <p>原归属版本 {{ row.correction.previousRevision }} · 目标比赛 {{ row.correction.targetFixtureId || '—' }} · 操作人 {{ row.correction.operatorId }}</p>
+                  <p>依据 {{ row.correction.evidenceRef }} · 原因 {{ row.correction.reason }} · 影响 {{ formatImpact(row.correction.impact) }}</p>
+                </template>
                 <details v-if="row.evidence"><summary>查看匹配依据</summary><pre>{{ JSON.stringify(row.evidence, null, 2) }}</pre></details>
                 <el-table :data="row.requirements" empty-text="尚未生成应采明细">
                   <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ r.scope }}</div></template></el-table-column>
@@ -145,6 +310,15 @@ onMounted(load)
           <el-table-column label="销售状态" min-width="120"><template #default="{row}">{{ row.saleState === 'ON_SALE' ? '在售' : '待确认' }}</template></el-table-column>
           <el-table-column label="归属" min-width="136"><template #default="{row}">{{ row.supersededAt ? '历史记录' : label(row.bindingState) }}</template></el-table-column>
           <el-table-column label="当前比赛" min-width="138"><template #default="{row}"><el-button v-if="row.fixtureId && !row.supersededAt" link type="primary" @click="emit('plans', row.fixtureId)">{{ row.fixtureId }} · 计划</el-button><span v-else>—</span></template></el-table-column>
+          <el-table-column label="归属纠正" min-width="160">
+            <template #default="{row}">
+              <div v-if="row.correction">{{ label(row.correction.action) }} · {{ time(row.correction.appliedAt) }}</div>
+              <el-button v-if="row.currentObservation === true && !row.supersededAt && row.bindingRevision > 0"
+                v-hasPermi="['caiyi:ops:update']" link type="primary" :disabled="submitting"
+                @click="openCorrection(row)">{{ row.correction ? '重新纠正' : '纠正归属' }}</el-button>
+              <span v-else-if="!row.correction">—</span>
+            </template>
+          </el-table-column>
         </el-table>
       </template>
     </template>
@@ -157,6 +331,35 @@ onMounted(load)
         <el-form-item label="逐行粘贴官方比赛号与场次编号"><el-input type="textarea" :rows="6" v-model="inventory.text" placeholder="比赛号 周一001" /></el-form-item>
       </el-form>
       <template #footer><el-button :disabled="saving" @click="reviewing = false">取消</el-button><el-button type="primary" :loading="saving" @click="review">提交核对</el-button></template>
+    </el-dialog>
+    <el-dialog title="纠正销售归属" v-model="correction.visible" width="620" :close-on-click-modal="false" :show-close="!submitting" :close-on-press-escape="!submitting">
+      <template v-if="correction.row">
+        <p>{{ correction.row.number }} · {{ correction.row.saleId }} · {{ correction.row.home }} 对 {{ correction.row.away }}</p>
+        <p>当前归属版本 {{ correction.row.bindingRevision }} · 当前比赛 {{ correction.row.fixtureId || '未关联比赛' }} · 观察 {{ time(correction.observedAt) }} · {{ correction.observationId }}</p>
+        <el-alert type="info" :closable="false" title="纠正生成新的归属版本并停用旧归属，已冻结方案、结算和报告保持原记录。仅可对当前最新观察中的有效归属操作。" />
+        <el-form label-position="top" :disabled="submitting">
+          <el-form-item label="纠正动作">
+            <el-radio-group v-model="correction.action">
+              <el-radio value="DISABLE">停用当前错误归属</el-radio>
+              <el-radio value="REBIND">改绑到已核实比赛</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item v-if="correction.action === 'REBIND'" label="目标比赛编号">
+            <el-input v-model="correction.targetFixtureId" maxlength="40" placeholder="已核实的目标比赛，如 f500-1234567" />
+          </el-form-item>
+          <el-form-item label="生效起点（北京时间，不得早于销售观察且不能晚于当前时间）">
+            <el-date-picker v-model="correction.effectiveAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" :clearable="false" />
+          </el-form-item>
+          <el-form-item label="纠正依据"><el-input v-model="correction.evidenceRef" maxlength="200" placeholder="可核实的凭证或原件位置" /></el-form-item>
+          <el-form-item label="纠正原因"><el-input type="textarea" :rows="2" v-model="correction.reason" maxlength="400" show-word-limit /></el-form-item>
+        </el-form>
+        <el-alert type="warning" :closable="false" :title="'影响预览：' + correctionPreview" />
+        <el-alert v-if="submitError" class="mt-10px" type="error" :closable="false" :title="submitError" />
+      </template>
+      <template #footer>
+        <el-button :disabled="submitting" @click="correction.visible = false">取消</el-button>
+        <el-button type="danger" :loading="submitting" :disabled="submitting" @click="submitCorrection">提交纠正</el-button>
+      </template>
     </el-dialog>
   </section>
 </template>

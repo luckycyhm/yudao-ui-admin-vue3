@@ -56,6 +56,18 @@ export interface SaleKey {
   saleId: string
   number: string
 }
+export interface SaleCorrection {
+  id: number
+  action: 'DISABLE' | 'REBIND'
+  effectiveAt: string
+  appliedAt: string
+  evidenceRef: string
+  operatorId: number
+  previousRevision: number
+  targetFixtureId?: string | null
+  reason: string
+  impact: Record<string, number>
+}
 export interface SaleItem extends SaleKey {
   home: string
   away: string
@@ -72,6 +84,8 @@ export interface SaleItem extends SaleKey {
   evidence: unknown
   assessedAt: string | null
   supersededAt: string | null
+  correction?: SaleCorrection | null
+  currentObservation: boolean
   requirements: {
     subject: string
     side: string
@@ -118,6 +132,25 @@ export const reviewSales = (data: {
   total: number
   items: SaleKey[]
 }) => request.post({ url: plansUrl + '/sales/review', data })
+export interface SaleCorrectionInput {
+  saleId: string
+  observationId: string
+  baseRevision: number
+  action: 'DISABLE' | 'REBIND'
+  targetFixtureId?: string
+  effectiveAt: string
+  evidenceRef: string
+  reason: string
+}
+export interface SaleCorrectionResult {
+  bindingRevision: number
+  fixtureId: string | null
+  reason: string
+  correctionId: number
+  impact: Record<string, number>
+}
+export const correctSale = (data: SaleCorrectionInput): Promise<SaleCorrectionResult> =>
+  request.post({ url: plansUrl + '/sales/correct', data })
 
 export interface NewsGrant {
   revision: number
