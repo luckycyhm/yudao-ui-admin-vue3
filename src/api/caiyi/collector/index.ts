@@ -116,8 +116,18 @@ export const resumeTask = (id: string, data: Pick<CollectorTask, 'checkpoint' | 
   request.post({ url: `/caiyi/collector/tasks/${encodeURIComponent(id)}/resume`, data })
 export const pauseAll = () => request.post({ url: '/caiyi/collector/pause-all' })
 export const resumeAll = () => request.post({ url: '/caiyi/collector/resume-all' })
-export const reprocessRaw = (rawId: string, parserVersion?: string) =>
-  request.post({ url: '/caiyi/collector/reprocess', params: { rawId, parserVersion } })
+export interface CollectorRaw {
+  id: string
+  parser_version: string
+  reprocessVersions: string[]
+  reprocessFixtureId?: string
+  scoreRawRef?: string
+}
+export const reprocessRaw = (params: {
+  rawId: string
+  parserVersion: string
+  fixtureId?: string
+}) => request.post({ url: '/caiyi/collector/reprocess', params })
 
 export interface DerivedMetricSummary {
   id: string

@@ -59,12 +59,12 @@ const read = async (id: string) => {
   try {
     task.value = await CollectorApi.getCollectorTask(id)
     versions.value = Object.fromEntries(
-      (task.value.raws || []).map((raw: any) => [
-        raw.id,
-        raw.reprocessVersions?.includes(raw.parser_version)
-          ? raw.parser_version
-          : raw.reprocessVersions?.[0] || ''
-      ])
+      (task.value.raws || []).map((raw: CollectorApi.CollectorRaw) => {
+        const preferred =
+          task.value.raw_id === raw.id ? task.value.parser_version : raw.parser_version
+        const supported = raw.reprocessVersions || []
+        return [raw.id, supported.includes(preferred) ? preferred : supported[0] || '']
+      })
     )
     await readOutputs()
     return true
@@ -85,8 +85,9 @@ const operate = async (action: () => Promise<any>) => {
   try {
     const result = await action()
     emit('changed')
-    if (await read(result.id || result.runId || originalId))
-      message.success('操作已提交，运行记录已更新')
+    const updated = await read(result.id || result.runId || originalId)
+    if (result.ok === false) message.warning(result.reason || '原件未处理成功，请查看任务记录')
+    else if (updated) message.success('操作已提交，运行记录已更新')
     else message.warning('操作已提交，记录读取失败，请刷新')
   } catch (cause) {
     const response = isAxiosError<{ message?: unknown; msg?: unknown }>(cause)
@@ -117,10 +118,31 @@ const resume = async () => {
     generation: row.generation
   }))
 }
-const reprocess = (raw: any) =>
-  operate(() =>
-    CollectorApi.reprocessRaw(raw.id, versions.value[raw.id])
+const reprocess = async (raw: CollectorApi.CollectorRaw) => {
+  const row = task.value
+  const parserVersion = versions.value[raw.id]
+  if (busy.value || !raw.reprocessVersions.includes(parserVersion)) return
+  const { id: rawId, reprocessFixtureId: fixtureId, scoreRawRef } = raw
+  const target = [
+    `原件 ${rawId}`,
+    fixtureId && `比赛 ${fixtureId}`,
+    scoreRawRef && `已绑定的比分原件 ${scoreRawRef}`
+  ]
+    .filter(Boolean)
+    .join('，')
+  const confirmed = await message.confirm(`确认按 ${parserVersion} 重处理${target}？`).then(
+    () => true,
+    () => false
   )
+  if (
+    !confirmed ||
+    busy.value ||
+    !visible.value ||
+    row !== task.value ||
+    versions.value[rawId] !== parserVersion
+  ) return
+  await operate(() => CollectorApi.reprocessRaw({ rawId, parserVersion, fixtureId }))
+}
 defineExpose({ open })
 </script>
 <template>
@@ -130,7 +152,7 @@ defineExpose({ open })
       <template v-if="task">
         <el-alert
           v-if="task.checkpoint === 'SOURCE_EMPTY'"
-          title="该来源本次返回的比赛列表为空。原文已保留，可在此任务中查看。"
+          title="该来源本次返回的比赛列表为空。"
           type="info"
           :closable="false"
           class="mb-12px"
@@ -226,10 +248,17 @@ defineExpose({ open })
           <el-table-column type="expand">
             <template #default="{ row }">
               <el-descriptions :column="1" border>
-                <el-descriptions-item label="存储位置"
-                  >{{ row.bucket }}/{{ row.object_key }}</el-descriptions-item
-                >
+                <el-descriptions-item label="存储位置">
+                  <template v-if="row.body_state === 'PRESENT'">{{ row.bucket }}/{{ row.object_key }}</template>
+                  <template v-else>正文未留存</template>
+                </el-descriptions-item>
                 <el-descriptions-item label="SHA256">{{ row.sha256 }}</el-descriptions-item>
+                <el-descriptions-item v-if="row.scoreRawRef" label="已绑定的比分原件">
+                  {{ row.scoreRawRef }}
+                </el-descriptions-item>
+                <el-descriptions-item v-if="row.reprocessFixtureId" label="原件关联比赛">
+                  {{ row.reprocessFixtureId }}
+                </el-descriptions-item>
                 <el-descriptions-item label="来源主机">{{ row.request_url || '—' }}</el-descriptions-item>
                 <el-descriptions-item label="字节数 / 类型"
                   >{{ row.bytes }} / {{ row.content_type }}</el-descriptions-item
@@ -254,13 +283,19 @@ defineExpose({ open })
           >
           <el-table-column label="解析版本" min-width="220">
             <template #default="{ row }">
-              <el-select v-if="row.reprocessVersions?.length" v-model="versions[row.id]"
-                ><el-option
+              <el-select
+                v-if="row.reprocessVersions?.length"
+                v-model="versions[row.id]"
+                :disabled="busy"
+                aria-label="重处理解析版本"
+              >
+                <el-option
                   v-for="version in row.reprocessVersions"
                   :key="version"
                   :value="version"
                   :label="version"
-              /></el-select>
+                />
+              </el-select>
               <span v-else>{{ row.parser_version }}</span>
             </template>
           </el-table-column>
@@ -271,10 +306,15 @@ defineExpose({ open })
                 v-hasPermi="['caiyi:collector:update']"
                 link
                 type="primary"
-                :disabled="busy"
+                :disabled="busy || !versions[row.id]"
                 @click="reprocess(row)"
                 >重处理此原件</el-button
               >
+              <span v-else-if="row.body_state !== 'PRESENT'">正文未留存，请从原业务入口重新采集</span>
+              <span v-else-if="row.http_status !== 200">未取得成功响应</span>
+              <span v-else-if="row.source === '500-H5-FOOTBALL:events_statistics' && !row.scoreRawRef">
+                缺少可用的配套比分原件
+              </span>
               <span v-else>暂无对应重处理入口</span>
             </template>
           </el-table-column>
