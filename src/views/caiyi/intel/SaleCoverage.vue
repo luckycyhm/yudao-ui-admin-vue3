@@ -114,6 +114,9 @@ function canCorrectRow(row: IntelApi.SaleItem) {
     && row.currentObservation === true && !row.supersededAt
     && typeof row.bindingRevision === 'number' && row.bindingRevision > 0
 }
+function isCurrentAssessment(row: IntelApi.SaleItem, assessment: IntelApi.SaleAssessment) {
+  return typeof row.bindingRevision === 'number' && assessment.bindingRevision === row.bindingRevision
+}
 function formatImpact(impact?: Record<string, number> | null) {
   const parts = Object.entries(impact || {})
     .filter(([, count]) => typeof count === 'number')
@@ -281,7 +284,7 @@ onMounted(load)
             <template #default="{row}">
               <div class="proof">
                 <p>{{ row.league }} · {{ row.sourceSpan }} · 在售玩法 {{ row.openMarkets.join('、') || '未确认' }}</p>
-                <p>核准版本 {{ row.bindingRevision ?? '—' }} · 评估于 {{ time(row.assessedAt) }} <span v-if="row.supersededAt"> · 已于 {{ time(row.supersededAt) }} 失效</span><span v-else-if="row.currentObservation !== true"> · 非最新观察，不可纠正</span></p>
+                <p>当前归属版本 {{ row.bindingRevision ?? '—' }} · 本次重核 {{ time(row.assessedAt) }} · 记录于 {{ time(row.boundAt) }} · 业务生效 {{ time(row.effectiveAt) }}<span v-if="row.supersededAt"> · 已于 {{ time(row.supersededAt) }} 失效</span><span v-else-if="row.currentObservation !== true"> · 非最新观察，不可纠正</span></p>
                 <template v-if="row.correction">
                   <p>归属纠正 #{{ row.correction.id }} · {{ label(row.correction.action) }} · 起点 {{ time(row.correction.effectiveAt) }} · 记录于 {{ time(row.correction.appliedAt) }}</p>
                   <p>原归属版本 {{ row.correction.previousRevision }} · 目标比赛 {{ row.correction.targetFixtureId || '—' }} · 操作人 {{ row.correction.operatorId }}</p>
@@ -294,6 +297,40 @@ onMounted(load)
                   <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
                   <el-table-column label="计划与策略" min-width="178"><template #default="{row: r}">{{ r.planId || '—' }}<div>版本 {{ r.planRevision ?? '—' }} · {{ r.policyVersion }}</div></template></el-table-column>
                   <el-table-column label="发布与原件" min-width="190"><template #default="{row: r}">{{ r.publicationRevision ?? '—' }} · {{ time(r.publishedAt) }}<div>{{ r.evidenceRawId }}</div></template></el-table-column>
+                </el-table>
+                <p>归属评估记录（当前与历史，仅该观察版本，历史不可操作）</p>
+                <el-table :data="row.assessments || []" empty-text="尚无归属评估记录">
+                  <el-table-column type="expand">
+                    <template #default="{ row: a }">
+                      <template v-if="isCurrentAssessment(row, a)">
+                        <p>当前评估详情见上，不重复展示。</p>
+                      </template>
+                      <template v-else>
+                        <p>历史评估 · 归属版本 {{ a.bindingRevision }} · 不可操作，仅供查阅应采项</p>
+                        <el-table :data="a.requirements || []" empty-text="该版本尚未生成应采明细">
+                          <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ r.scope }}</div></template></el-table-column>
+                          <el-table-column label="状态与原因" min-width="145"><template #default="{row: r}">{{ label(r.state) }}<div v-if="r.reason">{{ label(r.reason) }}</div></template></el-table-column>
+                          <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
+                          <el-table-column label="计划与策略" min-width="178"><template #default="{row: r}">{{ r.planId || '—' }}<div>版本 {{ r.planRevision ?? '—' }} · {{ r.policyVersion }}</div></template></el-table-column>
+                          <el-table-column label="发布与原件" min-width="190"><template #default="{row: r}">{{ r.publicationRevision ?? '—' }} · {{ time(r.publishedAt) }}<div>{{ r.evidenceRawId }}</div></template></el-table-column>
+                        </el-table>
+                      </template>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="版本与状态" min-width="150">
+                    <template #default="{ row: a }">
+                      <el-tag :type="isCurrentAssessment(row, a) ? 'success' : 'info'" size="small">{{ isCurrentAssessment(row, a) ? '当前' : '历史' }}</el-tag>
+                      <div>版本 {{ a.bindingRevision }} · {{ label(a.bindingState) }}</div>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="比赛" min-width="130"><template #default="{ row: a }">{{ a.fixtureId || '—' }}</template></el-table-column>
+                  <el-table-column label="本次重核与记录时间" min-width="220">
+                    <template #default="{ row: a }">重核 {{ time(a.assessedAt) }}<div>记录于 {{ time(a.boundAt) }}</div></template>
+                  </el-table-column>
+                  <el-table-column label="业务生效与失效" min-width="220">
+                    <template #default="{ row: a }">生效 {{ time(a.effectiveAt) }}<div>{{ a.supersededAt ? '失效于 ' + time(a.supersededAt) : '未失效' }}</div></template>
+                  </el-table-column>
+                  <el-table-column label="纠正记录" min-width="110"><template #default="{ row: a }">{{ a.correctionId != null ? '#' + a.correctionId : '—' }}</template></el-table-column>
                 </el-table>
                 <p>已开售玩法 · 当前彩果与开奖奖金单独核对，存档报价不代替实奖。</p>
                 <el-table :data="row.drawCoverage" empty-text="尚无确认开售的玩法">

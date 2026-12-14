@@ -68,6 +68,33 @@ export interface SaleCorrection {
   reason: string
   impact: Record<string, number>
 }
+export interface SaleRequirement {
+  subject: string
+  side: string
+  scope: string
+  state: string
+  reason: string | null
+  opensAt: string | null
+  deadline: string | null
+  planId: string | null
+  planRevision: number | null
+  policyVersion: string
+  checkedAt: string
+  publicationRevision: number | null
+  evidenceRawId: string | null
+  publishedAt: string | null
+}
+export interface SaleAssessment {
+  bindingRevision: number
+  fixtureId: string | null
+  bindingState: string
+  assessedAt: string | null
+  boundAt: string | null
+  effectiveAt: string | null
+  supersededAt: string | null
+  correctionId: number | null
+  requirements: SaleRequirement[]
+}
 export interface SaleItem extends SaleKey {
   home: string
   away: string
@@ -83,25 +110,13 @@ export interface SaleItem extends SaleKey {
   bindingState: string
   evidence: unknown
   assessedAt: string | null
+  boundAt: string | null
+  effectiveAt: string | null
   supersededAt: string | null
   correction?: SaleCorrection | null
   currentObservation: boolean
-  requirements: {
-    subject: string
-    side: string
-    scope: string
-    state: string
-    reason: string | null
-    opensAt: string | null
-    deadline: string | null
-    planId: string | null
-    planRevision: number | null
-    policyVersion: string
-    checkedAt: string
-    publicationRevision: number | null
-    evidenceRawId: string | null
-    publishedAt: string | null
-  }[]
+  assessments: SaleAssessment[]
+  requirements: SaleRequirement[]
 }
 export interface SaleCoverage {
   businessDate: string
