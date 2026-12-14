@@ -33,7 +33,6 @@ export interface MonitorOverview {
   gate: {
     outcomeCounts?: Record<string, number>
     rules?: { ruleId: string; mode: string; trippedAt: string | null }[]
-    openQuarantine?: number
     error?: string
   }
 }

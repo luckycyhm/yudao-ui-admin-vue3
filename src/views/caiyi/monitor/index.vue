@@ -46,14 +46,14 @@
       <section>
         <div class="stat-label">累计写入次数</div>
         <div class="stat-value">{{ gateCommitted }}</div>
-        <div class="stat-sub">已有值跳过 {{ outcomes ? outcomes.DISCARD_FWW ?? 0 : '—' }} · 待处理隔离 {{ overview?.gate.openQuarantine ?? '—' }}</div>
+        <div class="stat-sub">已有值跳过 {{ outcomes ? outcomes.DISCARD_FWW ?? 0 : '—' }} · 隔离诊断（需重新采集） {{ outcomes ? outcomes.QUARANTINED ?? 0 : '—' }}</div>
       </section>
       <section>
         <div class="stat-label">数据库</div>
         <div class="stat-value" :class="{ 'text-danger': overview && !overview.database.reachable }">
           {{ !overview ? '—' : overview.database.reachable ? '可达' : '不可达' }}
         </div>
-        <div class="stat-sub">入库核心表 {{ overview?.database.canonicalTables ?? '—' }} / 4</div>
+        <div class="stat-sub">入库核心表 {{ overview?.database.canonicalTables ?? '—' }} / 3</div>
       </section>
       <section>
         <div class="stat-label">历史失败运行</div>
@@ -236,7 +236,7 @@
           <el-alert
             :type="scanFailures ? 'error' : scanWarnings ? 'warning' : scanSkipped ? 'info' : 'success'"
             :title="`扫描结果 · ${scanFailures} 项失败，${scanWarnings} 项提醒，${scanSkipped} 项未运行`"
-            :description="`${fmt(scan.generatedAt)} · 渠道 ${scan.channelSummary.totalChannels} 个 · 待处理隔离 ${scan.gate.openQuarantine ?? '—'} 条。刷新概览不会重新扫描。`"
+            :description="`${fmt(scan.generatedAt)} · 渠道 ${scan.channelSummary.totalChannels} 个 · 隔离诊断（需重新采集） ${scan.gate.outcomeCounts?.QUARANTINED ?? '—'} 条。刷新概览不会重新扫描。`"
             show-icon :closable="false" class="mb-12px"
           />
           <el-table :data="scan.expectations ?? []" border size="small" class="mb-12px">
