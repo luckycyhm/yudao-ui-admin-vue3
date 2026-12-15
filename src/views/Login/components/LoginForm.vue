@@ -6,75 +6,56 @@
     :rules="LoginRules"
     class="login-form"
     label-position="top"
-    label-width="120px"
     size="large"
   >
-    <el-row class="mx-[-10px]">
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <LoginFormTitle class="w-full" />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
-          <el-input
-            v-model="loginData.loginForm.tenantName"
-            :placeholder="t('login.tenantNamePlaceholder')"
-            :prefix-icon="iconHouse"
-            link
-            type="primary"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="username">
-          <el-input
-            v-model="loginData.loginForm.username"
-            :placeholder="t('login.usernamePlaceholder')"
-            :prefix-icon="iconAvatar"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="password">
-          <el-input
-            v-model="loginData.loginForm.password"
-            :placeholder="t('login.passwordPlaceholder')"
-            :prefix-icon="iconLock"
-            show-password
-            type="password"
-            @keyup.enter="getCode()"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px mt-[-20px] mb-[-20px]">
-        <el-form-item>
-          <el-row justify="space-between" style="width: 100%">
-            <el-col :span="6">
-              <el-checkbox v-model="loginData.loginForm.rememberMe">
-                {{ t('login.remember') }}
-              </el-checkbox>
-            </el-col>
-            <el-col :offset="6" :span="12">
-              <el-link
-                class="float-right"
-                :disabled="loginLoading"
-                type="primary"
-                @click="setLoginState(LoginStateEnum.RESET_PASSWORD)"
-              >
-                {{ t('login.forgetPassword') }}
-              </el-link>
-            </el-col>
-          </el-row>
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" type="primary" @click="getCode()">
-            {{ t('login.login') }}
-          </el-button>
-        </el-form-item>
-      </el-col>
+    <div class="auth-form-stack">
+      <div class="auth-form-heading">
+        <LoginFormTitle class="w-full" />
+      </div>
+      <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
+        <el-input
+          v-model="loginData.loginForm.tenantName"
+          :placeholder="t('login.tenantNamePlaceholder')"
+          :prefix-icon="iconHouse"
+          link
+          type="primary"
+        />
+      </el-form-item>
+      <el-form-item prop="username">
+        <el-input
+          v-model="loginData.loginForm.username"
+          :placeholder="t('login.usernamePlaceholder')"
+          :prefix-icon="iconAvatar"
+        />
+      </el-form-item>
+      <el-form-item prop="password">
+        <el-input
+          v-model="loginData.loginForm.password"
+          :placeholder="t('login.passwordPlaceholder')"
+          :prefix-icon="iconLock"
+          show-password
+          type="password"
+          @keyup.enter="getCode()"
+        />
+      </el-form-item>
+      <div class="auth-form-meta">
+        <el-checkbox v-model="loginData.loginForm.rememberMe">
+          {{ t('login.remember') }}
+        </el-checkbox>
+        <el-link
+          :underline="false"
+          :disabled="loginLoading"
+          type="primary"
+          @click="setLoginState(LoginStateEnum.RESET_PASSWORD)"
+        >
+          {{ t('login.forgetPassword') }}
+        </el-link>
+      </div>
+      <el-form-item class="auth-form-submit">
+        <el-button :loading="loginLoading" class="w-full" type="primary" @click="getCode()">
+          {{ t('login.login') }}
+        </el-button>
+      </el-form-item>
       <Verify
         v-if="loginData.captchaEnable === 'true'"
         ref="verify"
@@ -83,43 +64,31 @@
         mode="pop"
         @success="handleLogin"
       />
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-row :gutter="5" justify="space-between" style="width: 100%">
-            <el-col :span="8">
-              <el-button class="w-full" :disabled="loginLoading" @click="setLoginState(LoginStateEnum.MOBILE)">
-                {{ t('login.btnMobile') }}
-              </el-button>
-            </el-col>
-            <el-col :span="8">
-              <el-button class="w-full" :disabled="loginLoading" @click="handleQrcodeLogin">
-                {{ t('login.btnQRCode') }}
-              </el-button>
-            </el-col>
-            <el-col :span="8">
-              <el-button class="w-full" :disabled="loginLoading" @click="setLoginState(LoginStateEnum.REGISTER)">
-                {{ t('login.btnRegister') }}
-              </el-button>
-            </el-col>
-          </el-row>
-        </el-form-item>
-      </el-col>
+      <div class="auth-mode-actions">
+        <el-button class="auth-mode-btn" :disabled="loginLoading" @click="setLoginState(LoginStateEnum.MOBILE)">
+          {{ t('login.btnMobile') }}
+        </el-button>
+        <el-button class="auth-mode-btn" :disabled="loginLoading" @click="handleQrcodeLogin">
+          {{ t('login.btnQRCode') }}
+        </el-button>
+        <el-button class="auth-mode-btn" :disabled="loginLoading" @click="setLoginState(LoginStateEnum.REGISTER)">
+          {{ t('login.btnRegister') }}
+        </el-button>
+      </div>
       <template v-if="enabledSocialProviders.length">
-        <el-divider content-position="center">{{ t('login.otherLogin') }}</el-divider>
-        <el-col :span="24" class="px-10px">
-          <div class="social-options">
-            <el-button
-              v-for="provider in enabledSocialProviders"
-              :key="provider.type"
-              :disabled="loginLoading"
-              @click="doSocialLogin(provider.type)"
-            >
-              {{ provider.title }}{{ t('login.login') }}
-            </el-button>
-          </div>
-        </el-col>
+        <el-divider class="social-divider" content-position="center">{{ t('login.otherLogin') }}</el-divider>
+        <div class="social-options">
+          <el-button
+            v-for="provider in enabledSocialProviders"
+            :key="provider.type"
+            :disabled="loginLoading"
+            @click="doSocialLogin(provider.type)"
+          >
+            {{ provider.title }}{{ t('login.login') }}
+          </el-button>
+        </div>
       </template>
-    </el-row>
+    </div>
   </el-form>
 </template>
 <script lang="ts" setup>
@@ -284,6 +253,43 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.auth-form-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form-heading {
+  margin-bottom: 12px;
+}
+
+.auth-form-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: -4px 0 16px;
+}
+
+.auth-form-submit {
+  margin-bottom: 14px;
+}
+
+.auth-mode-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.auth-mode-btn {
+  width: 100%;
+  margin: 0;
+}
+
+.social-divider {
+  margin: 20px 0 16px;
+}
+
 .social-options {
   display: flex;
   flex-wrap: wrap;
@@ -293,5 +299,11 @@ onMounted(() => {
 .social-options .el-button {
   flex: 1;
   margin: 0;
+}
+
+@media (max-width: 400px) {
+  .auth-mode-actions {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

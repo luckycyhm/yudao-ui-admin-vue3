@@ -73,8 +73,15 @@ const bindSocial = async () => {
   message.success('绑定成功')
 }
 
-const changeBinding = async (row: { type: number; enabled: boolean; openid?: string }) => {
+const changeBinding = async (row: { type: number; title: string; enabled: boolean; openid?: string }) => {
   if (working.value !== undefined) return
+  if (row.openid) {
+    try {
+      await message.confirm(`确认解绑「${row.title}」吗？解绑后将无法使用该方式直接登录。`)
+    } catch {
+      return
+    }
+  }
   working.value = row.type
   try {
     if (row.openid) {
@@ -105,31 +112,61 @@ onMounted(async () => {
 
 <template>
   <div v-loading="loading" class="social-accounts">
-    <div v-if="failed" role="alert">
-      绑定信息读取失败
-      <el-button link type="primary" @click="initSocial">重试</el-button>
-    </div>
+    <p class="social-intro">绑定后可直接使用对应第三方账号登录后台，解绑不会影响账号密码登录。</p>
+
+    <el-alert
+      v-if="failed"
+      type="error"
+      show-icon
+      :closable="false"
+      title="绑定信息读取失败"
+      class="social-alert"
+    >
+      <el-button link type="primary" @click="initSocial">重新读取</el-button>
+    </el-alert>
+
     <template v-else-if="!loading">
-      <p v-if="!socialUsers.length">暂无可用的社交账号绑定方式</p>
-      <div v-for="row in socialUsers" :key="row.type" class="social-account">
-        <span>
-          <el-icon v-if="row.enabled" aria-hidden="true">
-            <ChatDotSquare v-if="row.type === SystemUserSocialTypeEnum.WECHAT_ENTERPRISE.type" />
-            <Connection v-else />
-          </el-icon>
-          {{ row.title }}
-        </span>
-        <span>{{ row.openid ? '已绑定' : '未绑定' }}</span>
-        <el-button
-          type="primary"
-          link
-          :loading="working === row.type"
-          :disabled="working !== undefined"
-          :aria-label="(row.openid ? '解绑' : '绑定') + row.title"
-          @click="changeBinding(row)"
-        >
-          {{ row.openid ? '解绑' : '绑定' }}
-        </el-button>
+      <div v-if="!socialUsers.length" class="social-empty">
+        <el-empty description="暂无可用的社交账号绑定方式" :image-size="56" />
+      </div>
+
+      <div v-else class="social-list" role="list">
+        <div v-for="row in socialUsers" :key="row.type" class="social-account" role="listitem">
+          <div class="social-account-main">
+            <span class="social-icon-frame" aria-hidden="true">
+              <el-icon :size="18">
+                <ChatDotSquare v-if="row.type === SystemUserSocialTypeEnum.WECHAT_ENTERPRISE.type" />
+                <Connection v-else />
+              </el-icon>
+            </span>
+            <div class="social-account-info">
+              <div class="social-account-title">{{ row.title }}</div>
+              <div class="social-account-desc">
+                <template v-if="row.openid">
+                  {{ row.enabled ? '已关联当前账号，可随时解除绑定' : '已关联当前账号（当前环境未开启新绑定，仅可解绑）' }}
+                </template>
+                <template v-else>尚未绑定，点击右侧按钮前往授权</template>
+              </div>
+            </div>
+          </div>
+
+          <div class="social-account-actions">
+            <el-tag :type="row.openid ? 'success' : 'info'" size="small" effect="plain">
+              {{ row.openid ? '已绑定' : '未绑定' }}
+            </el-tag>
+            <el-button
+              :type="row.openid ? 'danger' : 'primary'"
+              plain
+              size="small"
+              :loading="working === row.type"
+              :disabled="working !== undefined"
+              :aria-label="(row.openid ? '解绑' : '绑定') + row.title"
+              @click="changeBinding(row)"
+            >
+              {{ row.openid ? '解绑' : '去绑定' }}
+            </el-button>
+          </div>
+        </div>
       </div>
     </template>
   </div>
@@ -137,22 +174,94 @@ onMounted(async () => {
 
 <style scoped>
 .social-accounts {
-  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 80px;
+}
+
+.social-intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
+.social-alert {
+  margin: 0;
+}
+
+.social-empty {
+  padding: 12px 0;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+
+.social-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .social-account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--el-border-color-light);
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
 }
 
-.social-account span:first-child {
+.social-account-main {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-right: auto;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.social-icon-frame {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  border-radius: 8px;
+}
+
+.social-account-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.social-account-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
+}
+
+.social-account-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+}
+
+.social-account-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
 }
 </style>

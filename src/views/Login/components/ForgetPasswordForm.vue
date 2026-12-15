@@ -6,37 +6,30 @@
     :rules="rules"
     class="login-form"
     label-position="top"
-    label-width="120px"
     size="large"
   >
-    <el-row class="mx-[-10px]">
+    <div class="auth-form-stack">
+      <div class="auth-form-heading">
+        <LoginFormTitle class="w-full" />
+      </div>
       <!-- 租户名 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <LoginFormTitle class="w-full" />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item v-if="resetPasswordData.tenantEnable === 'true'" prop="tenantName">
-          <el-input
-            v-model="resetPasswordData.tenantName"
-            :placeholder="t('login.tenantNamePlaceholder')"
-            :prefix-icon="iconHouse"
-            type="primary"
-            link
-          />
-        </el-form-item>
-      </el-col>
+      <el-form-item v-if="resetPasswordData.tenantEnable === 'true'" prop="tenantName">
+        <el-input
+          v-model="resetPasswordData.tenantName"
+          :placeholder="t('login.tenantNamePlaceholder')"
+          :prefix-icon="iconHouse"
+          type="primary"
+          link
+        />
+      </el-form-item>
       <!-- 手机号 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="mobile">
-          <el-input
-            v-model="resetPasswordData.mobile"
-            :placeholder="t('login.mobileNumberPlaceholder')"
-            :prefix-icon="iconCellphone"
-          />
-        </el-form-item>
-      </el-col>
+      <el-form-item prop="mobile">
+        <el-input
+          v-model="resetPasswordData.mobile"
+          :placeholder="t('login.mobileNumberPlaceholder')"
+          :prefix-icon="iconCellphone"
+        />
+      </el-form-item>
       <Verify
         ref="verify"
         v-if="resetPasswordData.captchaEnable === 'true'"
@@ -46,68 +39,53 @@
         @success="getSmsCode"
       />
       <!-- 验证码 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="code">
-          <el-row :gutter="5" justify="space-between" style="width: 100%">
-            <el-col :span="24">
-              <el-input
-                v-model="resetPasswordData.code"
-                :placeholder="t('login.codePlaceholder')"
-                :prefix-icon="iconCircleCheck"
-              >
-                <template #append>
-                  <el-button
-                    v-if="mobileCodeTimer <= 0"
-                    :disabled="loginLoading"
-                    @click="getCode"
-                  >
-                    {{ t('login.getSmsCode') }}
-                  </el-button>
-                  <span v-else>
-                    {{ mobileCodeTimer }}秒后可重新获取
-                  </span>
-                </template>
-              </el-input>
-            </el-col>
-          </el-row>
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="password">
-          <InputPassword
-            v-model="resetPasswordData.password"
-            :placeholder="t('login.passwordPlaceholder')"
-            class="w-full"
-            :strength="true"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="check_password">
-          <InputPassword
-            v-model="resetPasswordData.check_password"
-            :placeholder="t('login.checkPassword')"
-            class="w-full"
-            :strength="true"
-          />
-        </el-form-item>
-      </el-col>
+      <el-form-item prop="code">
+        <el-input
+          v-model="resetPasswordData.code"
+          :placeholder="t('login.codePlaceholder')"
+          :prefix-icon="iconCircleCheck"
+          class="sms-code-input"
+        >
+          <template #append>
+            <el-button
+              v-if="mobileCodeTimer <= 0"
+              :disabled="loginLoading"
+              @click="getCode"
+            >
+              {{ t('login.getSmsCode') }}
+            </el-button>
+            <span v-else class="sms-countdown">
+              {{ mobileCodeTimer }}秒后可重新获取
+            </span>
+          </template>
+        </el-input>
+      </el-form-item>
+      <el-form-item prop="password">
+        <InputPassword
+          v-model="resetPasswordData.password"
+          :placeholder="t('login.passwordPlaceholder')"
+          class="w-full"
+          :strength="true"
+        />
+      </el-form-item>
+      <el-form-item prop="check_password">
+        <InputPassword
+          v-model="resetPasswordData.check_password"
+          :placeholder="t('login.checkPassword')"
+          class="w-full"
+          :strength="true"
+        />
+      </el-form-item>
       <!-- 登录按钮 / 返回按钮 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" type="primary" @click="resetPassword()">
-            {{ t('login.resetPassword') }}
-          </el-button>
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-button :disabled="loginLoading" class="w-full" @click="handleBackLogin()">
-            {{ t('login.backLogin') }}
-          </el-button>
-        </el-form-item>
-      </el-col>
-    </el-row>
+      <div class="auth-action-stack">
+        <el-button :loading="loginLoading" class="w-full" type="primary" @click="resetPassword()">
+          {{ t('login.resetPassword') }}
+        </el-button>
+        <el-button :disabled="loginLoading" class="w-full" @click="handleBackLogin()">
+          {{ t('login.backLogin') }}
+        </el-button>
+      </div>
+    </div>
   </el-form>
 </template>
 <script lang="ts" setup>
@@ -228,3 +206,31 @@ const resetPassword = () =>
     setLoginState(LoginStateEnum.LOGIN)
   })
 </script>
+
+<style scoped>
+.auth-form-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form-heading {
+  margin-bottom: 12px;
+}
+
+.auth-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.auth-action-stack .el-button {
+  margin: 0;
+}
+
+.sms-countdown {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-secondary);
+}
+</style>

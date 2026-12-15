@@ -155,90 +155,63 @@ onMounted(() => {
       ref="formLogin"
       :model="loginData.loginForm"
       :rules="LoginRules"
-      class="login-form"
+      class="login-form social-login-form"
       label-position="top"
-      label-width="120px"
       size="large"
     >
-      <el-row style="margin-right: -10px; margin-left: -10px">
-        <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
-          <el-form-item>
-            <LoginFormTitle style="width: 100%" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
-          <el-form-item v-if="loginData.tenantEnable" prop="tenantName">
-            <el-input
-              v-model="loginData.loginForm.tenantName"
-              :placeholder="t('login.tenantNamePlaceholder')"
-              :prefix-icon="iconHouse"
-              link
-              type="primary"
-            />
-          </el-form-item>
-        </el-col>
-        <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
-          <el-form-item prop="username">
-            <el-input
-              v-model="loginData.loginForm.username"
-              :placeholder="t('login.usernamePlaceholder')"
-              :prefix-icon="iconAvatar"
-            />
-          </el-form-item>
-        </el-col>
-        <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
-          <el-form-item prop="password">
-            <el-input
-              v-model="loginData.loginForm.password"
-              :placeholder="t('login.passwordPlaceholder')"
-              :prefix-icon="iconLock"
-              show-password
-              type="password"
-              @keyup.enter="getCode()"
-            />
-          </el-form-item>
-        </el-col>
-        <el-col
-          :span="24"
-          style="
-            padding-right: 10px;
-            padding-left: 10px;
-            margin-top: -20px;
-            margin-bottom: -20px;
-          "
-        >
-          <el-form-item>
-            <el-row justify="space-between" style="width: 100%">
-              <el-col :span="6">
-                <el-checkbox v-model="loginData.loginForm.rememberMe">
-                  {{ t('login.remember') }}
-                </el-checkbox>
-              </el-col>
-              <el-col :offset="6" :span="12">
-                <el-link
-                  style="float: right"
-                  type="primary"
-                  :disabled="loginLoading"
-                  @click="resetPassword"
-                >
-                  {{ t('login.forgetPassword') }}
-                </el-link>
-              </el-col>
-            </el-row>
-          </el-form-item>
-        </el-col>
-        <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
-          <el-form-item>
-            <el-button
-              :loading="loginLoading"
-              class="w-[100%]"
-              type="primary"
-              @click="getCode()"
-            >
-              {{ t('login.login') }}
-            </el-button>
-          </el-form-item>
-        </el-col>
+      <div class="auth-form-stack">
+        <div class="auth-form-heading">
+          <LoginFormTitle class="w-full" />
+        </div>
+        <el-form-item v-if="loginData.tenantEnable" prop="tenantName">
+          <el-input
+            v-model="loginData.loginForm.tenantName"
+            :placeholder="t('login.tenantNamePlaceholder')"
+            :prefix-icon="iconHouse"
+            link
+            type="primary"
+          />
+        </el-form-item>
+        <el-form-item prop="username">
+          <el-input
+            v-model="loginData.loginForm.username"
+            :placeholder="t('login.usernamePlaceholder')"
+            :prefix-icon="iconAvatar"
+          />
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input
+            v-model="loginData.loginForm.password"
+            :placeholder="t('login.passwordPlaceholder')"
+            :prefix-icon="iconLock"
+            show-password
+            type="password"
+            @keyup.enter="getCode()"
+          />
+        </el-form-item>
+        <div class="auth-form-meta">
+          <el-checkbox v-model="loginData.loginForm.rememberMe">
+            {{ t('login.remember') }}
+          </el-checkbox>
+          <el-link
+            type="primary"
+            :underline="false"
+            :disabled="loginLoading"
+            @click="resetPassword"
+          >
+            {{ t('login.forgetPassword') }}
+          </el-link>
+        </div>
+        <el-form-item class="auth-form-submit">
+          <el-button
+            :loading="loginLoading"
+            class="w-full"
+            type="primary"
+            @click="getCode()"
+          >
+            {{ t('login.login') }}
+          </el-button>
+        </el-form-item>
         <Verify
           v-if="loginData.captchaEnable"
           ref="verify"
@@ -247,7 +220,31 @@ onMounted(() => {
           mode="pop"
           @success="handleLogin"
         />
-      </el-row>
+      </div>
     </el-form>
   </LoginLayout>
 </template>
+
+<style scoped>
+.auth-form-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form-heading {
+  margin-bottom: 12px;
+}
+
+.auth-form-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: -4px 0 16px;
+}
+
+.auth-form-submit {
+  margin-bottom: 0;
+}
+</style>

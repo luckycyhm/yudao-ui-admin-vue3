@@ -6,23 +6,23 @@
       <slot name="toolBarLeft"></slot>
       <!-- 中心操作区 -->
       <div class="header-center flex flex-1 items-center justify-center">
-        <span>{{ title }}</span>
+        <span class="header-title">{{ title }}</span>
       </div>
       <!-- 右侧操作区 -->
       <el-button-group class="header-right">
         <el-tooltip content="重置">
-          <el-button @click="handleReset">
-            <Icon :size="24" icon="system-uicons:reset-alt" />
+          <el-button aria-label="重置" @click="handleReset">
+            <Icon :size="20" icon="system-uicons:reset-alt" />
           </el-button>
         </el-tooltip>
         <el-tooltip v-if="previewUrl" content="预览">
-          <el-button @click="handlePreview">
-            <Icon :size="24" icon="ep:view" />
+          <el-button aria-label="预览" @click="handlePreview">
+            <Icon :size="20" icon="ep:view" />
           </el-button>
         </el-tooltip>
         <el-tooltip content="保存">
-          <el-button @click="handleSave">
-            <Icon :size="24" icon="ep:check" />
+          <el-button aria-label="保存" type="primary" @click="handleSave">
+            <Icon :size="20" icon="ep:check" />
           </el-button>
         </el-tooltip>
       </el-button-group>
@@ -142,8 +142,8 @@
         >
           <!-- 组件名称 -->
           <template #header>
-            <div class="flex items-center gap-8px">
-              <Icon :icon="selectedComponent?.icon" color="gray" />
+            <div class="editor-right__title">
+              <Icon :icon="selectedComponent?.icon" color="var(--el-text-color-secondary)" />
               <span>{{ selectedComponent?.name }}</span>
             </div>
           </template>
@@ -164,14 +164,14 @@
 
   <!-- 预览弹框 -->
   <Dialog v-model="previewDialogVisible" title="预览" width="700">
-    <div class="flex justify-around">
+    <div class="editor-preview">
       <IFrame
         :src="previewUrl"
-        class="w-375px border-4px border-rounded-8px border-solid p-2px h-667px!"
+        class="editor-preview__frame w-375px h-667px!"
       />
-      <div class="flex flex-col">
+      <div class="editor-preview__qr">
         <el-text>手机扫码预览</el-text>
-        <Qrcode :text="previewUrl" logo="/logo.gif" />
+        <Qrcode :text="previewUrl" :logo="logoImg" />
       </div>
     </div>
   </Dialog>
@@ -200,6 +200,7 @@ import { DiyComponent, DiyComponentLibrary, PageConfig } from '@/components/DiyE
 import { componentConfigs } from '@/components/DiyEditor/components/mobile'
 import { array, oneOfType } from 'vue-types'
 import { propTypes } from '@/utils/propTypes'
+import logoImg from '@/assets/imgs/logo.png'
 
 /** 页面装修详情页 */
 defineOptions({ name: 'DiyPageDetail' })
@@ -462,24 +463,31 @@ onMounted(() => setDefaultSelectedComponent())
 <style lang="scss" scoped>
 /* 手机宽度 */
 $phone-width: 375px;
-$toolbar-height: 42px;
+$toolbar-height: 46px;
 
 /* 根节点样式 */
 .editor {
   display: flex;
   height: 100%;
   margin: calc(0px - var(--app-content-padding));
+  background-color: var(--app-content-bg-color);
   flex-direction: column;
 
   /* 顶部：工具栏 */
   .editor-header {
     display: flex;
     height: $toolbar-height;
-    padding: 0;
+    padding: 0 0 0 12px;
     background-color: var(--el-bg-color);
-    border-bottom: solid 1px var(--el-border-color);
+    border-bottom: solid 1px var(--el-border-color-lighter);
     align-items: center;
     justify-content: space-between;
+
+    .header-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
 
     /* 工具栏：右侧按钮 */
     .header-right {
@@ -487,6 +495,7 @@ $toolbar-height: 42px;
 
       .el-button {
         height: 100%;
+        padding: 0 16px;
       }
     }
 
@@ -509,12 +518,24 @@ $toolbar-height: 42px;
     /* 右侧属性面板 */
     .editor-right {
       overflow: hidden;
-      box-shadow: -8px 0 8px -8px rgb(0 0 0 / 12%);
+      background-color: var(--el-bg-color);
+      border-left: 1px solid var(--el-border-color-lighter);
+      box-shadow: -6px 0 16px rgb(15 23 42 / 5%);
       flex-shrink: 0;
+
+      .editor-right__title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--el-text-color-primary);
+      }
 
       /* 属性面板顶部：减少内边距 */
       :deep(.el-card__header) {
-        padding: 8px 16px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--el-border-color-lighter);
       }
 
       /* 属性面板分组 */
@@ -527,9 +548,10 @@ $toolbar-height: 42px;
 
         /* 属性分组名称 */
         .el-card__header {
-          padding: 8px 32px;
-          background: var(--el-bg-color-page);
-          border: none;
+          padding: 10px 20px;
+          background: var(--el-fill-color-light);
+          border-top: 1px solid var(--el-border-color-lighter);
+          border-bottom: 1px solid var(--el-border-color-lighter);
         }
 
         .el-card__body {
@@ -543,7 +565,7 @@ $toolbar-height: 42px;
       position: relative;
       display: flex;
       width: 100%;
-      margin: 16px 0 0;
+      padding-top: 16px;
       overflow: hidden;
       background-color: var(--app-content-bg-color);
       flex: 1 1 0;
@@ -555,6 +577,12 @@ $toolbar-height: 42px;
         display: flex;
         width: $phone-width;
         margin: 0 auto;
+        overflow: hidden;
+        background-color: var(--el-bg-color);
+        border: 1px solid var(--el-border-color-lighter);
+        border-bottom: 0;
+        border-radius: 12px 12px 0 0;
+        box-shadow: 0 8px 24px rgb(15 23 42 / 6%);
         flex-direction: column;
 
         /* 手机顶部状态栏 */
@@ -568,7 +596,12 @@ $toolbar-height: 42px;
       /* 手机底部导航 */
       .editor-design-bottom {
         width: $phone-width;
-        margin: 0 auto;
+        margin: 0 auto 12px;
+        overflow: hidden;
+        border: 1px solid var(--el-border-color-lighter);
+        border-top: 0;
+        border-radius: 0 0 12px 12px;
+        box-shadow: 0 8px 24px rgb(15 23 42 / 6%);
       }
 
       /* 手机页面编辑区域 */
@@ -581,8 +614,12 @@ $toolbar-height: 42px;
           width: $phone-width;
           height: 100%;
           margin: 0 auto;
+          background-color: var(--el-bg-color);
           background-repeat: no-repeat;
           background-size: 100% 100%;
+          border-right: 1px solid var(--el-border-color-lighter);
+          border-left: 1px solid var(--el-border-color-lighter);
+          box-shadow: 0 10px 28px rgb(15 23 42 / 6%);
 
           .drag-area {
             width: 100%;
@@ -594,15 +631,17 @@ $toolbar-height: 42px;
       /* 固定布局的组件 操作按钮区 */
       .fixed-component-action-group {
         position: absolute;
-        top: 0;
+        top: 16px;
         right: 16px;
         display: flex;
         flex-direction: column;
         gap: 8px;
 
         :deep(.el-tag) {
-          border: none;
-          box-shadow: 0 2px 8px 0 rgb(0 0 0 / 10%);
+          cursor: pointer;
+          border: 1px solid var(--el-border-color-lighter);
+          border-radius: 8px;
+          box-shadow: 0 2px 8px rgb(15 23 42 / 8%);
 
           .el-tag__content {
             display: flex;
@@ -617,6 +656,33 @@ $toolbar-height: 42px;
         }
       }
     }
+  }
+}
+
+.editor-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-around;
+  gap: 20px;
+
+  &__frame {
+    padding: 4px;
+    background-color: var(--el-bg-color);
+    border: 1px solid var(--el-border-color);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+  }
+
+  &__qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    background-color: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 10px;
   }
 }
 </style>

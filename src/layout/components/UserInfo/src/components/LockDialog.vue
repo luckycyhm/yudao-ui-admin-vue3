@@ -29,7 +29,6 @@ const emit = defineEmits(['update:modelValue'])
 const dialogVisible = computed({
   get: () => props.modelValue,
   set: (val) => {
-    console.log('set: ', val)
     emit('update:modelValue', val)
   }
 })
@@ -61,18 +60,24 @@ const handleLock = async () => {
 <template>
   <Dialog
     v-model="dialogVisible"
-    width="500px"
-    max-height="170px"
+    width="440px"
+    max-height="240px"
     :class="prefixCls"
     :title="dialogTitle"
   >
-    <div class="flex flex-col items-center">
-      <ElAvatar :src="avatar" :icon="UserFilled" :size="70" alt="" />
-      <span class="text-14px my-10px text-[var(--top-header-text-color)]">
+    <div class="lock-dialog__profile">
+      <ElAvatar :src="avatar" :icon="UserFilled" :size="68" alt="" class="lock-dialog__avatar" />
+      <span class="lock-dialog__name">
         {{ userName }}
       </span>
     </div>
-    <el-form ref="formRef" :model="formData" :rules="formRules" label-width="80px">
+    <el-form
+      ref="formRef"
+      :model="formData"
+      :rules="formRules"
+      label-width="84px"
+      @submit.prevent="handleLock"
+    >
       <el-form-item :label="t('lock.lockPassword')" prop="password">
         <el-input
           type="password"
@@ -80,16 +85,36 @@ const handleLock = async () => {
           :placeholder="'请输入' + t('lock.lockPassword')"
           clearable
           show-password
+          @keyup.enter="handleLock"
         />
       </el-form-item>
     </el-form>
     <template #footer>
+      <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
       <el-button type="primary" @click="handleLock">{{ t('lock.lock') }}</el-button>
     </template>
   </Dialog>
 </template>
 
 <style lang="scss" scoped>
+.lock-dialog__profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.lock-dialog__avatar {
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.lock-dialog__name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
 :global(.v-lock-dialog) {
   @media (width <= 767px) {
     max-width: calc(100vw - 16px);

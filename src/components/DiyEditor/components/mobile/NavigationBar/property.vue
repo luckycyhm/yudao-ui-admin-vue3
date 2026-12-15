@@ -1,10 +1,10 @@
 <template>
-  <el-form label-width="80px" :model="formData" :rules="rules">
+  <el-form class="nav-bar-property" label-width="80px" :model="formData" :rules="rules">
     <el-form-item label="样式" prop="styleType">
       <el-radio-group v-model="formData!.styleType">
         <el-radio value="normal">标准</el-radio>
         <el-tooltip
-          content="沉侵式头部仅支持微信小程序、APP，建议页面第一个组件为图片展示类组件"
+          content="沉浸式头部仅支持微信小程序、APP，建议页面第一个组件为图片展示类组件"
           placement="top"
         >
           <el-radio value="inner">沉浸式</el-radio>
@@ -31,15 +31,15 @@
       <ColorInput v-model="formData.bgColor" />
     </el-form-item>
     <el-form-item label="背景图片" prop="bgImg" v-else>
-      <div class="flex items-center">
+      <div class="nav-bar-property__upload">
         <UploadImg v-model="formData.bgImg" :limit="1" width="56px" height="56px" />
-        <span class="text-xs text-gray-400 ml-2 mb-2">建议宽度：750</span>
+        <span class="nav-bar-property__hint">建议宽度：750</span>
       </div>
     </el-form-item>
     <el-card class="property-group" shadow="never">
       <template #header>
-        <div class="flex items-center justify-between">
-          <span>内容（小程序）</span>
+        <div class="nav-bar-property__group-header">
+          <span class="nav-bar-property__group-title">内容（小程序）</span>
           <el-form-item prop="_local.previewMp" class="m-b-0!">
             <el-checkbox
               v-model="formData._local.previewMp"
@@ -54,8 +54,8 @@
     </el-card>
     <el-card class="property-group" shadow="never">
       <template #header>
-        <div class="flex items-center justify-between">
-          <span>内容（非小程序）</span>
+        <div class="nav-bar-property__group-header">
+          <span class="nav-bar-property__group-title">内容（非小程序）</span>
           <el-form-item prop="_local.previewOther" class="m-b-0!">
             <el-checkbox
               v-model="formData._local.previewOther"
@@ -90,4 +90,31 @@ if (!formData.value._local) {
 }
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.nav-bar-property {
+  &__upload {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__hint {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--el-text-color-secondary);
+  }
+
+  &__group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__group-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+}
+</style>

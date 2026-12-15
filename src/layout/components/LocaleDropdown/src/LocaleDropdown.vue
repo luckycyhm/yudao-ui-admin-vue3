@@ -35,15 +35,62 @@ const setLang = (lang: LocaleType) => {
 
 <template>
   <ElDropdown :class="prefixCls" trigger="click" @command="setLang">
-    <button type="button" :aria-label="t('setting.interfaceLanguage')" class="inline-flex cursor-pointer items-center justify-center border-none bg-transparent p-0">
+    <button
+      type="button"
+      :aria-label="t('setting.interfaceLanguage')"
+      :title="t('setting.interfaceLanguage')"
+      class="locale-dropdown__trigger"
+    >
       <Icon :class="$attrs.class" :color="color" :size="18" icon="ion:language-sharp" />
     </button>
     <template #dropdown>
       <ElDropdownMenu>
-        <ElDropdownItem v-for="item in langMap" :key="item.lang" :command="item.lang">
+        <ElDropdownItem
+          v-for="item in langMap"
+          :key="item.lang"
+          :command="item.lang"
+          :class="{ 'is-active-locale': item.lang === currentLang.lang }"
+        >
           {{ item.name }}
         </ElDropdownItem>
       </ElDropdownMenu>
     </template>
   </ElDropdown>
 </template>
+
+<style scoped lang="scss">
+.locale-dropdown__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  transition: background-color 0.16s ease;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--top-header-hover-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+:deep(.is-active-locale) {
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .locale-dropdown__trigger {
+    transition: none;
+  }
+}
+</style>

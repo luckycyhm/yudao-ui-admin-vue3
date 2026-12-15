@@ -6,80 +6,76 @@
     :rules="registerRules"
     class="login-form"
     label-position="top"
-    label-width="120px"
     size="large"
+    @submit.prevent="getCode()"
   >
-    <el-row class="mx-[-10px]">
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <LoginFormTitle class="w-full" />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item v-if="registerData.tenantEnable === 'true'" prop="tenantName">
-          <el-input
-            v-model="registerData.registerForm.tenantName"
-            :placeholder="t('login.tenantname')"
-            :prefix-icon="iconHouse"
-            link
-            type="primary"
-            size="large"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="username">
-          <el-input
-            v-model="registerData.registerForm.username"
-            :placeholder="t('login.username')"
-            size="large"
-            :prefix-icon="iconAvatar"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="nickname">
-          <el-input
-            v-model="registerData.registerForm.nickname"
-            placeholder="昵称"
-            size="large"
-            :prefix-icon="iconAvatar"
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="password">
-          <el-input
-            v-model="registerData.registerForm.password"
-            type="password"
-            auto-complete="off"
-            :placeholder="t('login.password')"
-            size="large"
-            :prefix-icon="iconLock"
-            show-password
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="confirmPassword">
-          <el-input
-            v-model="registerData.registerForm.confirmPassword"
-            type="password"
-            size="large"
-            auto-complete="off"
-            :placeholder="t('login.checkPassword')"
-            :prefix-icon="iconLock"
-            show-password
-          />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" type="primary" @click="getCode()">
-            {{ t('login.register') }}
-          </el-button>
-        </el-form-item>
-      </el-col>
+    <div class="auth-form-stack">
+      <div class="auth-form-heading">
+        <LoginFormTitle class="w-full" />
+      </div>
+      <el-form-item v-if="registerData.tenantEnable === 'true'" prop="tenantName">
+        <el-input
+          v-model="registerData.registerForm.tenantName"
+          :placeholder="t('login.tenantname')"
+          :prefix-icon="iconHouse"
+          autocomplete="organization"
+          :disabled="loginLoading"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item prop="username">
+        <el-input
+          v-model="registerData.registerForm.username"
+          :placeholder="t('login.username')"
+          :prefix-icon="iconAvatar"
+          autocomplete="username"
+          :disabled="loginLoading"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item prop="nickname">
+        <el-input
+          v-model="registerData.registerForm.nickname"
+          placeholder="昵称"
+          :prefix-icon="iconAvatar"
+          autocomplete="nickname"
+          :disabled="loginLoading"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item prop="password">
+        <el-input
+          v-model="registerData.registerForm.password"
+          type="password"
+          autocomplete="new-password"
+          :placeholder="t('login.password')"
+          :prefix-icon="iconLock"
+          :disabled="loginLoading"
+          show-password
+        />
+      </el-form-item>
+      <el-form-item prop="confirmPassword">
+        <el-input
+          v-model="registerData.registerForm.confirmPassword"
+          type="password"
+          autocomplete="new-password"
+          :placeholder="t('login.checkPassword')"
+          :prefix-icon="iconLock"
+          :disabled="loginLoading"
+          show-password
+        />
+      </el-form-item>
+      <p class="auth-form-hint">
+        账号 4–30 位，密码 5–20 位且不含 &lt; &gt; " ' \ |
+      </p>
+      <div class="auth-action-stack">
+        <el-button :loading="loginLoading" class="w-full" type="primary" native-type="submit">
+          {{ t('login.register') }}
+        </el-button>
+        <el-button class="w-full" :disabled="loginLoading" @click="handleBackLogin()">
+          {{ t('login.hasUser') }}
+        </el-button>
+      </div>
       <Verify
         v-if="registerData.captchaEnable === 'true'"
         ref="verify"
@@ -88,8 +84,7 @@
         mode="pop"
         @success="handleRegister"
       />
-    </el-row>
-    <el-button class="w-full" :disabled="loginLoading" @click="handleBackLogin()">{{ t('login.hasUser') }}</el-button>
+    </div>
   </el-form>
 </template>
 <script lang="ts" setup>
@@ -189,16 +184,28 @@ const handleRegister = (params: any) =>
     await push(redirect.value || '/')
   })
 
+let submittingCode = false
+
 // 获取验证码
 const getCode = async () => {
-  if (loginLoading.value) return
-  // 情况一，未开启：则直接注册
-  if (registerData.captchaEnable === 'false') {
-    await handleRegister({})
-  } else {
-    // 情况二，已开启：则展示验证码；只有完成验证码的情况，才进行注册
-    // 弹出验证码
-    verify.value.show()
+  if (loginLoading.value || submittingCode) return
+  submittingCode = true
+  try {
+    try {
+      if (!(await validForm())) return
+    } catch {
+      return
+    }
+    // 情况一，未开启：则直接注册
+    if (registerData.captchaEnable === 'false') {
+      await handleRegister({})
+    } else {
+      // 情况二，已开启：则展示验证码；只有完成验证码的情况，才进行注册
+      // 弹出验证码
+      verify.value?.show()
+    }
+  } finally {
+    submittingCode = false
   }
 }
 
@@ -232,7 +239,44 @@ watch(
     immediate: true
   }
 )
-watch(getShow, (visible) => {
-  if (visible) getTenantByWebsite()
-}, { immediate: true })
+watch(
+  getShow,
+  (visible) => {
+    if (visible) {
+      getTenantByWebsite()
+    } else {
+      formLogin.value?.clearValidate?.()
+    }
+  },
+  { immediate: true }
+)
 </script>
+
+<style scoped>
+.auth-form-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form-heading {
+  margin-bottom: 12px;
+}
+
+.auth-form-hint {
+  margin: -6px 0 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
+.auth-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.auth-action-stack .el-button {
+  margin: 0;
+}
+</style>

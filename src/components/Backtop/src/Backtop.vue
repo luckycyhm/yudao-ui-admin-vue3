@@ -15,3 +15,12 @@ const prefixCls = getPrefixCls('backtop')
     :target="`.${variables.namespace}-layout-content-scrollbar .${variables.elNamespace}-scrollbar__wrap`"
   />
 </template>
+
+<style lang="scss">
+$prefix-cls: #{$namespace}-backtop;
+
+body.#{$elNamespace}-popup-parent--hidden .#{$prefix-cls}-backtop {
+  display: none;
+  pointer-events: none;
+}
+</style>

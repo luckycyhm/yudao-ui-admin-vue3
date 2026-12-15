@@ -123,11 +123,18 @@ function closedHandler() {
   max-height: 94vh;
   max-height: 94dvh;
   padding: 0;
+  overflow: hidden;
+  background-color: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  box-shadow: 0 18px 42px rgb(15 23 42 / 14%);
 
   &.is-fullscreen {
     max-width: 100vw;
     max-height: 100vh;
     max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
   }
 
   > .#{$elNamespace}-dialog__header,
@@ -140,20 +147,23 @@ function closedHandler() {
 
   > .#{$elNamespace}-dialog__header {
     padding: 0;
-    border-bottom: 1px solid var(--el-border-color);
+    margin-right: 0;
+    background-color: var(--el-bg-color);
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
   > .#{$elNamespace}-dialog__body {
     min-width: 0;
     min-height: 0;
-    padding: 15px;
+    padding: 20px;
     overflow: auto;
     overscroll-behavior: contain;
   }
 
   > .#{$elNamespace}-dialog__footer {
-    padding: 12px 15px;
-    border-top: 1px solid var(--el-border-color);
+    padding: 12px 20px;
+    background-color: var(--el-fill-color-blank);
+    border-top: 1px solid var(--el-border-color-lighter);
   }
 }
 
@@ -161,29 +171,40 @@ function closedHandler() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   min-height: 54px;
-  padding: 0 10px 0 15px;
+  padding: 0 12px 0 20px;
   overflow-wrap: anywhere;
+
+  .#{$elNamespace}-dialog__title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--el-text-color-primary);
+  }
 }
 
 .com-dialog__actions {
   display: flex;
   flex: none;
+  align-items: center;
   gap: 4px;
 
   button {
     display: grid;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     place-items: center;
-    font-size: 18px;
+    font-size: 17px;
     color: var(--el-text-color-regular);
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: var(--el-border-radius-base);
+    border-radius: 6px;
+    transition:
+      color 0.16s ease,
+      background-color 0.16s ease;
 
     &:hover,
     &:focus-visible {
@@ -208,6 +229,12 @@ function closedHandler() {
   .#{$elNamespace}-date-editor {
     min-width: 0;
     max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .com-dialog__actions button {
+    transition: none;
   }
 }
 </style>

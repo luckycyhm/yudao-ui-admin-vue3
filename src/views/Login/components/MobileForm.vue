@@ -6,80 +6,62 @@
     :rules="rules"
     class="login-form"
     label-position="top"
-    label-width="120px"
     size="large"
   >
-    <el-row class="mx-[-10px]">
+    <div class="auth-form-stack">
+      <div class="auth-form-heading">
+        <LoginFormTitle class="w-full" />
+      </div>
       <!-- 租户名 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <LoginFormTitle class="w-full" />
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
-          <el-input
-            v-model="loginData.loginForm.tenantName"
-            :placeholder="t('login.tenantNamePlaceholder')"
-            :prefix-icon="iconHouse"
-            type="primary"
-            link
-          />
-        </el-form-item>
-      </el-col>
+      <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
+        <el-input
+          v-model="loginData.loginForm.tenantName"
+          :placeholder="t('login.tenantNamePlaceholder')"
+          :prefix-icon="iconHouse"
+          type="primary"
+          link
+        />
+      </el-form-item>
       <!-- 手机号 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="mobileNumber">
-          <el-input
-            v-model="loginData.loginForm.mobileNumber"
-            :placeholder="t('login.mobileNumberPlaceholder')"
-            :prefix-icon="iconCellphone"
-          />
-        </el-form-item>
-      </el-col>
+      <el-form-item prop="mobileNumber">
+        <el-input
+          v-model="loginData.loginForm.mobileNumber"
+          :placeholder="t('login.mobileNumberPlaceholder')"
+          :prefix-icon="iconCellphone"
+        />
+      </el-form-item>
       <!-- 验证码 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item prop="code">
-          <el-row :gutter="5" justify="space-between" style="width: 100%">
-            <el-col :span="24">
-              <el-input
-                v-model="loginData.loginForm.code"
-                :placeholder="t('login.codePlaceholder')"
-                :prefix-icon="iconCircleCheck"
-              >
-                <template #append>
-                  <el-button
-                    v-if="mobileCodeTimer <= 0"
-                    :disabled="loginLoading"
-                    @click="getSmsCode"
-                  >
-                    {{ t('login.getSmsCode') }}
-                  </el-button>
-                  <span v-else>
-                    {{ mobileCodeTimer }}秒后可重新获取
-                  </span>
-                </template>
-              </el-input>
-            </el-col>
-          </el-row>
-        </el-form-item>
-      </el-col>
+      <el-form-item prop="code">
+        <el-input
+          v-model="loginData.loginForm.code"
+          :placeholder="t('login.codePlaceholder')"
+          :prefix-icon="iconCircleCheck"
+          class="sms-code-input"
+        >
+          <template #append>
+            <el-button
+              v-if="mobileCodeTimer <= 0"
+              :disabled="loginLoading"
+              @click="getSmsCode"
+            >
+              {{ t('login.getSmsCode') }}
+            </el-button>
+            <span v-else class="sms-countdown">
+              {{ mobileCodeTimer }}秒后可重新获取
+            </span>
+          </template>
+        </el-input>
+      </el-form-item>
       <!-- 登录按钮 / 返回按钮 -->
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-button :loading="loginLoading" class="w-full" type="primary" @click="signIn()">
-            {{ t('login.login') }}
-          </el-button>
-        </el-form-item>
-      </el-col>
-      <el-col :span="24" class="px-10px">
-        <el-form-item>
-          <el-button :disabled="loginLoading" class="w-full" @click="handleBackLogin()">
-            {{ t('login.backLogin') }}
-          </el-button>
-        </el-form-item>
-      </el-col>
-    </el-row>
+      <div class="auth-action-stack">
+        <el-button :loading="loginLoading" class="w-full" type="primary" @click="signIn()">
+          {{ t('login.login') }}
+        </el-button>
+        <el-button :disabled="loginLoading" class="w-full" @click="handleBackLogin()">
+          {{ t('login.backLogin') }}
+        </el-button>
+      </div>
+    </div>
   </el-form>
 </template>
 <script lang="ts" setup>

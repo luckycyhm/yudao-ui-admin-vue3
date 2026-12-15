@@ -1,9 +1,10 @@
 <template>
-  <div>
+  <div class="tenant-visit">
     <el-select
       filterable
       placeholder="请选择租户"
-      class="!w-180px"
+      aria-label="切换租户"
+      class="tenant-visit__select"
       v-model="value"
       @change="handleChange"
       clearable
@@ -44,3 +45,23 @@ onMounted(async () => {
   tenants.value = await TenantApi.getTenantList()
 })
 </script>
+
+<style scoped lang="scss">
+.tenant-visit {
+  width: 180px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.tenant-visit__select {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .tenant-visit {
+    width: 100%;
+    max-width: 148px;
+    flex: 1 1 0;
+  }
+}
+</style>

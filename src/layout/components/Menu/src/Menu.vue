@@ -73,6 +73,15 @@ export default defineComponent({
 
     const collapse = computed(() => appStore.getCollapse)
 
+    const mobile = computed(() => appStore.getMobile)
+
+    const isMenuCollapsed = computed(
+      () =>
+        unref(menuMode) !== 'horizontal' &&
+        !isTwoColumnLayout(unref(layout)) &&
+        unref(collapse)
+    )
+
     const uniqueOpened = computed(() => appStore.getUniqueOpened)
 
     const horizontalOverflowOpened = ref(false)
@@ -203,10 +212,7 @@ export default defineComponent({
     }
 
     const defaultOpeneds = computed(() => {
-      if (unref(menuMode) === 'horizontal') {
-        return []
-      }
-      if (props.rootOnly) {
+      if (unref(menuMode) === 'horizontal' || props.rootOnly || unref(isMenuCollapsed)) {
         return []
       }
       return findOpenMenuPaths(unref(routers), normalizeMenuTargetPath(unref(activeMenu)))
@@ -256,27 +262,52 @@ export default defineComponent({
       }
     )
 
+    const shouldSkipAutoOpen = () =>
+      unref(menuMode) === 'horizontal' || props.rootOnly || unref(isMenuCollapsed)
+
+    const closeAutoOpeneds = (menu: MenuInstance, paths: string[]) => {
+      paths.forEach((path) => {
+        try {
+          menu.close(path)
+        } catch (error) {
+          warnMenuOpenError('close', path, error)
+        }
+      })
+    }
+
     const syncDefaultOpeneds = () => {
-      if (unref(menuMode) === 'horizontal' || props.rootOnly) {
+      if (shouldSkipAutoOpen()) {
+        const prevAutoOpeneds = [...lastAutoOpeneds]
         lastAutoOpeneds = []
+        if (!prevAutoOpeneds.length) {
+          return
+        }
+        nextTick(() => {
+          if (!shouldSkipAutoOpen()) {
+            return
+          }
+          const menu = unref(menuRef)
+          if (!menu) {
+            return
+          }
+          closeAutoOpeneds(menu, prevAutoOpeneds)
+        })
         return
       }
       nextTick(() => {
+        if (shouldSkipAutoOpen()) {
+          return
+        }
         const menu = unref(menuRef)
         if (!menu) {
           return
         }
         const nextOpeneds = unref(defaultOpeneds)
         if (unref(uniqueOpened)) {
-          lastAutoOpeneds
-            .filter((path) => !nextOpeneds.includes(path))
-            .forEach((path) => {
-              try {
-                menu.close(path)
-              } catch (error) {
-                warnMenuOpenError('close', path, error)
-              }
-            })
+          closeAutoOpeneds(
+            menu,
+            lastAutoOpeneds.filter((path) => !nextOpeneds.includes(path))
+          )
         }
         nextOpeneds.forEach((path) => {
           try {
@@ -293,7 +324,7 @@ export default defineComponent({
       () =>
         [
           unref(menuMode),
-          unref(collapse),
+          unref(isMenuCollapsed),
           unref(defaultOpeneds).join(','),
           unref(uniqueOpened)
         ] as const,
@@ -361,13 +392,98 @@ export default defineComponent({
       horizontalOverflowOpened.value = true
     }
 
+    let verticalMenuObserver: MutationObserver | null = null
+
+    const syncVerticalMenuFocusable = () => {
+      if (unref(menuMode) !== 'vertical' || unref(isMenuCollapsed)) {
+        return
+      }
+      const wrapper = unref(menuWrapRef)
+      if (!wrapper) return
+      const expandedMenu = wrapper.querySelector<HTMLElement>('.el-menu:not(.el-menu--collapse)')
+      if (!expandedMenu) return
+      expandedMenu
+        .querySelectorAll<HTMLElement>('.el-menu-item:not(.is-disabled), .el-sub-menu__title')
+        .forEach((el) => {
+          if (el.getAttribute('tabindex') !== '0') {
+            el.setAttribute('tabindex', '0')
+          }
+        })
+    }
+
+    const handleVerticalMenuKeydown = (event: KeyboardEvent) => {
+      if (unref(menuMode) !== 'vertical' || unref(isMenuCollapsed)) {
+        return
+      }
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '.el-menu-item, .el-sub-menu__title'
+      )
+      if (!target) return
+
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        target.click()
+        if (target.classList.contains('el-sub-menu__title')) {
+          syncVerticalMenuFocusable()
+        }
+        return
+      }
+
+      if (
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'Home' ||
+        event.key === 'End'
+      ) {
+        const wrapper = unref(menuWrapRef)
+        if (!wrapper) return
+        const items = Array.from(
+          wrapper.querySelectorAll<HTMLElement>(
+            '.el-menu-item:not(.is-disabled), .el-sub-menu__title'
+          )
+        ).filter((el) => el.offsetParent !== null)
+        const currentIndex = items.indexOf(target)
+        if (currentIndex === -1 || !items.length) return
+        event.preventDefault()
+        let nextIndex = currentIndex
+        if (event.key === 'ArrowDown') {
+          nextIndex = (currentIndex + 1) % items.length
+        } else if (event.key === 'ArrowUp') {
+          nextIndex = (currentIndex - 1 + items.length) % items.length
+        } else if (event.key === 'Home') {
+          nextIndex = 0
+        } else if (event.key === 'End') {
+          nextIndex = items.length - 1
+        }
+        items[nextIndex]?.focus({ preventScroll: true })
+      }
+    }
+
+    watch(
+      () => [unref(menuMode), unref(isMenuCollapsed), unref(routers), unref(activeMenu)] as const,
+      syncVerticalMenuFocusable,
+      {
+        flush: 'post',
+        immediate: true
+      }
+    )
+
     onMounted(() => {
       const wrapper = unref(menuWrapRef)
       wrapper?.addEventListener('click', openHorizontalOverflowMenu, true)
       wrapper?.addEventListener('mouseover', openHorizontalOverflowMenu, true)
+      if (wrapper) {
+        verticalMenuObserver = new MutationObserver(() => {
+          syncVerticalMenuFocusable()
+        })
+        verticalMenuObserver.observe(wrapper, { childList: true, subtree: true })
+      }
+      syncVerticalMenuFocusable()
     })
 
     onBeforeUnmount(() => {
+      verticalMenuObserver?.disconnect()
+      verticalMenuObserver = null
       const wrapper = unref(menuWrapRef)
       wrapper?.removeEventListener('click', openHorizontalOverflowMenu, true)
       wrapper?.removeEventListener('mouseover', openHorizontalOverflowMenu, true)
@@ -427,11 +543,8 @@ export default defineComponent({
           defaultOpeneds={unref(defaultOpeneds)}
           mode={unref(menuMode)}
           menuTrigger={props.rootOnly && unref(menuMode) === 'horizontal' ? 'click' : 'hover'}
-          collapse={
-            unref(menuMode) === 'horizontal' || isTwoColumnLayout(unref(layout))
-              ? false
-              : unref(collapse)
-          }
+          collapse={unref(isMenuCollapsed)}
+          collapseTransition={!unref(mobile)}
           uniqueOpened={unref(menuMode) === 'horizontal' ? false : unref(uniqueOpened)}
           backgroundColor={unref(menuBgColor)}
           ellipsis={unref(menuMode) === 'horizontal' ? true : undefined}
@@ -542,6 +655,7 @@ export default defineComponent({
       <div
         id={prefixCls}
         ref={menuWrapRef}
+        onKeydown={handleVerticalMenuKeydown}
         class={[
           `${prefixCls} ${prefixCls}__${unref(menuMode)}`,
           `${prefixCls}--${props.theme}`,
@@ -593,6 +707,11 @@ $prefix-cls: #{$namespace}-menu;
       &:hover {
         color: var(--left-menu-text-active-color) !important;
         background-color: var(--left-menu-bg-color) !important;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--el-color-primary);
+        outline-offset: -2px;
       }
     }
 

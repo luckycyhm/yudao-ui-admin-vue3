@@ -43,20 +43,62 @@ const layout = computed(() => appStore.getLayout)
 
 export const useRenderLayout = () => {
   const renderClassic = () => {
+    const isMobileDrawerClosed = mobile.value && collapse.value
+    const isMobileDrawerOpen = mobile.value && !collapse.value
+    const handleMobileDrawerKeydown = (event: KeyboardEvent) => {
+      if (!isMobileDrawerOpen) return
+      if (event.key === 'Tab') {
+        const container = event.currentTarget as HTMLElement | null
+        if (!container) return
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null)
+        if (!focusables.length) {
+          event.preventDefault()
+          container.focus({ preventScroll: true })
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (event.shiftKey) {
+          if (!active || active === first || !container.contains(active)) {
+            event.preventDefault()
+            last.focus({ preventScroll: true })
+          }
+        } else if (!active || !container.contains(active) || active === last) {
+          event.preventDefault()
+          first.focus({ preventScroll: true })
+        }
+      }
+    }
     return (
       <>
         <div
+          id={mobile.value ? `${prefixCls}-mobile-drawer` : undefined}
           class={[
-            'absolute top-0 left-0 h-full layout-border__right',
-            { '!fixed z-3000': mobile.value }
+            'absolute top-0 left-0 h-full',
+            {
+              'layout-border__right': !isMobileDrawerClosed,
+              '!fixed z-3000': mobile.value,
+              'w-0 overflow-hidden pointer-events-none invisible': isMobileDrawerClosed
+            }
           ]}
+          role={isMobileDrawerOpen ? 'dialog' : undefined}
+          aria-modal={isMobileDrawerOpen ? 'true' : undefined}
+          aria-label={isMobileDrawerOpen ? '导航菜单' : undefined}
+          aria-hidden={isMobileDrawerClosed ? 'true' : undefined}
+          tabindex={isMobileDrawerOpen ? -1 : undefined}
+          onKeydown={handleMobileDrawerKeydown}
         >
           {logo.value ? (
             <Logo
               class={[
-                'bg-[var(--left-menu-bg-color)] relative',
+                'bg-[var(--left-menu-bg-color)] relative overflow-hidden',
                 {
-                  '!pl-0': mobile.value && collapse.value,
+                  '!pl-0': isMobileDrawerClosed,
                   'w-[var(--left-menu-min-width)]': appStore.getCollapse,
                   'w-[var(--left-menu-max-width)]': !appStore.getCollapse
                 }

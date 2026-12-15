@@ -6,10 +6,10 @@
     v-model:page-size="pageSize"
     :background="true"
     :page-sizes="[10, 20, 30, 50, 100]"
-    :pager-count="pagerCount"
+    :pager-count="effectivePagerCount"
     :total="total"
     :small="isSmall"
-    class="float-right mb-15px mt-15px"
+    class="app-pagination float-right mb-15px mt-15px"
     layout="total, sizes, prev, pager, next, jumper"
     @size-change="handleSizeChange"
     @current-change="handleCurrentChange"
@@ -24,6 +24,7 @@ defineOptions({ name: 'Pagination' })
 // 此处解决了当全局size为small的时候分页组件样式太大的问题
 const appStore = useAppStore()
 const layoutCurrentSize = computed(() => appStore.currentSize)
+const isMobile = computed(() => appStore.getMobile)
 const isSmall = ref<boolean>(layoutCurrentSize.value === 'small')
 watchEffect(() => {
   isSmall.value = layoutCurrentSize.value === 'small'
@@ -52,6 +53,10 @@ const props = defineProps({
     default: document.body.clientWidth < 992 ? 5 : 7
   }
 })
+
+const effectivePagerCount = computed(() =>
+  isMobile.value ? Math.min(props.pagerCount, 5) : props.pagerCount
+)
 
 const emit = defineEmits(['update:page', 'update:limit', 'pagination'])
 const currentPage = computed({
@@ -85,3 +90,50 @@ const handleCurrentChange = (val) => {
   emit('pagination', { page: val, limit: pageSize.value })
 }
 </script>
+
+<style scoped lang="scss">
+.app-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+  min-width: 0;
+  row-gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .app-pagination {
+    float: none;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px 6px;
+
+    :deep(.el-pagination__total),
+    :deep(.el-pagination__sizes),
+    :deep(.el-pagination__jump),
+    :deep(.btn-prev),
+    :deep(.btn-next),
+    :deep(.el-pager) {
+      margin-right: 0 !important;
+      margin-left: 0 !important;
+    }
+
+    :deep(.el-pagination__sizes .el-select) {
+      width: 108px;
+    }
+
+    :deep(.el-pager) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    :deep(.el-pager li),
+    :deep(.btn-prev),
+    :deep(.btn-next) {
+      margin: 0 !important;
+    }
+  }
+}
+</style>

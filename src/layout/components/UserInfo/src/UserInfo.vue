@@ -53,25 +53,36 @@ const toProfile = async () => {
 
 <template>
   <ElDropdown class="custom-hover" :class="prefixCls" trigger="click">
-    <div class="flex items-center" :aria-label="userName">
-      <ElAvatar :src="avatar" :icon="UserFilled" alt="" class="w-[calc(var(--logo-height)-25px)] rounded-[50%]" />
-      <span class="pl-[5px] text-14px text-[var(--top-header-text-color)] <lg:hidden">
+    <button
+      type="button"
+      class="user-info__trigger"
+      :aria-label="userName"
+      :title="userName"
+    >
+      <ElAvatar
+        :src="avatar"
+        :icon="UserFilled"
+        :size="28"
+        alt=""
+        class="user-info__avatar"
+      />
+      <span class="user-info__name <lg:hidden">
         {{ userName }}
       </span>
-    </div>
+    </button>
     <template #dropdown>
       <ElDropdownMenu>
         <ElDropdownItem @click="toProfile">
           <Icon icon="ep:tools" />
-          <div>{{ t('common.profile') }}</div>
+          <span>{{ t('common.profile') }}</span>
         </ElDropdownItem>
         <ElDropdownItem divided @click="lockScreen">
           <Icon icon="ep:lock" />
-          <div>{{ t('lock.lockScreen') }}</div>
+          <span>{{ t('lock.lockScreen') }}</span>
         </ElDropdownItem>
         <ElDropdownItem divided @click="loginOut">
           <Icon icon="ep:switch-button" />
-          <div>{{ t('common.loginOut') }}</div>
+          <span>{{ t('common.loginOut') }}</span>
         </ElDropdownItem>
       </ElDropdownMenu>
     </template>
@@ -87,6 +98,45 @@ const toProfile = async () => {
 </template>
 
 <style scoped lang="scss">
+.user-info__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  transition: background-color 0.16s ease;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--top-header-hover-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.user-info__avatar {
+  flex: none;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.user-info__name {
+  max-width: 120px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--top-header-text-color);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fade-bottom-enter-active,
 .fade-bottom-leave-active {
   transition:
@@ -102,5 +152,13 @@ const toProfile = async () => {
 .fade-bottom-leave-to {
   opacity: 0;
   transform: translateY(10%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-info__trigger,
+  .fade-bottom-enter-active,
+  .fade-bottom-leave-active {
+    transition: none;
+  }
 }
 </style>
