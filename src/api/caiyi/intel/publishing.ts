@@ -163,16 +163,8 @@ export interface DailyPreview {
 export interface DailyEditionResult {
   state: string
   businessDate: string
-  editionId?: string | null
-  revision?: number | null
-  currentRevision?: number | null
-  cutoff?: string | null
-  updatedAt?: string | null
-  nextUpdateAt?: string | null
-  reason?: string | null
-  observations?: string[]
-  items?: DailyItem[]
-  previousReviewDate?: string | null
+  revision: number
+  currentRevision: number
 }
 
 export const previewDaily = (data: DailyPreviewInput): Promise<DailyPreview> =>
@@ -232,10 +224,6 @@ export interface MatchPreview {
   items: MatchPreviewItem[]
   lineups: MatchLineup[]
   correction: boolean
-  reportId?: string | null
-  version?: number | null
-  latestVersion?: number | null
-  publishedAt?: string | null
   phase: MatchPhase
   access: MatchAccess
 }

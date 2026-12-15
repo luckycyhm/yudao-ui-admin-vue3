@@ -137,7 +137,8 @@ function resetReviewForm() {
   reviewConfirmVisible.value = false
 }
 
-function selectReviewClue(row: ResearchReview) {
+const reviewHeading = ref<HTMLHeadingElement>()
+async function selectReviewClue(row: ResearchReview) {
   if (!canReviewResearch || reviewSubmitting.value) return
   const blocked = reviewClueBlockedReason(row)
   if (blocked) {
@@ -152,6 +153,9 @@ function selectReviewClue(row: ResearchReview) {
   reviewNotice.value = ''
   reviewConfirmPayload.value = undefined
   reviewConfirmVisible.value = false
+  await nextTick()
+  reviewHeading.value?.focus({ preventScroll: true })
+  reviewHeading.value?.scrollIntoView({ block: 'start' })
 }
 
 watch(
@@ -271,11 +275,17 @@ defineExpose({ refreshIfLoaded })
       <div>
         <h4>待核单页线索与运营核实</h4>
         <p class="cost-note">
-          按需加载已有单页线索的预留及事后核实状态，待核在前；仅展示定位域、定位摘要、研究开始与实际可核截止、发布与采集时间及核实结论等安全元数据，不展示网页标题、正文或外部链接，不提供引流入口。定位域来自线索主机，仅用于定位线索，不代表原发布方。
+          待核线索排在前面。定位域仅供查找，来源组以采纳时核准的公告为准。下表时间均为北京时间。
         </p>
-        <p class="cost-note">
-          仅“待核”且定位域、定位摘要、研究开始、实际可核截止、发布时间与采集时间完整且时序有效的线索可提交：研究开始不晚于可核截止，发布不晚于采集且均不晚于可核截止，不要求发布时间晚于研究开始。来源组未经采纳时为空属正常，仅采纳后由已核公告给出。核实原因必填 1~400 字；采纳仅可填写已在授权公告表中独立核实的真实公告编号，不得填写网址、标题或正文；误报与不采纳不得带公告编号；已核实结论保留原记录，不能改判。
-        </p>
+        <details>
+          <summary>核实条件</summary>
+          <p class="cost-note">
+            只能处理定位域、定位摘要和时间齐全的待核线索。研究开始不能晚于核实截止。公告可以在研究前发布，但须在采集时已经发布，且采集时间不晚于核实截止。
+          </p>
+          <p class="cost-note">
+            请填写 1 至 400 字的核实原因。采纳时只填写独立核实过的授权公告编号，无需提供网址、标题或正文。误报和不采纳均不填编号。提交后不能改判。
+          </p>
+        </details>
       </div>
       <el-button
         :loading="reviewsLoading"
@@ -294,27 +304,33 @@ defineExpose({ refreshIfLoaded })
         border
         class="cost-table"
       >
-        <el-table-column label="执行号" min-width="290">
-          <template #default="{ row }">
-            <span class="mono">{{ row.executionId }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="比赛 / 主客侧 / 问题" min-width="160">
+        <el-table-column label="比赛 / 主客侧 / 问题" min-width="185">
           <template #default="{ row }">
             {{ row.fixtureId }}
             <span class="cell-sub">{{ sideLabel(row.side) }} / {{ questionLabel(row.question) }}</span>
+            <details>
+              <summary>执行号与定位依据</summary>
+              <span class="cell-sub">执行号</span>
+              <span class="mono digest">{{ row.executionId }}</span>
+              <span class="cell-sub">主体标识</span>
+              <span class="mono digest">{{ row.subjectKey }}</span>
+              <span class="cell-sub">定位摘要</span>
+              <span class="mono digest">{{ row.locatorDigest || '未记录' }}</span>
+            </details>
           </template>
         </el-table-column>
-        <el-table-column label="主体标识" min-width="220">
+        <el-table-column label="状态" width="88">
           <template #default="{ row }">
-            <span class="mono">{{ row.subjectKey }}</span>
+            <el-tag :type="reviewStatusTagType(row.status)" size="small">
+              {{ reviewStatusLabel(row.status) }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="研究开始" min-width="160">
-          <template #default="{ row }">{{ beijingTime(row.frozenAt) }}</template>
-        </el-table-column>
-        <el-table-column label="实际可核截止" min-width="160">
-          <template #default="{ row }">{{ beijingTime(row.cutoffAt) }}</template>
+        <el-table-column label="研究开始 / 实际可核截止" min-width="179">
+          <template #default="{ row }">
+            开始 {{ beijingTime(row.frozenAt) }}
+            <span class="cell-sub">截止 {{ beijingTime(row.cutoffAt) }}</span>
+          </template>
         </el-table-column>
         <el-table-column label="定位域 / 来源组" min-width="160">
           <template #default="{ row }">
@@ -322,22 +338,10 @@ defineExpose({ refreshIfLoaded })
             <span class="cell-sub">来源组：{{ reviewSourceGroupText(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="定位摘要" min-width="170">
-          <template #default="{ row }">
-            <span class="mono digest">{{ row.locatorDigest || '未记录' }}</span>
-          </template>
-        </el-table-column>
         <el-table-column label="发布 / 采集时间" min-width="170">
           <template #default="{ row }">
-            {{ beijingTime(row.publishedAt) }}
+            发布 {{ beijingTime(row.publishedAt) }}
             <span class="cell-sub">采集 {{ beijingTime(row.availableAt) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" min-width="90">
-          <template #default="{ row }">
-            <el-tag :type="reviewStatusTagType(row.status)" size="small">
-              {{ reviewStatusLabel(row.status) }}
-            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="核实信息" min-width="220">
@@ -358,7 +362,7 @@ defineExpose({ refreshIfLoaded })
             </template>
           </template>
         </el-table-column>
-        <el-table-column v-if="canReviewResearch" label="操作" min-width="170">
+        <el-table-column v-if="canReviewResearch" label="操作" width="118" fixed="right">
           <template #default="{ row }">
             <template v-if="row.status === 'PENDING'">
               <el-button
@@ -386,7 +390,7 @@ defineExpose({ refreshIfLoaded })
         v-hasPermi="['caiyi:ops:update']"
         class="review-panel"
       >
-        <h5>运营核实</h5>
+        <h5 ref="reviewHeading" tabindex="-1">运营核实</h5>
         <p class="cost-note">
           仅已有研究结果登记的待核线索可提交；来源组仅采纳后由已核公告给出。服务端会核验授权公告未撤销且与线索的主体、问题、定位域、定位摘要及时间一致，并通过现有计划核验。
         </p>
@@ -659,6 +663,7 @@ defineExpose({ refreshIfLoaded })
 }
 .review-panel h5 {
   margin: 0 0 8px;
+  scroll-margin-top: 14px;
   font-size: 14px;
 }
 .reconcile-success {
@@ -672,6 +677,15 @@ defineExpose({ refreshIfLoaded })
   font-size: 13px;
   line-height: 1.6;
   color: #a53617;
+}
+summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--el-color-primary);
+}
+summary:focus-visible, .review-panel h5:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
 }
 .research-head {
   display: flex;
