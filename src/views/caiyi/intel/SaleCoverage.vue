@@ -2,7 +2,7 @@
 import * as IntelApi from '@/api/caiyi/intel'
 import { checkPermi } from '@/utils/permission'
 import { beijingTime as time } from '../beijingTime'
-import { contextReasonGuidance, contextReasonLabel } from './contextReasons'
+import { describeSaleGap, saleLabel as label, saleGuidance, type SaleView } from './saleGaps'
 
 const emit = defineEmits<{ plans: [fixtureId: string]; reconciled: [] }>()
 const message = useMessage()
@@ -28,31 +28,6 @@ const correction = reactive({
 })
 const submitting = ref(false)
 const submitError = ref('')
-const labels: Record<string, string> = {
-  SPF: '胜平负', RQSPF: '让球胜平负', JQS: '总进球', BF: '比分', BQC: '半全场',
-  IDENTITY_PENDING: '身份待核', VOID: '无效场次', SCORE_CONFLICT: '比分冲突', SINGLE: '单次存档',
-  NOT_OBSERVED: '未取得公布证据', PUBLISHED_NOT_INGESTED: '官方已公布，彩果未取得',
-  NOT_RELEASED: '已有原件，未核准发布', PENDING_RESULT: '待开奖', INITIAL_KNOWN: '已核初始',
-  INITIAL_UNKNOWN: '初始待核',
-  UNKNOWN: '清单范围未知', GROUPS_UNAVAILABLE: '缺少官方分组，无法确认清单范围',
-  INDEPENDENT_CHECK_REQUIRED: '等待独立清单核对', MATCHED: '清单一致', MISMATCH: '清单不一致',
-  VERIFIED: '已核准', NOT_ASSESSED: '尚未核对', NOT_REOBSERVED: '后续清单未出现',
-  PENDING: '待处理', BLOCKED: '受阻', PUBLISHED: '已发布', LATE: '逾期',
-  PARTIAL: '部分取得', WAITING: '等待后续执行', PAUSED: '已暂停',
-  SUPERSEDED: '已失效', UNCONFIRMED: '在售状态未确认', NEWS_APPROVAL_REQUIRED: '需授权报道',
-  DISABLE: '停用归属', DISABLED: '已停用', REBIND: '改绑比赛',
-  requirements: '应采项', plans: '计划', publications: '发布记录', fixtures: '比赛',
-  MISSING_IDENTITY: '缺少比赛身份', PENDING_CATALOG: '待建档', UNPUBLISHED_FIXTURE: '比赛未发布',
-  INACTIVE_MAPPING: '映射失效', CONFLICTING_IDENTITIES: '比赛身份冲突', SALE_ID_MISMATCH: '销售身份不符',
-  SALE_DAY_MISMATCH: '销售日或编号不符', KICKOFF_CHANGED: '开球时间变更', INCOMPLETE_SIDES: '双方身份不完整',
-  UNVERIFIED_SIDE_OR_LEAGUE: '球队或赛事未核', BINDING_CHANGED: '归属已变化',
-  HOME: '主队', AWAY: '客队', BOTH: '双方', RANK: '积分', FORM: '近况', NEWS: '新闻',
-  MEETINGS: '交锋', MISSING: '未取得', EMPTY: '已核空', REJECTED: '未核准',
-  NO_VALID_OUTPUT_BEFORE_DEADLINE: '截止前未取得有效资料'
-}
-const label = (key: string) => labels[key] || key || '—'
-const requirementReasonLabel = (key?: string | null) => contextReasonLabel(key, key ? label(key) : '')
-const requirementReasonGuide = (key?: string | null) => contextReasonGuidance(key)
 let generation = 0
 async function load() {
   const serial = ++generation
@@ -255,6 +230,58 @@ async function submitCorrection() {
     submitting.value = false
   }
 }
+const view = ref<SaleView>('GAPS')
+const salesRows = computed(() => (coverage.value?.list ?? []).map(row => ({
+  ...row, gap: describeSaleGap(row)
+})))
+const filterCounts = computed(() => {
+  const rows = salesRows.value
+  const current = rows.filter(row => !row.gap.historical)
+  return {
+    all: rows.length,
+    current: current.length,
+    history: rows.length - current.length,
+    gaps: current.filter(row => row.gap.hasGap).length,
+    identity: current.filter(row => row.gap.identityPending).length,
+    late: current.filter(row => row.gap.late).length,
+    incomplete: current.filter(row => row.gap.incomplete).length
+  }
+})
+const visibleRows = computed(() => {
+  const rows = salesRows.value
+  if (view.value === 'ALL')
+    return [...rows].sort((left, right) => Number(left.gap.historical) - Number(right.gap.historical))
+  return rows.filter(row => {
+    const summary = row.gap
+    if (summary.historical) return false
+    if (view.value === 'GAPS') return summary.hasGap
+    if (view.value === 'IDENTITY') return summary.identityPending
+    if (view.value === 'LATE') return summary.late
+    return summary.incomplete
+  })
+})
+const passSummary = computed(() => {
+  const sale = coverage.value
+  const count = sale?.denominator
+  if (!sale || sale.state !== 'OBSERVED') return '没有可核对的销售场次，暂不计算通过率'
+  if (sale.paused) return '采集已暂停，暂不计算通过率'
+  if (sale.scope !== 'MATCHED') return '尚未完成独立核对，暂不计算通过率'
+  if (filterCounts.value.history) return '含历史归属，暂不计算当前通过率'
+  if (!count || count !== sale.list.length || count !== sale.observedOnSale) return '在售分母待确认或为零，暂不计算通过率'
+  const passed = salesRows.value.filter(row => row.gap.allPublished).length
+  const percent = Math.floor(passed * 1000 / count) / 10
+  return `四栏均有正式内容的场次占比 ${percent}%（${passed} / ${count} 场）`
+})
+const emptyText = computed(() => {
+  if (!coverage.value?.list.length) return '本次观察的官方清单为空'
+  if (!filterCounts.value.current) return '本次记录均为历史归属，切换到“全部”查阅'
+  return '当前筛选无场次，切换到“全部”查看原始清单'
+})
+const historyCountText = (item: IntelApi.SaleItem['drawCoverage'][number]) => {
+  if (!['SINGLE', 'INITIAL_KNOWN', 'INITIAL_UNKNOWN'].includes(item.historyState)) return ''
+  if (item.historyRevision == null) return ''
+  return `修订 ${item.historyRevision} · ${item.historyCount} 笔`
+}
 onMounted(load)
 </script>
 
@@ -283,10 +310,45 @@ onMounted(load)
         <p><strong>{{ label(coverage.scope) }}</strong> · 观察到 {{ coverage.observedCount }} 场，明确在售 {{ coverage.observedOnSale }} 场，当前已核准 {{ coverage.boundOnSale }} 场
           · 在售分母 {{ coverage.denominator == null ? '待确认' : coverage.denominator + ' 场' }}</p>
         <p v-if="coverage.review">最近凭证 {{ coverage.review.evidenceRef }} · 独立清单 {{ coverage.review.total }} 场 · {{ time(coverage.review.comparedAt) }}</p>
-        <el-table :data="coverage.list" max-height="480" row-key="saleId" empty-text="本次观察的官方清单为空">
+        <p class="pass-line">{{ passSummary }}</p>
+        <div class="view-bar">
+          <el-radio-group v-model="view" size="small">
+            <el-radio-button value="GAPS">真实缺口 {{ filterCounts.gaps }}</el-radio-button>
+            <el-radio-button value="ALL">全部 {{ filterCounts.all }}</el-radio-button>
+            <el-radio-button value="IDENTITY">待核身份 {{ filterCounts.identity }}</el-radio-button>
+            <el-radio-button value="LATE">超期 {{ filterCounts.late }}</el-radio-button>
+            <el-radio-button value="INCOMPLETE">未完整发布 {{ filterCounts.incomplete }}</el-radio-button>
+          </el-radio-group>
+          <span class="view-note">当前 {{ filterCounts.current }} 场 · 历史 {{ filterCounts.history }} 场 · 列表 {{ visibleRows.length }} 场 · 筛选不改变在售分母</span>
+        </div>
+        <el-table :data="visibleRows" max-height="480" row-key="saleId" :empty-text="emptyText">
           <el-table-column type="expand">
             <template #default="{row}">
               <div class="proof">
+                <template v-if="!row.gap.historical">
+                  <div class="gap-box">
+                    <div class="gap-head">
+                      <span>五项应采 · 四栏去重</span>
+                      <span v-if="!row.gap.hasGap" class="gap-ok">{{ row.gap.allPublished ? '四栏均有正式发布' : '状态齐备（含已核无记录）' }}</span>
+                    </div>
+                    <div class="gap-grid">
+                      <div v-for="col in row.gap.columns" :key="col.key" class="gap-cell" :class="{ 'gap-cell-open': col.gap }">
+                        <div><strong>{{ col.label }}</strong> · {{ col.stateText }} <span class="gap-meta">{{ col.scopeText }}</span></div>
+                        <div v-if="col.detailText" class="gap-reason">{{ col.detailText }}</div>
+                        <div class="gap-meta">截至 {{ time(col.deadline) }} · 最近发布 {{ col.publicationRevision != null || col.publishedAt ? '版本 ' + (col.publicationRevision ?? '待核') + ' · ' + time(col.publishedAt) : '无' }}</div>
+                        <div class="gap-meta">影响 {{ col.impact }}</div>
+                      </div>
+                    </div>
+                    <div v-if="row.gap.hasGap && row.gap.primary" class="gap-next">
+                      <div><strong>优先处理</strong>　{{ row.gap.primary.cause }} · {{ row.gap.primary.reason }}</div>
+                      <div>影响 {{ row.gap.primary.impact }}</div>
+                      <div>{{ row.gap.primary.guidance }}</div>
+                      <div>预计费用待核，缺少计价凭据。</div>
+                      <el-button v-if="row.fixtureId && !row.gap.historical" link type="primary" @click="emit('plans', row.fixtureId)">按比赛查看计划</el-button>
+                    </div>
+                  </div>
+                </template>
+                <div v-else class="gap-history">历史应采项与评估仅供查阅，不计入当前缺口和通过率。</div>
                 <p>{{ row.league }} · {{ row.sourceSpan }} · 在售玩法 {{ row.openMarkets.join('、') || '未确认' }}</p>
                 <p>当前归属版本 {{ row.bindingRevision ?? '—' }} · 本次重核 {{ time(row.assessedAt) }} · 记录于 {{ time(row.boundAt) }} · 业务生效 {{ time(row.effectiveAt) }}<span v-if="row.supersededAt"> · 已于 {{ time(row.supersededAt) }} 失效</span><span v-else-if="row.currentObservation !== true"> · 非最新观察，不可纠正</span></p>
                 <template v-if="row.correction">
@@ -296,12 +358,12 @@ onMounted(load)
                 </template>
                 <details v-if="row.evidence"><summary>查看匹配依据</summary><pre>{{ JSON.stringify(row.evidence, null, 2) }}</pre></details>
                 <el-table :data="row.requirements" empty-text="尚未生成应采明细">
-                  <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ r.scope }}</div></template></el-table-column>
+                  <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ label(r.scope) }}</div></template></el-table-column>
                   <el-table-column label="状态与原因" min-width="190"><template #default="{row: r}">
                     <div>{{ label(r.state) }}</div>
                     <template v-if="r.reason">
-                      <div>{{ requirementReasonLabel(r.reason) }}</div>
-                      <div v-if="requirementReasonGuide(r.reason)" class="reason-guide">处理：{{ requirementReasonGuide(r.reason) }}</div>
+                      <div>{{ label(r.reason) }}</div>
+                      <div v-if="saleGuidance(r.reason)" class="reason-guide">处理：{{ saleGuidance(r.reason) }}</div>
                     </template>
                   </template></el-table-column>
                   <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
@@ -318,12 +380,12 @@ onMounted(load)
                       <template v-else>
                         <p>历史评估 · 归属版本 {{ a.bindingRevision }} · 不可操作，仅供查阅应采项</p>
                         <el-table :data="a.requirements || []" empty-text="该版本尚未生成应采明细">
-                          <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ r.scope }}</div></template></el-table-column>
+                          <el-table-column label="应采项" min-width="130"><template #default="{row: r}">{{ label(r.subject) }} · {{ label(r.side) }}<div>{{ label(r.scope) }}</div></template></el-table-column>
                           <el-table-column label="状态与原因" min-width="190"><template #default="{row: r}">
                             <div>{{ label(r.state) }}</div>
                             <template v-if="r.reason">
-                              <div>{{ requirementReasonLabel(r.reason) }}</div>
-                              <div v-if="requirementReasonGuide(r.reason)" class="reason-guide">处理：{{ requirementReasonGuide(r.reason) }}</div>
+                              <div>{{ label(r.reason) }}</div>
+                              <div v-if="saleGuidance(r.reason)" class="reason-guide">处理：{{ saleGuidance(r.reason) }}</div>
                             </template>
                           </template></el-table-column>
                           <el-table-column label="北京时间窗口" min-width="180"><template #default="{row: r}">{{ time(r.opensAt) }}<div>至 {{ time(r.deadline) }}</div></template></el-table-column>
@@ -348,12 +410,12 @@ onMounted(load)
                   </el-table-column>
                   <el-table-column label="纠正记录" min-width="110"><template #default="{ row: a }">{{ a.correctionId != null ? '#' + a.correctionId : '—' }}</template></el-table-column>
                 </el-table>
-                <p>已开售玩法 · 当前彩果与开奖奖金单独核对，存档报价不代替实奖。</p>
+                <p>已开售玩法 · 彩果、开奖奖金和历史报价分别核对。</p>
                 <el-table :data="row.drawCoverage" empty-text="尚无确认开售的玩法">
                   <el-table-column label="玩法" min-width="108"><template #default="{row: r}">{{ label(r.market) }}</template></el-table-column>
                   <el-table-column label="彩果" min-width="155"><template #default="{row: r}">{{ label(r.draw) }}<div>{{ r.revision }}</div></template></el-table-column>
                   <el-table-column label="开奖奖金" min-width="160"><template #default="{row: r}">{{ label(r.prize) }}</template></el-table-column>
-                  <el-table-column label="固定奖金历史" min-width="195"><template #default="{row: r}">{{ label(r.historyState) }}<div v-if="r.historyRevision">修订 {{ r.historyRevision }} · {{ r.historyCount }} 笔</div></template></el-table-column>
+                  <el-table-column label="固定奖金历史" min-width="195"><template #default="{row: r}">{{ label(r.historyState) }}<div v-if="historyCountText(r)">{{ historyCountText(r) }}</div></template></el-table-column>
                 </el-table>
               </div>
             </template>
@@ -361,8 +423,23 @@ onMounted(load)
           <el-table-column label="编号" min-width="110"><template #default="{row}">{{ row.number }}<div>{{ row.saleId }}</div></template></el-table-column>
           <el-table-column label="比赛" min-width="245"><template #default="{row}">{{ row.home }} 对 {{ row.away }}<div>{{ time(row.kickoff) }}</div></template></el-table-column>
           <el-table-column label="销售状态" min-width="120"><template #default="{row}">{{ row.saleState === 'ON_SALE' ? '在售' : '待确认' }}</template></el-table-column>
-          <el-table-column label="归属" min-width="136"><template #default="{row}">{{ row.supersededAt ? '历史记录' : label(row.bindingState) }}</template></el-table-column>
-          <el-table-column label="当前比赛" min-width="138"><template #default="{row}"><el-button v-if="row.fixtureId && !row.supersededAt" link type="primary" @click="emit('plans', row.fixtureId)">{{ row.fixtureId }} · 计划</el-button><span v-else>—</span></template></el-table-column>
+          <el-table-column label="缺口定位" min-width="260"><template #default="{row}">
+            <template v-if="!row.gap.historical">
+              <template v-if="row.gap.hasGap">
+                <div><strong>{{ row.gap.primary?.cause || '缺口' }}</strong><span v-if="row.gap.primary?.reason"> · {{ row.gap.primary.reason }}</span></div>
+                <div class="gap-inline">
+                  <span v-for="col in row.gap.missing" :key="col.key">{{ col.label }} · {{ col.stateText }}</span>
+                </div>
+              </template>
+              <span v-else class="gap-ok">{{ row.gap.allPublished ? '四栏已发布' : '状态齐备（含已核无记录）' }}</span>
+            </template>
+            <span v-else class="gap-meta">历史记录不计当前缺口</span>
+          </template></el-table-column>
+          <el-table-column label="归属" min-width="136"><template #default="{row}">
+            <template v-if="row.gap.historical"><div>历史记录</div><div class="gap-meta">{{ label(row.bindingState) }}</div></template>
+            <template v-else>{{ label(row.bindingState) }}</template>
+          </template></el-table-column>
+          <el-table-column label="当前比赛" min-width="138"><template #default="{row}"><el-button v-if="row.fixtureId && !row.gap.historical" link type="primary" @click="emit('plans', row.fixtureId)">{{ row.fixtureId }} · 计划</el-button><span v-else>—</span></template></el-table-column>
           <el-table-column label="归属纠正" min-width="160">
             <template #default="{row}">
               <div v-if="row.correction">{{ label(row.correction.action) }} · {{ time(row.correction.appliedAt) }}</div>
@@ -422,4 +499,17 @@ onMounted(load)
 .proof pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
 .proof summary { cursor: pointer; }
 .reason-guide { overflow-wrap: anywhere; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.view-note, .gap-meta { overflow-wrap: anywhere; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.pass-line { margin: 4px 0; }
+.gap-inline { display: flex; flex-wrap: wrap; gap: 2px 8px; overflow-wrap: anywhere; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.gap-ok { color: var(--el-color-success); }
+.gap-box { margin-bottom: 10px; }
+.gap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.gap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 12px; }
+.gap-cell { overflow-wrap: anywhere; border: 1px solid var(--el-border-color-lighter); border-radius: 4px; padding: 6px 8px; font-size: 12px; line-height: 1.5; }
+.gap-cell-open { border-color: var(--el-color-warning-light-5); }
+.gap-reason { overflow-wrap: anywhere; }
+.gap-next { margin-top: 6px; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+.gap-history { margin-bottom: 10px; color: var(--el-text-color-secondary); font-size: 12px; }
 </style>
