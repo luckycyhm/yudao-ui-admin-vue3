@@ -38,10 +38,14 @@ const labels: Record<string, string> = {
   OFFICIAL_NUMBER_ASC: '官方编号升序', EDITORIAL_REORDER: '编辑调序',
   ON_SALE: '在售', UNCONFIRMED: '待确认', VERIFIED: '已核准', MATCHED: '清单一致',
   OPEN: '公开全文', SUMMARY: '仅摘要', PREMATCH: '赛前', REVIEW: '赛后复盘',
+  HOME: '主队', AWAY: '客队', CONFIRMED: '正式名单', EXPECTED: '预计名单',
   EVIDENCE: '证据', LINEUP: '阵容', SCHEDULE: '赛程', STATUS: '状态'
 }
 const label = (key?: string | null) => (key == null ? '—' : labels[key] || key)
 const labelList = (keys?: string[] | null) => (keys || []).map(k => label(k)).join('、') || '—'
+const beijing = (value?: string | null) => value ? `${time(value)}（北京时间）` : '—'
+const baseState = (revision: number, withdrawn: boolean) =>
+  withdrawn ? '已撤回' : revision > 0 ? '未撤回' : '尚无已发布版本'
 
 const dailyDay = ref(time(Date.now()).slice(0, 10))
 const dailyMoves = ref<DailyEditorialMove[]>([])
@@ -142,7 +146,7 @@ async function publishDaily() {
   if (!input) return
   const signature = preview.signature
   if (!preview.publishable || !signature) {
-    message.warning('当前预览未达到发布条件，请按预览原因补齐后重新预览')
+    message.warning('本次预览未达到发布条件，不能发布；请按预览原因补齐后重新预览')
     return
   }
   const reason = dailyReason.value.trim()
@@ -244,7 +248,9 @@ const matchPhase = ref<MatchPhase>('PREMATCH')
 const matchAccess = ref<MatchAccess>('OPEN')
 const matchCorrection = ref(false)
 const matchPreview = shallowRef<MatchPreview | null>(null)
-const matchMeta = shallowRef<PublishingApi.MatchPreviewInput | null>(null)
+const visibleLineups = computed(() =>
+  (matchPreview.value?.lineups ?? []).filter(lineup => lineup.starters.length > 0 || lineup.bench.length > 0)
+)
 const matchReason = ref('')
 const matchError = ref('')
 const matchOutcome = ref('')
@@ -255,7 +261,6 @@ let matchSerial = 0
 function clearMatchPreview() {
   matchSerial++
   matchPreview.value = null
-  matchMeta.value = null
   matchError.value = ''
   matchOutcome.value = ''
   matchPreviewing.value = false
@@ -290,16 +295,13 @@ async function loadMatchPreview() {
     if (serial !== matchSerial) return
     if (result.fixtureId !== input.fixtureId) {
       matchPreview.value = null
-      matchMeta.value = null
       matchError.value = '预览比赛与原请求不一致，请重新读取'
       return
     }
     matchPreview.value = result
-    matchMeta.value = input
   } catch {
     if (serial !== matchSerial) return
     matchPreview.value = null
-    matchMeta.value = null
     matchError.value = '预览失败，已保留当前输入，请核对后重试'
   } finally {
     if (serial === matchSerial) matchPreviewing.value = false
@@ -308,17 +310,16 @@ async function loadMatchPreview() {
 async function publishMatch() {
   if (matchSubmitting.value || !canManage) return
   const preview = matchPreview.value
-  const meta = matchMeta.value
-  if (!preview || !meta) {
+  if (!preview) {
     message.error('请先预览单场内容')
     return
   }
   const signature = preview.signature
   if (preview.state !== 'READY' || !preview.publishable || !signature) {
-    message.warning('当前单场预览未达到发布条件，请按预览原因补齐后重新预览')
+    message.warning('本次单场预览未达到发布条件，不能发布；请按预览原因补齐后重新预览')
     return
   }
-  const correction = meta.correction
+  const correction = preview.correction
   if (correction && (preview.withdrawn || preview.baseRevision < 1)) {
     message.warning('当前基版为初发或已撤回，不能纠错；请取消纠错后重新预览')
     return
@@ -336,26 +337,26 @@ async function publishMatch() {
   matchSubmitting.value = true
   matchError.value = ''
   try {
-    const accessText = meta.access === 'OPEN'
+    const accessText = preview.access === 'OPEN'
       ? '公开全文'
       : '仅公开摘要，不公开全文；若该场此前公开全文，本版发布后停用该场此前公开全文'
     const modeText = correction ? '纠错发布：停用上个版本' : `修订发布（基版 ${preview.baseRevision}）`
     const consent = await ElMessageBox.confirm(
-      `确认发布 ${preview.fixtureId} ${label(meta.phase)}（${label(meta.access)}）？${accessText}，${modeText}，截止 ${time(preview.cutoff)}。理由：${reason}`,
+      `确认发布 ${preview.fixtureId} ${label(preview.phase)}（${label(preview.access)}）？${accessText}，${modeText}，截止 ${time(preview.cutoff)}。理由：${reason}`,
       correction ? '确认纠错发布单场内容' : '确认发布单场内容',
       { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' }
     ).then(() => true, () => false)
     if (!consent) return
-    if (matchSerial !== serial || matchPreview.value !== preview || matchMeta.value !== meta) {
+    if (matchSerial !== serial || matchPreview.value !== preview) {
       matchError.value = '预览对象已变化，本次未提交，请重新预览'
       return
     }
     let result: PublishingApi.MatchPublishResult
     try {
       result = await PublishingApi.publishMatch({
-        fixtureId: meta.fixtureId,
-        phase: meta.phase,
-        access: meta.access,
+        fixtureId: preview.fixtureId,
+        phase: preview.phase,
+        access: preview.access,
         baseRevision: preview.baseRevision,
         signature,
         reason,
@@ -377,8 +378,7 @@ async function publishMatch() {
 async function withdrawMatch() {
   if (matchSubmitting.value || !canManage) return
   const preview = matchPreview.value
-  const meta = matchMeta.value
-  if (!preview || !meta) {
+  if (!preview) {
     message.error('请先预览单场内容再撤回')
     return
   }
@@ -404,12 +404,12 @@ async function withdrawMatch() {
   matchError.value = ''
   try {
     const consent = await ElMessageBox.confirm(
-      `确认撤回 ${preview.fixtureId} 当前已发布版本 ${preview.baseRevision}（${label(meta.phase)} · ${label(meta.access)}）？撤回后停止公开展示。理由：${reason}`,
+      `确认撤回 ${preview.fixtureId} 当前已发布版本 ${preview.baseRevision}（${label(preview.phase)} · ${label(preview.access)}）？撤回后停止公开展示。理由：${reason}`,
       '确认撤回单场内容',
       { type: 'warning', confirmButtonText: '确认撤回', cancelButtonText: '取消' }
     ).then(() => true, () => false)
     if (!consent) return
-    if (matchSerial !== serial || matchPreview.value !== preview || matchMeta.value !== meta) {
+    if (matchSerial !== serial || matchPreview.value !== preview) {
       matchError.value = '预览对象已变化，本次未提交，请重新预览'
       return
     }
@@ -483,14 +483,15 @@ async function withdrawMatch() {
         <el-alert v-if="dailyOutcome" class="mb-10px" type="success" :closable="false" :title="dailyOutcome" />
         <template v-if="dailyPreview">
           <div class="preview-head">
-            <p><strong>{{ dailyPreview.businessDate }}</strong> · 状态 {{ label(dailyPreview.state) }} · 可发布 {{ dailyPreview.publishable ? '是' : '否' }}
-              · 基版 {{ dailyPreview.baseRevision }}{{ dailyPreview.withdrawn ? '（已撤回）' : '' }} · 截止 {{ time(dailyPreview.cutoff) }} · 下次更新 {{ time(dailyPreview.nextUpdateAt) }}</p>
+            <p><strong>{{ dailyPreview.businessDate }}</strong> · 状态 {{ label(dailyPreview.state) }} · 本次预览 {{ dailyPreview.publishable && dailyPreview.signature ? '可发布' : '不可发布' }}
+              · 当前基版 {{ dailyPreview.baseRevision }}（{{ baseState(dailyPreview.baseRevision, !!dailyPreview.withdrawn) }}） · 截止 {{ beijing(dailyPreview.cutoff) }} · 下次更新 {{ beijing(dailyPreview.nextUpdateAt) }}</p>
             <p v-if="dailyPreview.signature">预览签名 {{ dailyPreview.signature }}</p>
             <el-alert v-if="dailyPreview.withdrawn" type="info" :closable="false"
               title="当前基版已撤回，不能再次撤回；如需恢复公开展示，请重新预览并发布新版本。" />
-            <el-alert v-if="dailyPreview.reason" type="warning" :closable="false" :title="'未达发布条件：' + dailyPreview.reason" />
+            <el-alert v-if="dailyPreview.reason" type="warning" :closable="false"
+              :title="dailyPreview.publishable ? dailyPreview.reason : '本次预览不可发布：' + dailyPreview.reason" />
             <el-alert v-if="!dailyPreview.publishable || !dailyPreview.signature" type="warning" :closable="false"
-              title="当前预览未达到发布条件，不能发布" />
+              title="本次预览未达到发布条件，不能发布；该结果不改变当前基版状态。" />
           </div>
           <h4>销售覆盖</h4>
           <el-descriptions v-if="dailyPreview.salesProof" :column="3" border size="small">
@@ -589,7 +590,7 @@ async function withdrawMatch() {
               <template #default="{ row }">{{ row.rank }}</template>
             </el-table-column>
             <el-table-column label="比赛" min-width="200">
-              <template #default="{ row }">{{ row.number }} · {{ row.competition }}<div>{{ row.home }} 对 {{ row.away }}</div><div>{{ time(row.kickoff) }} · {{ row.fixtureId }}</div></template>
+              <template #default="{ row }">{{ row.number }} · {{ row.competition }}<div>{{ row.home }} 对 {{ row.away }}</div><div>开球：{{ beijing(row.kickoff) }} · {{ row.fixtureId }}</div></template>
             </el-table-column>
             <el-table-column label="报告版本" min-width="150">
               <template #default="{ row }">{{ row.reportId }}<div>固定修订 {{ row.reportVersion }} · 最新 {{ row.latestVersion }}</div></template>
@@ -600,8 +601,12 @@ async function withdrawMatch() {
             <el-table-column label="反向证据" min-width="200">
               <template #default="{ row }">{{ row.counterEvidence?.join('；') || '—' }}</template>
             </el-table-column>
-            <el-table-column label="下一节点与变化" min-width="200">
-              <template #default="{ row }">{{ row.nextCheckpoint ? time(row.nextCheckpoint.at) + ' · ' + row.nextCheckpoint.description : '—' }}<div v-if="row.change">变化：{{ row.change }}</div></template>
+            <el-table-column label="下一节点与变化" min-width="220">
+              <template #default="{ row }">
+                <div>下一个观察点：{{ row.nextCheckpoint ? beijing(row.nextCheckpoint.at) + ' · ' + row.nextCheckpoint.description : '—' }}</div>
+                <div>已核转跟踪时间：{{ beijing(row.trackingAt) }}</div>
+                <div v-if="row.change">变化：{{ row.change }}</div>
+              </template>
             </el-table-column>
           </el-table>
 
@@ -668,27 +673,36 @@ async function withdrawMatch() {
         <el-alert v-if="matchOutcome" class="mb-10px" type="success" :closable="false" :title="matchOutcome" />
         <template v-if="matchPreview">
           <div class="preview-head">
-            <p><strong>{{ matchPreview.fixtureId }}</strong> · {{ label(matchMeta?.phase) }} · {{ label(matchMeta?.access) }}{{ matchMeta?.correction ? ' · 纠错发布' : ' · 修订发布' }}
-              · 状态 {{ label(matchPreview.state) }} · 可发布 {{ matchPreview.publishable ? '是' : '否' }}
-              · 基版 {{ matchPreview.baseRevision }}{{ matchPreview.withdrawn ? '（已撤回）' : '' }} · 截止 {{ time(matchPreview.cutoff) }}</p>
+            <p><strong>{{ matchPreview.fixtureId }}</strong> · {{ label(matchPreview.phase) }} · {{ label(matchPreview.access) }}{{ matchPreview.correction ? ' · 纠错发布' : ' · 修订发布' }}
+              · 状态 {{ label(matchPreview.state) }} · 本次预览 {{ matchPreview.state === 'READY' && matchPreview.publishable && matchPreview.signature ? '可发布' : '不可发布' }}
+              · 当前基版 {{ matchPreview.baseRevision }}（{{ baseState(matchPreview.baseRevision, matchPreview.withdrawn) }}） · 截止 {{ beijing(matchPreview.cutoff) }}</p>
             <p v-if="matchPreview.signature">预览签名 {{ matchPreview.signature }}</p>
             <el-alert v-if="matchPreview.reason" :type="matchPreview.publishable ? 'info' : 'warning'" :closable="false"
-              :title="matchPreview.publishable ? matchPreview.reason : '不可发布：' + matchPreview.reason" />
+              :title="matchPreview.publishable ? matchPreview.reason : '本次预览不可发布：' + matchPreview.reason" />
             <el-alert v-if="matchPreview.state !== 'READY' || !matchPreview.publishable || !matchPreview.signature" type="warning" :closable="false"
-              title="当前预览未达到发布条件，不能发布" />
+              title="本次预览未达到发布条件，不能发布；该结果不改变当前基版状态。" />
             <el-alert v-if="matchPreview.withdrawn" type="info" :closable="false"
               title="当前基版已撤回，不能再次撤回，也不能纠错；如需恢复公开展示，请取消纠错后重新预览发布。" />
             <el-alert v-if="matchPreview.baseRevision < 1" type="info" :closable="false"
               title="当前尚无已发布版本：不能纠错，也不能撤回。" />
-            <el-alert v-if="matchMeta?.correction && (matchPreview.withdrawn || matchPreview.baseRevision < 1)" type="warning" :closable="false"
+            <el-alert v-if="matchPreview.correction && (matchPreview.withdrawn || matchPreview.baseRevision < 1)" type="warning" :closable="false"
               title="当前基版为初发或已撤回，不能纠错；请取消纠错后重新预览。" />
-            <el-alert v-if="matchMeta?.access === 'OPEN'" type="info" :closable="false" title="公开范围 OPEN：发布后公开全文内容。" />
+            <el-alert v-if="matchPreview.access === 'OPEN'" type="info" :closable="false" title="公开范围 OPEN：发布后公开全文内容。" />
             <el-alert v-else type="info" :closable="false" title="公开范围 SUMMARY：发布后仅公开摘要；若该场此前公开全文，本版发布后停用该场此前公开全文。" />
           </div>
           <h4>刊发内容</h4>
           <p v-if="matchPreview.title"><strong>标题：</strong>{{ matchPreview.title }}</p>
           <p v-if="matchPreview.summary"><strong>摘要：</strong>{{ matchPreview.summary }}</p>
           <p v-if="matchPreview.change"><strong>变化：</strong>{{ matchPreview.change }}</p>
+          <div v-if="visibleLineups.length" class="lineups">
+            <h5>名单</h5>
+            <div v-for="lineup in visibleLineups" :key="lineup.side" class="lineup-row">
+              <div><strong>{{ label(lineup.side) }} · {{ label(lineup.status) }}</strong> · 名单时间：{{ beijing(lineup.at) }}</div>
+              <div v-if="lineup.starters.length">首发：{{ lineup.starters.join('、') }}</div>
+              <div v-if="lineup.bench.length">替补：{{ lineup.bench.join('、') }}</div>
+            </div>
+            <p class="hint">名单只证明已核对到该场名单，不证明球员实际出场；公开范围为仅摘要（SUMMARY）时，名单不会随摘要公开。</p>
+          </div>
           <el-table :data="matchPreview.items" size="small" empty-text="暂无可刊发条目">
             <el-table-column label="判断" prop="claim" min-width="200" />
             <el-table-column label="证据" min-width="220">
@@ -714,8 +728,8 @@ async function withdrawMatch() {
           </el-form>
           <div class="actions">
             <el-button type="primary" v-hasPermi="['caiyi:ops:update']" :loading="matchSubmitting"
-              :disabled="matchSubmitting || matchPreviewing || !canManage || matchPreview.state !== 'READY' || !matchPreview.publishable || !matchPreview.signature || (!!matchMeta?.correction && (matchPreview.withdrawn || matchPreview.baseRevision < 1)) || !matchReason.trim()"
-              @click="publishMatch">{{ matchMeta?.correction ? '纠错发布' : '发布单场' }}</el-button>
+              :disabled="matchSubmitting || matchPreviewing || !canManage || matchPreview.state !== 'READY' || !matchPreview.publishable || !matchPreview.signature || (matchPreview.correction && (matchPreview.withdrawn || matchPreview.baseRevision < 1)) || !matchReason.trim()"
+              @click="publishMatch">{{ matchPreview.correction ? '纠错发布' : '发布单场' }}</el-button>
             <el-button type="danger" plain v-hasPermi="['caiyi:ops:update']" :loading="matchSubmitting"
               :disabled="matchSubmitting || matchPreviewing || !canManage || matchPreview.withdrawn || matchPreview.baseRevision < 1 || !matchReason.trim()"
               @click="withdrawMatch">撤回当前版本</el-button>
@@ -738,6 +752,10 @@ async function withdrawMatch() {
 .detail h5 { margin-block: 8px 4px; }
 .detail ul { margin: 0; padding-inline-start: 18px; }
 .observations { margin: 0; padding-inline-start: 18px; }
+.lineups { margin-block: 8px 10px; }
+.lineups h5 { margin-block: 0 4px; }
+.lineup-row { margin-block-end: 4px; overflow-wrap: anywhere; }
+.lineup-row div { margin-block: 2px 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 10px; }
 .hint { color: var(--el-text-color-secondary); font-size: 12px; }
 h4 { margin-block: 14px 6px; }

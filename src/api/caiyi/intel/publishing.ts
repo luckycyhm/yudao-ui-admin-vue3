@@ -88,6 +88,7 @@ export interface DailyItem {
   home: string
   away: string
   kickoff: string
+  trackingAt: string | null
   headline: string
   watchReason: string
   outlook: string
@@ -208,6 +209,14 @@ export interface MatchPreviewItem {
   limitations: string[]
 }
 
+export interface MatchLineup {
+  side: 'HOME' | 'AWAY'
+  status: 'CONFIRMED' | 'EXPECTED'
+  at: string
+  starters: string[]
+  bench: string[]
+}
+
 export interface MatchPreview {
   state: 'READY' | 'OBSERVING' | 'BLOCKED'
   reason: string | null
@@ -221,12 +230,14 @@ export interface MatchPreview {
   summary: string | null
   change: string | null
   items: MatchPreviewItem[]
+  lineups: MatchLineup[]
+  correction: boolean
   reportId?: string | null
   version?: number | null
   latestVersion?: number | null
   publishedAt?: string | null
-  phase?: MatchPhase | null
-  access?: MatchAccess | null
+  phase: MatchPhase
+  access: MatchAccess
 }
 
 export interface MatchPublishResult {
