@@ -93,13 +93,15 @@ function selectLineup(source?: ContextSource) {
 </script>
 
 <template>
-  <div class="mb-2">
-    <p>请核对两份原件中的姓名。列入名单仅确认首发或替补，伤情仍以原记录为准。</p>
-    <div class="flex flex-wrap gap-2">
+  <div class="injury-confirm">
+    <p class="confirm-hint">
+      请核对两份原件中的姓名。列入名单仅确认首发或替补，伤情仍以原记录为准。
+    </p>
+    <div class="confirm-controls">
       <el-select
         v-model="previousId"
         :disabled="disabled"
-        class="!w-300px"
+        class="confirm-select confirm-select--previous"
         aria-label="原伤停球员"
         placeholder="选择原伤停球员"
         no-data-text="没有编号和球衣号码可核对的球员"
@@ -124,7 +126,7 @@ function selectLineup(source?: ContextSource) {
         v-if="lineup"
         v-model="selectedKey"
         :disabled="disabled"
-        class="!w-400px"
+        class="confirm-select confirm-select--candidate"
         aria-label="确认名单中的同一球员"
         placeholder="核对并选择确认名单中的同一球员"
         no-data-text="未找到同队同号且比赛与球队编号一致的确认球员"
@@ -137,6 +139,77 @@ function selectLineup(source?: ContextSource) {
         />
       </el-select>
     </div>
-    <p v-if="selected">确认片段 {{ selected.sourceSpan }}</p>
+    <p v-if="selected" class="confirm-span" role="status">
+      确认片段 <code>{{ selected.sourceSpan }}</code>
+    </p>
   </div>
 </template>
+
+<style scoped>
+.injury-confirm {
+  margin-block: 8px 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.confirm-hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+}
+
+.confirm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 10px;
+}
+
+.confirm-select--previous {
+  width: 300px;
+  max-width: 100%;
+}
+
+.confirm-select--candidate {
+  width: 380px;
+  max-width: 100%;
+}
+
+.confirm-span {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+}
+
+.confirm-span code {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  color: var(--el-text-color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .injury-confirm {
+    padding: 10px 12px;
+  }
+
+  .confirm-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .confirm-select--previous,
+  .confirm-select--candidate {
+    width: 100%;
+  }
+}
+</style>

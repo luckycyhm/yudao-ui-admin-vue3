@@ -1,60 +1,76 @@
 <template>
-  <ContentWrap>
-    <el-tabs v-model="activeTab">
+  <ContentWrap class="caiyi-entity-page">
+    <header class="page-header">
+      <div class="page-title-area">
+        <h2 class="page-title">实体映射与数据更正</h2>
+        <span class="page-subtitle">来源别名映射、差异核对、比赛字段修订及合并拆分审计记录</span>
+      </div>
+    </header>
+
+    <el-tabs v-model="activeTab" class="entity-tabs">
       <el-tab-pane label="实体映射" name="alias">
-        <el-radio-group v-model="queryParams.scope" class="mb-12px" @change="handleQuery">
-          <el-radio-button value="PUBLISHED">数据服务映射</el-radio-button>
-          <el-radio-button value="RECORDED">管理登记</el-radio-button>
-        </el-radio-group>
-        <el-form :inline="true" :model="queryParams" class="-mb-15px">
-          <el-form-item label="实体类型">
-            <el-select
-              v-model="queryParams.entityType"
-              clearable
-              placeholder="全部"
-              class="!w-160px"
-            >
-              <el-option label="球队" value="TEAM" />
-              <el-option label="联赛" value="LEAGUE" />
-              <el-option label="公司" value="COMPANY" />
-              <el-option label="比赛" value="FIXTURE" />
-              <el-option label="球员" value="PLAYER" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="来源命名空间">
-            <el-input
-              v-model.trim="queryParams.source"
-              placeholder="全部"
-              clearable
-              class="!w-160px"
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item label="关键词">
-            <el-input
-              v-model="queryParams.keyword"
-              placeholder="来源ID/名称/标准ID"
-              clearable
-              class="!w-220px"
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" />搜索</el-button>
-          </el-form-item>
-        </el-form>
-        <el-alert v-if="listError" type="error" :closable="false" :title="listError" />
-        <el-table v-else v-loading="loading" :data="list" :stripe="true">
+        <div class="filter-toolbar">
+          <div class="toolbar-row">
+            <el-radio-group v-model="queryParams.scope" size="small" @change="handleQuery">
+              <el-radio-button value="PUBLISHED">数据服务映射</el-radio-button>
+              <el-radio-button value="RECORDED">管理登记</el-radio-button>
+            </el-radio-group>
+            <span class="toolbar-meta">共 {{ total }} 条映射</span>
+          </div>
+          <el-form :inline="true" :model="queryParams" class="query-form" @submit.prevent="handleQuery">
+            <el-form-item label="实体类型">
+              <el-select
+                v-model="queryParams.entityType"
+                clearable
+                placeholder="全部"
+                class="!w-150px"
+              >
+                <el-option label="球队" value="TEAM" />
+                <el-option label="联赛" value="LEAGUE" />
+                <el-option label="公司" value="COMPANY" />
+                <el-option label="比赛" value="FIXTURE" />
+                <el-option label="球员" value="PLAYER" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="来源命名空间">
+              <el-input
+                v-model.trim="queryParams.source"
+                placeholder="全部"
+                clearable
+                class="!w-150px"
+                @keyup.enter="handleQuery"
+              />
+            </el-form-item>
+            <el-form-item label="关键词">
+              <el-input
+                v-model="queryParams.keyword"
+                placeholder="来源ID/名称/标准ID"
+                clearable
+                class="!w-220px"
+                @keyup.enter="handleQuery"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" native-type="submit" @click="handleQuery">
+                <Icon icon="ep:search" class="mr-5px" />搜索
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <el-alert v-if="listError" type="error" show-icon :closable="false" :title="listError" class="mb-12px" />
+        <el-table v-else v-loading="loading" :data="list" :stripe="true" border size="small">
           <el-table-column label="实体类型" prop="entityType" width="110" />
           <el-table-column label="来源" prop="source" width="90" />
-          <el-table-column label="来源ID" prop="sourceId" width="150" />
+          <el-table-column label="来源ID" prop="sourceId" width="150" show-overflow-tooltip />
           <el-table-column
             :label="queryParams.scope === 'PUBLISHED' ? '已知别名' : '来源名称'"
             prop="aliasName"
             min-width="140"
+            show-overflow-tooltip
           />
-          <el-table-column label="标准ID" prop="canonicalId" width="150" />
-          <el-table-column label="标准名称" prop="canonicalName" min-width="140" />
+          <el-table-column label="标准ID" prop="canonicalId" width="150" show-overflow-tooltip />
+          <el-table-column label="标准名称" prop="canonicalName" min-width="140" show-overflow-tooltip />
           <el-table-column
             v-if="queryParams.scope === 'PUBLISHED'"
             label="证据"
@@ -63,7 +79,13 @@
           >
             <template #default="{ row }">{{ citationLabel(row.citationRefs) }}</template>
           </el-table-column>
-          <el-table-column v-if="queryParams.scope === 'PUBLISHED'" label="操作" width="290">
+          <el-table-column
+            v-if="queryParams.scope === 'PUBLISHED'"
+            label="操作"
+            width="230"
+            fixed="right"
+            class-name="table-actions"
+          >
             <template #default="{ row }">
               <template v-if="['TEAM', 'LEAGUE', 'COMPANY'].includes(row.entityType)">
                 <el-button
@@ -113,55 +135,67 @@
       </el-tab-pane>
 
       <el-tab-pane label="映射差异" name="conflict">
-        <el-form :inline="true" class="mb-10px" @submit.prevent>
-          <el-form-item label="实体类型">
-            <el-select v-model="conflictQuery.entityType" clearable placeholder="全部" class="!w-130px">
-              <el-option label="球队" value="TEAM" /><el-option label="联赛" value="LEAGUE" />
-              <el-option label="公司" value="COMPANY" /><el-option label="球员" value="PLAYER" />
-              <el-option label="比赛" value="FIXTURE" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="来源">
-            <el-input v-model="conflictQuery.source" placeholder="如 500" class="!w-130px" clearable />
-          </el-form-item>
-          <el-form-item label="关键字">
-            <el-input
-              v-model="conflictQuery.keyword"
-              placeholder="名称/来源 ID/内部 ID"
-              class="!w-200px"
-              clearable
-              @keyup.enter="getConflicts"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="getConflicts">查询</el-button>
-          </el-form-item>
-        </el-form>
-        <el-alert v-if="conflictError" type="error" :closable="false" :title="conflictError"
-          ><el-button link @click="getConflicts">重新读取</el-button></el-alert
-        >
+        <div class="filter-toolbar">
+          <el-form :inline="true" class="query-form" @submit.prevent="getConflicts">
+            <el-form-item label="实体类型">
+              <el-select v-model="conflictQuery.entityType" clearable placeholder="全部" class="!w-130px">
+                <el-option label="球队" value="TEAM" />
+                <el-option label="联赛" value="LEAGUE" />
+                <el-option label="公司" value="COMPANY" />
+                <el-option label="球员" value="PLAYER" />
+                <el-option label="比赛" value="FIXTURE" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="来源">
+              <el-input v-model="conflictQuery.source" placeholder="如 500" class="!w-130px" clearable />
+            </el-form-item>
+            <el-form-item label="关键字">
+              <el-input
+                v-model="conflictQuery.keyword"
+                placeholder="名称/来源 ID/内部 ID"
+                class="!w-200px"
+                clearable
+                @keyup.enter="getConflicts"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" native-type="submit" @click="getConflicts">查询</el-button>
+            </el-form-item>
+          </el-form>
+          <span v-if="conflictChecked > 0" class="toolbar-meta">
+            本次核对已发布映射 {{ conflictChecked }} 条，检出冲突 {{ conflictPreviewTotal }} 组
+          </span>
+        </div>
+
+        <el-alert v-if="conflictError" type="error" show-icon :closable="false" :title="conflictError" class="mb-12px">
+          <el-button link type="primary" @click="getConflicts">重新读取</el-button>
+        </el-alert>
         <el-table
           v-else
           v-loading="conflictLoading"
           :data="conflicts"
           :stripe="true"
+          border
+          size="small"
           empty-text="当前范围内没有冲突"
         >
-          <el-table-column label="类型" width="110">
-            <template #default="{ row }">{{
-              row.conflictKind === 'DUPLICATE_SOURCE_KEY' ? '来源键重复' : '登记不一致'
-            }}</template>
+          <el-table-column label="类型" width="120">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.conflictKind === 'DUPLICATE_SOURCE_KEY' ? 'danger' : 'warning'">
+                {{ row.conflictKind === 'DUPLICATE_SOURCE_KEY' ? '来源键重复' : '登记不一致' }}
+              </el-tag>
+            </template>
           </el-table-column>
           <el-table-column label="实体类型" prop="entityType" width="100" />
           <el-table-column label="来源" prop="source" width="95" />
-          <el-table-column label="来源 ID" min-width="130">
+          <el-table-column label="来源 ID" min-width="130" show-overflow-tooltip>
             <template #default="{ row }">{{
               row.sourceIds?.length ? row.sourceIds.join(' / ') : row.sourceId
             }}</template>
           </el-table-column>
-          <el-table-column label="登记名称" prop="aliasName" min-width="130" />
-          <el-table-column label="登记标准 ID" prop="canonicalId" min-width="130" />
-          <el-table-column label="数据服务标准 ID" prop="publishedId" min-width="150" />
+          <el-table-column label="登记名称" prop="aliasName" min-width="130" show-overflow-tooltip />
+          <el-table-column label="登记标准 ID" prop="canonicalId" min-width="130" show-overflow-tooltip />
+          <el-table-column label="数据服务标准 ID" prop="publishedId" min-width="150" show-overflow-tooltip />
           <el-table-column label="差异" min-width="200">
             <template #default="{ row }">{{
               row.reason === 'SOURCE_NOT_FOUND'
@@ -172,78 +206,99 @@
             }}</template>
           </el-table-column>
         </el-table>
-        <div v-if="conflictChecked > 0" class="mt-2 text-12px text-gray-500">
-          本次核对已发布映射 {{ conflictChecked }} 条，检出冲突 {{ conflictPreviewTotal }} 组
-        </div>
       </el-tab-pane>
 
       <el-tab-pane label="数据更正" name="correction">
-        <el-form :inline="true" :model="correction" class="mb-10px">
-          <el-form-item label="比赛 ID"
-            ><el-input v-model="correction.entityId" placeholder="如 f500-1430744"
-          /></el-form-item>
-          <el-form-item label="字段"
-            ><el-select v-model="correction.field" class="!w-130px">
-              <el-option label="开赛时间" value="kickoff" /><el-option
-                label="场地"
-                value="venue"
-              /> </el-select
-          ></el-form-item>
-          <el-form-item><el-button @click="readCurrent">读取当前值</el-button></el-form-item>
-          <template v-if="selectedState">
-            <el-form-item label="当前值">{{ selectedState.currentValue ?? '未知' }}</el-form-item>
-            <el-form-item v-if="selectedState.overridden" label="来源值">{{
-              selectedState.sourceValue ?? '未知'
-            }}</el-form-item>
-            <el-form-item v-if="selectedState.overridden"
-              ><el-checkbox v-model="correction.restoreSource"
-                >恢复来源值</el-checkbox
-              ></el-form-item
-            >
-            <el-form-item v-if="!correction.restoreSource" label="更正值">
-              <el-input
-                v-model="correction.newValue"
-                :placeholder="correction.field === 'kickoff' ? '日期和时刻，含时区' : '场地名称'"
-              />
+        <section class="panel-card" aria-label="读取并提交比赛字段更正">
+          <div class="panel-card-head">
+            <strong class="panel-card-title">读取当前值并发布修订</strong>
+            <span class="toolbar-meta">先读取当前值，核对后再发布更正或恢复来源值</span>
+          </div>
+          <el-form :inline="true" :model="correction" class="query-form">
+            <el-form-item label="比赛 ID">
+              <el-input v-model="correction.entityId" placeholder="如 f500-1430744" class="!w-180px" />
             </el-form-item>
-            <el-form-item label="原因"><el-input v-model="correction.reason" /></el-form-item>
-            <el-form-item
-              ><el-button
-                type="primary"
-                v-hasPermi="['caiyi:entity:update']"
-                :loading="publishing"
-                @click="submitCorrection"
-                >发布更正</el-button
-              ></el-form-item
-            >
-          </template>
-        </el-form>
-        <el-radio-group v-model="correctionScope" class="mb-12px" @change="changeScope">
-          <el-radio-button value="ALL">全部记录</el-radio-button
-          ><el-radio-button value="PUBLISHED">已发布修订</el-radio-button
-          ><el-radio-button value="RECORDED">历史登记</el-radio-button>
-        </el-radio-group>
-        <el-alert v-if="correctionsError" type="error" :closable="false" :title="correctionsError"
-          ><el-button link @click="getCorrections">重新读取</el-button></el-alert
-        >
-        <el-table v-else :data="corrections" :stripe="true">
-          <el-table-column label="实体" prop="entityId" min-width="150" />
+            <el-form-item label="字段">
+              <el-select v-model="correction.field" class="!w-130px">
+                <el-option label="开赛时间" value="kickoff" />
+                <el-option label="场地" value="venue" />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" plain @click="readCurrent">读取当前值</el-button>
+            </el-form-item>
+          </el-form>
+
+          <div v-if="selectedState" class="correction-editor">
+            <div class="correction-facts">
+              <div class="fact-chip">
+                <span>当前值</span>
+                <strong>{{ selectedState.currentValue ?? '未知' }}</strong>
+              </div>
+              <div v-if="selectedState.overridden" class="fact-chip">
+                <span>来源值</span>
+                <strong>{{ selectedState.sourceValue ?? '未知' }}</strong>
+              </div>
+            </div>
+            <el-form :inline="true" :model="correction" class="query-form">
+              <el-form-item v-if="selectedState.overridden">
+                <el-checkbox v-model="correction.restoreSource">恢复来源值</el-checkbox>
+              </el-form-item>
+              <el-form-item v-if="!correction.restoreSource" label="更正值">
+                <el-input
+                  v-model="correction.newValue"
+                  class="!w-220px"
+                  :placeholder="correction.field === 'kickoff' ? '日期和时刻，含时区' : '场地名称'"
+                />
+              </el-form-item>
+              <el-form-item label="原因">
+                <el-input v-model="correction.reason" class="!w-220px" placeholder="说明修订依据" />
+              </el-form-item>
+              <el-form-item>
+                <el-button
+                  type="primary"
+                  v-hasPermi="['caiyi:entity:update']"
+                  :loading="publishing"
+                  @click="submitCorrection"
+                  >发布更正</el-button
+                >
+              </el-form-item>
+            </el-form>
+          </div>
+        </section>
+
+        <div class="filter-toolbar">
+          <el-radio-group v-model="correctionScope" size="small" @change="changeScope">
+            <el-radio-button value="ALL">全部记录</el-radio-button>
+            <el-radio-button value="PUBLISHED">已发布修订</el-radio-button>
+            <el-radio-button value="RECORDED">历史登记</el-radio-button>
+          </el-radio-group>
+          <span class="toolbar-meta">共 {{ correctionTotal }} 条修订</span>
+        </div>
+
+        <el-alert v-if="correctionsError" type="error" show-icon :closable="false" :title="correctionsError" class="mb-12px">
+          <el-button link type="primary" @click="getCorrections">重新读取</el-button>
+        </el-alert>
+        <el-table v-else :data="corrections" :stripe="true" border size="small">
+          <el-table-column label="实体" prop="entityId" min-width="150" show-overflow-tooltip />
           <el-table-column label="字段" prop="field" width="100" />
-          <el-table-column label="原值" prop="oldValue" min-width="140" />
-          <el-table-column label="新值" prop="newValue" min-width="140" />
-          <el-table-column label="原因" prop="reason" min-width="150" />
+          <el-table-column label="原值" prop="oldValue" min-width="140" show-overflow-tooltip />
+          <el-table-column label="新值" prop="newValue" min-width="140" show-overflow-tooltip />
+          <el-table-column label="原因" prop="reason" min-width="150" show-overflow-tooltip />
           <el-table-column label="操作人" prop="operator" width="90" />
           <el-table-column label="时间" prop="createdAt" width="180" :formatter="dateFormatter" />
           <el-table-column label="关联比赛" min-width="160">
             <template #default="{ row }">
-              <el-button
-                v-for="id in row.fixtureIds || (row.entityType === 'FIXTURE' ? [row.entityId] : [])"
-                :key="id"
-                link
-                type="primary"
-                @click="showImpact(id)"
-                >{{ id }}</el-button
-              >
+              <div class="fixture-links">
+                <el-button
+                  v-for="id in row.fixtureIds || (row.entityType === 'FIXTURE' ? [row.entityId] : [])"
+                  :key="id"
+                  link
+                  type="primary"
+                  @click="showImpact(id)"
+                  >{{ id }}</el-button
+                >
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -256,59 +311,69 @@
       </el-tab-pane>
 
       <el-tab-pane label="合并/拆分记录" name="merge">
-        <el-radio-group v-model="historyKind" class="mb-12px" @change="queryMerges">
-          <el-radio-button value="merge">合并记录</el-radio-button>
-          <el-radio-button value="split">拆分记录</el-radio-button>
-        </el-radio-group>
-        <el-form :inline="true" :model="mergeQuery" class="-mb-15px">
-          <el-form-item label="实体类型">
-            <el-select
-              v-model="mergeQuery.entityType"
-              clearable
-              placeholder="全部"
-              class="!w-160px"
-              @change="queryMerges"
-            >
-              <el-option label="球队" value="TEAM" />
-              <el-option label="联赛" value="LEAGUE" />
-              <el-option label="公司" value="COMPANY" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="historyKind === 'merge' ? '被合并方' : '被拆分方'">
-            <el-input
-              v-model.trim="mergeQuery.fromId"
-              placeholder="标准 ID"
-              clearable
-              class="!w-160px"
-              @keyup.enter="queryMerges"
-            />
-          </el-form-item>
-          <el-form-item v-if="historyKind === 'merge'" label="目标">
-            <el-input
-              v-model.trim="mergeQuery.intoId"
-              placeholder="标准 ID"
-              clearable
-              class="!w-160px"
-              @keyup.enter="queryMerges"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button @click="queryMerges"><Icon icon="ep:search" class="mr-5px" />搜索</el-button>
-          </el-form-item>
-        </el-form>
-        <el-alert v-if="mergeListError" type="error" :closable="false" :title="mergeListError" />
+        <div class="filter-toolbar">
+          <div class="toolbar-row">
+            <el-radio-group v-model="historyKind" size="small" @change="queryMerges">
+              <el-radio-button value="merge">合并记录</el-radio-button>
+              <el-radio-button value="split">拆分记录</el-radio-button>
+            </el-radio-group>
+            <span class="toolbar-meta">共 {{ mergeTotal }} 条记录</span>
+          </div>
+          <el-form :inline="true" :model="mergeQuery" class="query-form" @submit.prevent="queryMerges">
+            <el-form-item label="实体类型">
+              <el-select
+                v-model="mergeQuery.entityType"
+                clearable
+                placeholder="全部"
+                class="!w-150px"
+                @change="queryMerges"
+              >
+                <el-option label="球队" value="TEAM" />
+                <el-option label="联赛" value="LEAGUE" />
+                <el-option label="公司" value="COMPANY" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="historyKind === 'merge' ? '被合并方' : '被拆分方'">
+              <el-input
+                v-model.trim="mergeQuery.fromId"
+                placeholder="标准 ID"
+                clearable
+                class="!w-160px"
+                @keyup.enter="queryMerges"
+              />
+            </el-form-item>
+            <el-form-item v-if="historyKind === 'merge'" label="目标">
+              <el-input
+                v-model.trim="mergeQuery.intoId"
+                placeholder="标准 ID"
+                clearable
+                class="!w-160px"
+                @keyup.enter="queryMerges"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" native-type="submit" @click="queryMerges">
+                <Icon icon="ep:search" class="mr-5px" />搜索
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <el-alert v-if="mergeListError" type="error" show-icon :closable="false" :title="mergeListError" class="mb-12px" />
         <el-table
           v-else
           v-loading="mergeLoading"
           :data="merges"
           :stripe="true"
+          border
+          size="small"
           :empty-text="historyKind === 'merge' ? '还没有合并记录' : '还没有拆分记录'"
         >
           <el-table-column label="类型" prop="entityType" width="100" />
-          <el-table-column label="原实体" prop="fromId" min-width="150" />
-          <el-table-column label="目标" prop="intoId" min-width="150" />
-          <el-table-column v-if="historyKind === 'split'" label="新实体名称" prop="intoName" min-width="150" />
-          <el-table-column label="原因" prop="reason" min-width="180" />
+          <el-table-column label="原实体" prop="fromId" min-width="150" show-overflow-tooltip />
+          <el-table-column label="目标" prop="intoId" min-width="150" show-overflow-tooltip />
+          <el-table-column v-if="historyKind === 'split'" label="新实体名称" prop="intoName" min-width="150" show-overflow-tooltip />
+          <el-table-column label="原因" prop="reason" min-width="180" show-overflow-tooltip />
           <el-table-column label="操作者" prop="operator" width="100" />
           <el-table-column label="时间" :prop="historyKind === 'merge' ? 'mergedAt' : 'splitAt'" width="180" :formatter="dateFormatter" />
           <el-table-column :label="historyKind === 'merge' ? '影响' : '迁移记录'" min-width="220" show-overflow-tooltip>
@@ -330,30 +395,32 @@
     :title="'关联业务 · ' + (impact?.entityId || '') + (impact?.entityType ? '（' + entityNames[impact.entityType] + '）' : '')"
     width="880"
   >
-    <template v-if="impact">
+    <div v-if="impact" class="impact-dialog">
       <div class="impact-counts mb-12px">
-        <span>比赛 {{ impact.counts?.fixtures ?? 0 }}</span>
-        <span>方案 {{ impact.counts?.schemes ?? 0 }}</span>
-        <span>报告 {{ impact.counts?.reports ?? 0 }}</span>
-        <span>报价 {{ impact.counts?.quotes ?? 0 }}</span>
-        <span>基本面 {{ impact.counts?.fundamentals ?? 0 }}</span>
-        <span>公开链接 {{ impact.counts?.publicLinks ?? 0 }}</span>
+        <div class="impact-stat"><span>比赛</span><strong>{{ impact.counts?.fixtures ?? 0 }}</strong></div>
+        <div class="impact-stat"><span>方案</span><strong>{{ impact.counts?.schemes ?? 0 }}</strong></div>
+        <div class="impact-stat"><span>报告</span><strong>{{ impact.counts?.reports ?? 0 }}</strong></div>
+        <div class="impact-stat"><span>报价</span><strong>{{ impact.counts?.quotes ?? 0 }}</strong></div>
+        <div class="impact-stat"><span>基本面</span><strong>{{ impact.counts?.fundamentals ?? 0 }}</strong></div>
+        <div class="impact-stat"><span>公开链接</span><strong>{{ impact.counts?.publicLinks ?? 0 }}</strong></div>
       </div>
       <el-alert
         v-if="impact.score?.observed === 'unavailable'"
         class="mb-12px"
         title="暂时无法读取比赛资料，请稍后重新打开。下方关联记录仍可查看。"
         type="warning"
+        show-icon
         :closable="false"
       />
-      <div v-else-if="impact.score?.fixtureId" class="mb-12px text-13px">
-        比分：{{ impact.score.homeScore ?? '—' }} : {{ impact.score.awayScore ?? '—' }}
-        <span class="ml-2 opacity-70">
+      <div v-else-if="impact.score?.fixtureId" class="impact-score-banner mb-12px">
+        <strong>比分：{{ impact.score.homeScore ?? '—' }} : {{ impact.score.awayScore ?? '—' }}</strong>
+        <span class="toolbar-meta">
           {{ saleStatus[impact.score.status ?? ''] || '销售状态未知' }} · 开赛时间（北京）{{ beijingTime(impact.score.kickoff) }}
         </span>
       </div>
-      <div class="mb-6px text-12px opacity-70">报价</div>
-      <el-table :data="impact.quotes" empty-text="没有受影响报价" class="mb-12px">
+
+      <div class="impact-subhead">报价</div>
+      <el-table :data="impact.quotes" size="small" border stripe empty-text="没有受影响报价" class="mb-12px">
         <el-table-column label="方案" prop="schemeId" min-width="150" show-overflow-tooltip />
         <el-table-column label="比赛" prop="fixtureId" width="135" />
         <el-table-column label="玩法" prop="market" width="90" />
@@ -362,15 +429,17 @@
         </el-table-column>
         <el-table-column label="公司" prop="companyName" min-width="130" />
       </el-table>
-      <div class="mb-6px text-12px opacity-70">基本面</div>
-      <el-table :data="impact.fundamentals" empty-text="没有受影响基本面" class="mb-12px">
+
+      <div class="impact-subhead">基本面</div>
+      <el-table :data="impact.fundamentals" size="small" border stripe empty-text="没有受影响基本面" class="mb-12px">
         <el-table-column label="比赛" prop="fixtureId" width="135" />
         <el-table-column label="维度" prop="dimension" width="100" />
         <el-table-column label="来源" prop="source" width="110" />
         <el-table-column label="摘要" prop="summary" min-width="240" show-overflow-tooltip />
       </el-table>
-      <div class="mb-6px text-12px opacity-70">公开链接</div>
-      <el-table :data="impact.publicLinks" empty-text="没有受影响公开链接" class="mb-12px">
+
+      <div class="impact-subhead">公开链接</div>
+      <el-table :data="impact.publicLinks" size="small" border stripe empty-text="没有受影响公开链接" class="mb-12px">
         <el-table-column label="类型" width="108">
           <template #default="{ row }">{{ linkLabel(row) }}</template>
         </el-table-column>
@@ -388,32 +457,34 @@
           <template #default="{ row }">{{ beijingTime(row.revokedAt || row.expiresAt) }}</template>
         </el-table-column>
       </el-table>
-      <div class="mb-6px text-12px opacity-70">方案 / 报告</div>
-      <el-table :data="impact.schemes" empty-text="没有关联方案" class="mb-8px">
-        <el-table-column label="方案 ID" prop="id" /><el-table-column
-          label="修订"
-          prop="revision"
-          width="80"
-        />
+
+      <div class="impact-subhead">方案 / 报告</div>
+      <el-table :data="impact.schemes" size="small" border stripe empty-text="没有关联方案" class="mb-8px">
+        <el-table-column label="方案 ID" prop="id" />
+        <el-table-column label="修订" prop="revision" width="80" align="right" />
       </el-table>
-      <el-table :data="impact.reports" empty-text="没有关联报告">
-        <el-table-column label="报告 ID" prop="id" /><el-table-column
-          label="版本"
-          prop="version"
-          width="80"
-        />
+      <el-table :data="impact.reports" size="small" border stripe empty-text="没有关联报告">
+        <el-table-column label="报告 ID" prop="id" />
+        <el-table-column label="版本" prop="version" width="80" align="right" />
       </el-table>
-    </template>
+    </div>
   </Dialog>
-  <Dialog v-model="formVisible" title="修正来源映射" width="520">
+
+  <Dialog v-model="formVisible" title="修正来源映射" width="540">
+    <div class="dialog-context-card mb-12px">
+      <div class="context-row">
+        <span>来源对象</span>
+        <strong>{{ formData.source }} · {{ formData.entityType }} · {{ formData.sourceId }}</strong>
+      </div>
+      <div class="context-row">
+        <span>当前标准 ID</span>
+        <strong class="tabular">{{ formData.expectedId }}</strong>
+      </div>
+    </div>
     <el-form :model="formData" label-width="105px">
-      <el-form-item label="来源对象"
-        >{{ formData.source }} · {{ formData.entityType }} · {{ formData.sourceId }}</el-form-item
-      >
-      <el-form-item label="当前标准 ID">{{ formData.expectedId }}</el-form-item>
-      <el-form-item v-if="mappingHasRevision"
-        ><el-checkbox v-model="formData.restoreSource">恢复来源映射</el-checkbox></el-form-item
-      >
+      <el-form-item v-if="mappingHasRevision">
+        <el-checkbox v-model="formData.restoreSource">恢复来源映射</el-checkbox>
+      </el-form-item>
       <template v-if="!formData.restoreSource">
         <el-form-item label="标准实体 ID"><el-input v-model="formData.canonicalId" /></el-form-item>
         <el-form-item label="补充别名"><el-input v-model="formData.aliasName" /></el-form-item>
@@ -429,25 +500,30 @@
           placeholder="粘贴情报流给出的证据 ID，回车确认"
           class="!w-full"
         />
-        <div class="text-12px leading-5 opacity-70">
+        <div class="field-hint">
           证据 ID 形如 f500-1428131:ai_news:home。直接填写 ID 优先引用当前发布版，填写「证据ID@版本摘要」可引用指定历史版。数据服务核对证据和可确认的比赛归属；跨比赛对象无法核对时，请在修正原因中写明依据。
         </div>
       </el-form-item>
       <el-form-item label="修正原因"><el-input v-model="formData.note" /></el-form-item>
     </el-form>
-    <template #footer
-      ><el-button @click="formVisible = false">取消</el-button
-      ><el-button type="primary" :loading="savingMapping" @click="submitForm"
-        >发布映射</el-button
-      ></template
-    >
+    <template #footer>
+      <el-button @click="formVisible = false">取消</el-button>
+      <el-button type="primary" :loading="savingMapping" @click="submitForm">发布映射</el-button>
+    </template>
   </Dialog>
 
   <Dialog v-model="mergeVisible" title="合并实体" width="560">
+    <div class="dialog-context-card mb-12px">
+      <div class="context-row">
+        <span>被合并实体</span>
+        <strong>{{ mergeForm.entityType }} · {{ mergeForm.fromId }}</strong>
+      </div>
+      <div class="context-row">
+        <span>来源键与别名</span>
+        <span>本行 1 条（{{ mergeForm.source }} · {{ mergeForm.sourceId }}），已知别名 {{ mergeForm.aliasCount }} 个；合并会带走该实体全部来源键。</span>
+      </div>
+    </div>
     <el-form :model="mergeForm" label-width="115px">
-      <el-form-item label="被合并实体">
-        {{ mergeForm.entityType }} · {{ mergeForm.fromId }}
-      </el-form-item>
       <el-form-item label="目标标准 ID" required>
         <el-select
           v-model="mergeForm.intoId"
@@ -464,16 +540,7 @@
             :value="target.id"
           />
         </el-select>
-      </el-form-item>
-      <el-form-item label="影响预览">
-        <div class="leading-6">
-          <div
-            >来源键：本行 1 条（{{ mergeForm.source }} ·
-            {{ mergeForm.sourceId }}），合并会带走该实体全部来源键</div
-          >
-          <div>已知别名：{{ mergeForm.aliasCount }} 个</div>
-          <div>合并完成后，可在回执中查看关联比赛和报价数量。</div>
-        </div>
+        <div class="field-hint">合并完成后，可在回执中查看关联比赛和报价数量。</div>
       </el-form-item>
       <el-form-item label="原因" required>
         <el-input
@@ -484,8 +551,8 @@
         />
       </el-form-item>
     </el-form>
-    <el-alert v-if="mergeForm.error" type="error" :closable="false" :title="mergeForm.error">
-      <el-button link @click="reloadMerge">重新读取</el-button>
+    <el-alert v-if="mergeForm.error" type="error" show-icon :closable="false" :title="mergeForm.error">
+      <el-button link type="primary" @click="reloadMerge">重新读取</el-button>
     </el-alert>
     <template #footer>
       <el-button @click="mergeVisible = false">取消</el-button>
@@ -494,33 +561,39 @@
   </Dialog>
 
   <Dialog v-model="splitVisible" title="拆分实体" width="620" :before-close="closeSplit">
-    <section v-if="splitCommand" class="leading-6 break-all">
-      <p>{{ splitCommand.entityType }} · {{ splitCommand.fromId }} → {{ splitCommand.intoId }}（{{ splitCommand.intoName }}）</p>
-      <p>迁走 {{ splitCommand.moved.sourceKeys.length }} / {{ splitForm.candidates.length }} 个来源键、{{ splitCommand.moved.fixtureIds.length }} 场比赛</p>
-      <el-scrollbar max-height="260px">
-        <div v-for="item in splitCommand.moved.sourceKeys" :key="keyOf(item)">
+    <section v-if="splitCommand" class="split-confirm-box break-all">
+      <div class="split-confirm-head">
+        <strong>{{ splitCommand.entityType }} · {{ splitCommand.fromId }} → {{ splitCommand.intoId }}（{{ splitCommand.intoName }}）</strong>
+        <span class="toolbar-meta">
+          迁走 {{ splitCommand.moved.sourceKeys.length }} / {{ splitForm.candidates.length }} 个来源键、{{ splitCommand.moved.fixtureIds.length }} 场比赛
+        </span>
+      </div>
+      <el-scrollbar max-height="260px" class="split-confirm-list">
+        <div v-for="item in splitCommand.moved.sourceKeys" :key="keyOf(item)" class="split-confirm-item">
           {{ item.source }} · {{ item.sourceId }}
         </div>
-        <div v-for="id in splitCommand.moved.fixtureIds" :key="id">比赛 · {{ id }}</div>
+        <div v-for="id in splitCommand.moved.fixtureIds" :key="id" class="split-confirm-item">比赛 · {{ id }}</div>
       </el-scrollbar>
-      <p>拆分原因：{{ splitCommand.reason }}</p>
+      <p class="split-confirm-reason">拆分原因：{{ splitCommand.reason }}</p>
     </section>
     <el-form v-else :model="splitForm" label-width="115px">
       <el-form-item label="原实体">
-        {{ splitForm.entityType }} · {{ splitForm.fromId }}
+        <strong>{{ splitForm.entityType }} · {{ splitForm.fromId }}</strong>
       </el-form-item>
       <el-form-item label="迁走来源键">
-        <span v-if="splitLoading" role="status">正在读取全部来源键…</span>
-        <el-alert v-else-if="splitReadError" type="error" :closable="false" :title="splitReadError">
+        <span v-if="splitLoading" role="status" class="toolbar-meta">正在读取全部来源键…</span>
+        <el-alert v-else-if="splitReadError" type="error" show-icon :closable="false" :title="splitReadError">
           <el-button link type="primary" @click="loadSplitCandidates">重新读取</el-button>
         </el-alert>
         <template v-else>
-          <div class="w-full" role="status">
-            已选 {{ splitForm.keys.length }} / {{ splitForm.candidates.length }} 个来源键
-            <el-button link type="primary" @click="splitForm.keys = splitForm.candidates.map(keyOf)">全选</el-button>
-            <el-button link type="primary" @click="splitForm.keys = []">清空</el-button>
+          <div class="split-keys-bar" role="status">
+            <span>已选 {{ splitForm.keys.length }} / {{ splitForm.candidates.length }} 个来源键</span>
+            <div class="split-keys-actions">
+              <el-button link type="primary" @click="splitForm.keys = splitForm.candidates.map(keyOf)">全选</el-button>
+              <el-button link type="primary" @click="splitForm.keys = []">清空</el-button>
+            </div>
           </div>
-          <el-scrollbar max-height="200px" class="w-full">
+          <el-scrollbar max-height="200px" class="split-keys-box w-full">
             <el-checkbox-group v-model="splitForm.keys" aria-label="迁走来源键" class="split-keys">
               <el-checkbox v-for="k in splitForm.candidates" :key="keyOf(k)" :value="keyOf(k)">
                 {{ k.source }} · {{ k.sourceId }}
@@ -560,7 +633,7 @@
         />
       </el-form-item>
     </el-form>
-    <el-alert v-if="splitForm.error" type="error" :closable="false" :title="splitForm.error">
+    <el-alert v-if="splitForm.error" type="error" show-icon :closable="false" :title="splitForm.error">
       <el-button link type="primary" @click="loadSplitCandidates">重新读取</el-button>
     </el-alert>
     <template #footer>
@@ -1075,16 +1148,263 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.caiyi-entity-page {
+  font-variant-numeric: tabular-nums;
+}
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.page-title-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.page-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+}
+.toolbar-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+:deep(td.table-actions .cell) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+:deep(td.table-actions .el-button + .el-button) {
+  margin-left: 0;
+}
+.panel-card {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-blank, var(--el-bg-color));
+}
+.panel-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+.panel-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.correction-editor {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--el-border-color-light);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.correction-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.fact-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+}
+.fact-chip span {
+  color: var(--el-text-color-secondary);
+}
+.fact-chip strong {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+}
+.fixture-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.fixture-links .el-button + .el-button {
+  margin-left: 0;
+}
+.impact-dialog {
+  font-variant-numeric: tabular-nums;
+}
 .impact-counts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
   gap: 8px;
 }
-.impact-counts span {
-  padding: 6px 10px;
-  background: var(--el-fill-color-light);
-  border-radius: var(--el-border-radius-base);
+.impact-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
 }
-.split-keys :deep(.el-checkbox) { height: auto; min-height: 32px; max-width: 100%; }
-.split-keys :deep(.el-checkbox__label) { white-space: normal; overflow-wrap: anywhere; }
+.impact-stat span {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.impact-stat strong {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--el-text-color-primary);
+}
+.impact-score-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 13px;
+}
+.impact-subhead {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.dialog-context-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 12px;
+}
+.context-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.context-row > span:first-child {
+  color: var(--el-text-color-secondary);
+  min-width: 72px;
+}
+.field-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.split-confirm-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.split-confirm-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+.split-confirm-list {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+.split-confirm-item {
+  padding: 2px 0;
+  font-size: 12px;
+}
+.split-confirm-reason {
+  margin: 0;
+  color: var(--el-text-color-regular);
+}
+.split-keys-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.split-keys-actions {
+  display: flex;
+  gap: 8px;
+}
+.split-keys-box {
+  padding: 6px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+  background: var(--el-fill-color-lighter);
+}
+.split-keys :deep(.el-checkbox) {
+  height: auto;
+  min-height: 28px;
+  max-width: 100%;
+}
+.split-keys :deep(.el-checkbox__label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 </style>

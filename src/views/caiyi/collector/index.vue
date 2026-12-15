@@ -1,9 +1,9 @@
 <template>
-  <ContentWrap>
-    <header class="collector-header">
-      <div>
-        <h2>采集管理</h2>
-        <span role="status" class="secondary">
+  <ContentWrap class="caiyi-collector-page">
+    <header class="page-header">
+      <div class="page-title-area">
+        <h2 class="page-title">采集管理</h2>
+        <span role="status" class="page-subtitle">
           {{
             loadingOverview
               ? '正在读取调度与发布情况…'
@@ -13,8 +13,9 @@
           }}
         </span>
       </div>
-      <el-button :loading="loadingOverview" @click="load">刷新状态</el-button>
+      <el-button type="primary" plain :loading="loadingOverview" @click="load">刷新状态</el-button>
     </header>
+
     <el-alert
       v-if="overviewProblem"
       type="warning"
@@ -23,135 +24,170 @@
       :title="overviewProblem"
       class="mb-12px"
     />
-    <div class="collector-overview" :aria-busy="loadingOverview">
-      <div
-        ><span>已发布比赛</span><strong>{{ published?.fixtureCount ?? '—' }}</strong></div
-      >
-      <div
-        ><span>当前缺口</span
-        ><strong :class="{ warning: published?.gapLinks?.length }">
+
+    <div class="kpi-grid" :aria-busy="loadingOverview">
+      <section class="kpi-card">
+        <span class="kpi-label">已发布比赛</span>
+        <strong class="kpi-value">{{ published?.fixtureCount ?? '—' }}</strong>
+      </section>
+      <section class="kpi-card" :class="{ 'kpi-card-warn': published?.gapLinks?.length }">
+        <span class="kpi-label">当前缺口</span>
+        <strong class="kpi-value" :class="{ warning: published?.gapLinks?.length }">
           {{ published?.gapLinks?.length ?? '—' }}
-        </strong></div
-      >
-      <div>
-        <span>最近发布</span>
-        <strong>{{ fmt(published?.publishedAt) }}</strong>
+        </strong>
+      </section>
+      <section class="kpi-card kpi-card-wide">
+        <span class="kpi-label">最近发布</span>
+        <strong class="kpi-value kpi-value-time">{{ fmt(published?.publishedAt) }}</strong>
         <span v-if="published?.publicationId" class="publication-id">{{
           published.publicationId
         }}</span>
-      </div>
-      <div>
-        <span>数据服务</span>
-        <strong>{{
+      </section>
+      <section class="kpi-card" :class="{ 'kpi-card-ok': status?.health.status === 'UP' }">
+        <span class="kpi-label">数据服务</span>
+        <strong class="kpi-value" :class="{ 'text-ok': status?.health.status === 'UP' }">{{
           status?.health.status === 'UP' ? '连接正常' : status?.health.status || '状态未知'
         }}</strong>
-      </div>
+      </section>
     </div>
-    <div class="section-heading">
-      <h3>调度与资源</h3>
-      <el-tag v-if="resources" :type="resources.paused ? 'warning' : 'success'">
-        {{ resources.paused ? '队列已暂停' : '队列已开启' }}
-      </el-tag>
-      <div v-if="resources" v-hasPermi="['caiyi:collector:update']" class="control-button">
-        <el-button
-          v-if="resources.paused"
-          type="primary"
-          :disabled="loadingOverview"
-          @click="handleResumeAll"
-          >恢复采集</el-button
-        >
-        <el-button v-else :disabled="loadingOverview" @click="handlePauseAll">暂停采集</el-button>
-      </div>
-    </div>
-    <div class="resources-grid">
-      <template v-if="resources">
-        <div>
-          <b>比赛列表</b>
-          <span
-            >每 {{ resources.listRefreshIntervalMs / 1000 }} 秒{{
-              resources.listRefreshUsesDefault ? '（默认）' : ''
-            }}</span
+
+    <section class="panel-card" aria-label="调度与资源">
+      <div class="section-heading">
+        <div class="section-title-group">
+          <h3 class="section-title">调度与资源</h3>
+          <el-tag v-if="resources" size="small" :type="resources.paused ? 'warning' : 'success'">
+            {{ resources.paused ? '队列已暂停' : '队列已开启' }}
+          </el-tag>
+        </div>
+        <div v-if="resources" v-hasPermi="['caiyi:collector:update']" class="control-button">
+          <el-button
+            v-if="resources.paused"
+            size="small"
+            type="primary"
+            :disabled="loadingOverview"
+            @click="handleResumeAll"
+            >恢复采集</el-button
           >
           <el-button
-            link
-            type="primary"
-            v-hasPermi="['caiyi:collector:update']"
+            v-else
+            size="small"
+            type="warning"
+            plain
             :disabled="loadingOverview"
-            @click="editResource('list')"
-            >调整间隔</el-button
-          >
-          <small v-if="!resources.listScheduleEnabled">自动刷新未启用</small>
-          <small v-else-if="resources.paused">自动刷新已暂停</small>
-          <small v-else>下次刷新 {{ fmt(resources.nextListRefreshAt) }}</small>
-        </div>
-        <div>
-          <b>比分刷新</b
-          ><span>{{
-            !resources.scoreScheduleEnabled ? '未启用' : resources.paused ? '已暂停' : '已启用'
-          }}</span>
-          <small
-            >每轮间隔 {{ resources.scoreRefreshDelayMs / 1000 }} 秒 ·
-            {{ scoreScopes }}及在赛详情</small
+            @click="handlePauseAll"
+            >暂停采集</el-button
           >
         </div>
-        <div>
-          <b>采集队列</b><span>{{ resources.workerThreads }} 路并发</span>
-          <el-button
-            link
-            type="primary"
-            v-hasPermi="['caiyi:collector:update']"
-            :disabled="loadingOverview"
-            @click="editResource('history')"
-            >调整时限</el-button
-          >
-          <small>历史回填单次请求上限 {{ resources.historyFetchTimeoutSeconds }} 秒</small>
-        </div>
-      </template>
-      <div v-if="capacity">
-        <b>计算并发</b><span>{{ capacity.inUse }} / {{ capacity.limit }}</span>
-        <el-button
-          link
-          type="primary"
-          v-hasPermi="['caiyi:collector:update']"
-          :disabled="loadingOverview"
-          @click="editResource('calculation')"
-          >调整上限</el-button
-        >
-        <small>当前可用 {{ capacity.available }} 路</small>
       </div>
-    </div>
-    <el-alert
-      v-if="resourceError"
-      type="error"
-      :title="resourceError"
-      :closable="false"
-      class="mb-10px"
-    />
-    <el-alert
-      v-if="capacityError"
-      type="error"
-      :title="capacityError"
-      :closable="false"
-      class="mb-10px"
-    />
-    <el-dialog v-model="resourceDialog" :title="'调整' + resourceTitles[editingResource]" width="min(400px, 94vw)">
-      <label for="collector-resource" class="block mb-8px">
-        {{ resourceTitles[editingResource] }}（{{ resourceUnit }}，必填）
-      </label>
-      <span id="collector-resource-range" class="block mb-8px">{{ resourceRange }}</span>
-      <span v-if="resourceInvalid" id="collector-resource-error" class="resource-error" role="alert">
-        请填写范围内的数值。
-      </span>
-      <el-input-number
-        id="collector-resource"
-        v-model="resourceValue"
-        v-resource-validity="resourceInvalid"
-        :disabled="savingResource"
-        :min="editingResource === 'list' ? 0.001 : 1"
-        :precision="editingResource === 'list' ? 3 : 0"
-        :max="2147483647"
+
+      <div class="resources-grid">
+        <template v-if="resources">
+          <div class="resource-item">
+            <div class="resource-head">
+              <b>比赛列表</b>
+              <el-button
+                link
+                type="primary"
+                v-hasPermi="['caiyi:collector:update']"
+                :disabled="loadingOverview"
+                @click="editResource('list')"
+                >调整间隔</el-button
+              >
+            </div>
+            <div class="resource-val">
+              每 {{ resources.listRefreshIntervalMs / 1000 }} 秒{{
+                resources.listRefreshUsesDefault ? '（默认）' : ''
+              }}
+            </div>
+            <small v-if="!resources.listScheduleEnabled">自动刷新未启用</small>
+            <small v-else-if="resources.paused">自动刷新已暂停</small>
+            <small v-else>下次刷新 {{ fmt(resources.nextListRefreshAt) }}</small>
+          </div>
+          <div class="resource-item">
+            <div class="resource-head">
+              <b>比分刷新</b>
+            </div>
+            <div class="resource-val">{{
+              !resources.scoreScheduleEnabled ? '未启用' : resources.paused ? '已暂停' : '已启用'
+            }}</div>
+            <small
+              >每轮间隔 {{ resources.scoreRefreshDelayMs / 1000 }} 秒 ·
+              {{ scoreScopes }}及在赛详情</small
+            >
+          </div>
+          <div class="resource-item">
+            <div class="resource-head">
+              <b>采集队列</b>
+              <el-button
+                link
+                type="primary"
+                v-hasPermi="['caiyi:collector:update']"
+                :disabled="loadingOverview"
+                @click="editResource('history')"
+                >调整时限</el-button
+              >
+            </div>
+            <div class="resource-val">{{ resources.workerThreads }} 路并发</div>
+            <small>历史回填单次请求上限 {{ resources.historyFetchTimeoutSeconds }} 秒</small>
+          </div>
+        </template>
+        <div v-if="capacity" class="resource-item">
+          <div class="resource-head">
+            <b>计算并发</b>
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['caiyi:collector:update']"
+              :disabled="loadingOverview"
+              @click="editResource('calculation')"
+              >调整上限</el-button
+            >
+          </div>
+          <div class="resource-val">{{ capacity.inUse }} / {{ capacity.limit }}</div>
+          <small>当前可用 {{ capacity.available }} 路</small>
+        </div>
+      </div>
+
+      <el-alert
+        v-if="resourceError"
+        type="error"
+        show-icon
+        :title="resourceError"
+        :closable="false"
+        class="mt-10px"
       />
-      {{ resourceUnit }}
+      <el-alert
+        v-if="capacityError"
+        type="error"
+        show-icon
+        :title="capacityError"
+        :closable="false"
+        class="mt-10px"
+      />
+    </section>
+
+    <el-dialog v-model="resourceDialog" :title="'调整' + resourceTitles[editingResource]" width="min(420px, 94vw)">
+      <div class="resource-dialog-body">
+        <label for="collector-resource" class="resource-field-label">
+          {{ resourceTitles[editingResource] }}（{{ resourceUnit }}，必填）
+        </label>
+        <span id="collector-resource-range" class="resource-range">{{ resourceRange }}</span>
+        <span v-if="resourceInvalid" id="collector-resource-error" class="resource-error" role="alert">
+          请填写范围内的数值。
+        </span>
+        <div class="resource-input-row">
+          <el-input-number
+            id="collector-resource"
+            v-model="resourceValue"
+            v-resource-validity="resourceInvalid"
+            :disabled="savingResource"
+            :min="editingResource === 'list' ? 0.001 : 1"
+            :precision="editingResource === 'list' ? 3 : 0"
+            :max="2147483647"
+          />
+          <span class="resource-unit">{{ resourceUnit }}</span>
+        </div>
+      </div>
       <template #footer>
         <el-button @click="resourceDialog = false">取消</el-button>
         <el-button
@@ -170,221 +206,280 @@
       </template>
     </el-dialog>
 
-    <div class="section-heading"
-      ><h3>来源批次</h3>
-      <span v-if="externalStatus" class="secondary">
-        {{
-          externalStatus.scheduleEnabled
-            ? '定时批次 · ' + batchName(externalStatus.scheduledBatch)
-            : '定时批次未启用'
-        }}
-      </span>
-    </div>
-    <div v-if="externalStatus" class="batch-state">
-      <span :class="{ warning: externalStatus.oddsQuotaEmpty }">{{
-        externalStatus.oddsQuotaEmpty
-          ? '赔率接口额度已用尽，等待重新核对'
-          : '赔率接口未报告额度耗尽'
-      }}</span>
-      <span v-if="externalStatus.oddsQuotaEmpty && externalStatus.oddsRetryAt">
-        最早重试时间 {{ fmt(externalStatus.oddsRetryAt) }}（北京时间） ·
-        {{ externalStatus.oddsRetryEnabled
-          ? '每隔一小时核对一次，余额恢复后按原计划采集'
-          : '自动核对未运行，请检查定时批次、暂停状态和接口配置' }}
-      </span>
-      <span>读取时冷却剩余</span>
-      <span v-if="!cooldowns.length">无</span>
-      <el-tag v-for="[name, seconds] in cooldowns" :key="name" type="warning"
-        >{{ name }} · {{ seconds }} 秒</el-tag
-      >
-      <div v-if="externalStatus.oddsQuota" class="quota-receipt">
-        <span>最近额度回执 · {{ fmt(externalStatus.oddsQuota.recordedAt) }}（北京时间）</span>
-        <span>当时剩余 <b>{{ externalStatus.oddsQuota.remaining ?? '—' }}</b></span>
-        <span>累计已用 <b>{{ externalStatus.oddsQuota.used ?? '—' }}</b></span>
-        <span>本次消耗 <b>{{ externalStatus.oddsQuota.lastCost ?? '—' }}</b></span>
-        <span class="secondary">仅供核对历史用量，刷新本页不会查询实时余额。</span>
+    <section class="panel-card" aria-label="来源批次">
+      <div class="section-heading">
+        <div class="section-title-group">
+          <h3 class="section-title">来源批次</h3>
+          <el-tag
+            v-if="externalStatus"
+            size="small"
+            :type="externalStatus.scheduleEnabled ? 'success' : 'info'"
+            effect="plain"
+          >
+            {{
+              externalStatus.scheduleEnabled
+                ? '定时批次 · ' + batchName(externalStatus.scheduledBatch)
+                : '定时批次未启用'
+            }}
+          </el-tag>
+        </div>
       </div>
-      <span v-else class="secondary">暂无赔率额度回执，请在采集前确认可用额度。</span>
-    </div>
-    <p v-if="resources?.paused" class="secondary">全局暂停中，手动采集请在恢复后操作。</p>
-    <el-form :inline="true" @submit.prevent="startExternalBatch">
-      <el-form-item label="手动选择">
-        <el-select
-          v-model="externalBatch"
-          style="width: 240px"
-          :disabled="loadingOverview || !externalStatus"
-        >
-          <el-option
-            v-for="batch in externalStatus?.batches || []"
-            :key="batch"
-            :value="batch"
-            :label="batchName(batch)"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button
-          type="primary"
-          native-type="submit"
-          :loading="startingExternal"
-          :disabled="!canEnqueue"
-          v-hasPermi="['caiyi:collector:update']"
-          >开始采集</el-button
-        >
-      </el-form-item>
-    </el-form>
-    <el-alert
-      v-if="externalError"
-      :title="externalError"
-      type="error"
-      :closable="false"
-      class="mb-10px"
-    />
 
-    <div class="section-heading"
-      ><h3>采集任务</h3
-      ><span v-if="!taskError && !loading" class="secondary">共 {{ total }} 条</span></div
-    >
-    <el-form :inline="true" @submit.prevent="search">
-      <el-form-item label="来源"
-        ><el-select v-model="query.source" clearable filterable style="width: 260px"
-          ><el-option
-            v-for="source in sources"
-            :key="source"
-            :label="sourceLabel(source)"
-            :value="source" /></el-select
-      ></el-form-item>
-      <el-form-item label="状态"
-        ><el-select v-model="query.state" clearable style="width: 160px"
-          ><el-option
-            v-for="state in states"
-            :key="state"
-            :label="stateLabel(state)"
-            :value="state" /></el-select
-      ></el-form-item>
-      <el-form-item label="盘口 / 玩法">
-        <el-select v-model="query.market" clearable filterable style="width: 160px">
-          <el-option v-for="market in markets" :key="market" :label="market" :value="market" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="比赛 ID">
-        <el-input
-          v-model.trim="query.fixtureId"
-          clearable
-          placeholder="例如 f500-1428063"
-          style="width: 160px"
-        />
-      </el-form-item>
-      <el-form-item label="创建时间（北京时间）">
-        <el-date-picker
-          v-model="createdRange"
-          type="datetimerange"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          start-placeholder="起点（含）"
-          end-placeholder="终点（不含）"
-        />
-      </el-form-item>
-      <el-form-item><el-button type="primary" native-type="submit">查询</el-button></el-form-item>
-    </el-form>
+      <div v-if="externalStatus" class="batch-state">
+        <div class="batch-status-row">
+          <span class="batch-quota-pill" :class="{ 'is-warn': externalStatus.oddsQuotaEmpty }">
+            {{
+              externalStatus.oddsQuotaEmpty
+                ? '赔率接口额度已用尽，等待重新核对'
+                : '赔率接口未报告额度耗尽'
+            }}
+          </span>
+          <span v-if="externalStatus.oddsQuotaEmpty && externalStatus.oddsRetryAt" class="secondary">
+            最早重试时间 {{ fmt(externalStatus.oddsRetryAt) }}（北京时间） ·
+            {{ externalStatus.oddsRetryEnabled
+              ? '每隔一小时核对一次，余额恢复后按原计划采集'
+              : '自动核对未运行，请检查定时批次、暂停状态和接口配置' }}
+          </span>
+          <div class="cooldown-inline">
+            <span class="secondary">读取时冷却剩余</span>
+            <span v-if="!cooldowns.length" class="secondary">无</span>
+            <el-tag v-for="[name, seconds] in cooldowns" :key="name" size="small" type="warning"
+              >{{ name }} · {{ seconds }} 秒</el-tag
+            >
+          </div>
+        </div>
+        <div v-if="externalStatus.oddsQuota" class="quota-receipt">
+          <span>最近额度回执 · {{ fmt(externalStatus.oddsQuota.recordedAt) }}（北京时间）</span>
+          <span>当时剩余 <b>{{ externalStatus.oddsQuota.remaining ?? '—' }}</b></span>
+          <span>累计已用 <b>{{ externalStatus.oddsQuota.used ?? '—' }}</b></span>
+          <span>本次消耗 <b>{{ externalStatus.oddsQuota.lastCost ?? '—' }}</b></span>
+          <span class="secondary">仅供核对历史用量，刷新本页不会查询实时余额。</span>
+        </div>
+        <span v-else class="secondary">暂无赔率额度回执，请在采集前确认可用额度。</span>
+      </div>
 
-    <el-alert
-      v-if="taskError"
-      :title="taskError"
-      type="warning"
-      class="mb-12px"
-      :closable="false"
-    />
-    <el-table
-      v-loading="loading"
-      :data="tasks"
-      row-key="id"
-      stripe
-      max-height="520"
-      :empty-text="taskError ? '任务暂不可读' : '没有符合条件的任务'"
-    >
-      <el-table-column label="状态" width="118">
-        <template #default="{ row }">
-          <el-tag :type="stateTone(row.state)">{{ stateLabel(row.state) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="来源" min-width="170" show-overflow-tooltip>
-        <template #default="{ row }">{{ sourceLabel(row.source) }}</template>
-      </el-table-column>
-      <el-table-column label="创建时间" width="172">
-        <template #default="{ row }">{{ fmt(row.created_at) }}</template>
-      </el-table-column>
-      <el-table-column label="进度 / 异常" min-width="194" show-overflow-tooltip>
-        <template #default="{ row }">{{ progress(row) }}</template>
-      </el-table-column>
-      <el-table-column label="比赛数" prop="fixtures_count" width="84" align="right" />
-      <el-table-column label="比赛 ID" prop="fixture_id" width="144" show-overflow-tooltip />
-      <el-table-column label="盘口 / 玩法" prop="market" width="124" show-overflow-tooltip />
-      <el-table-column label="任务 ID" prop="id" min-width="168" show-overflow-tooltip />
-      <el-table-column label="解析版本" prop="parser_version" width="146" show-overflow-tooltip />
-      <el-table-column label="操作" width="116" fixed="right">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="detailRef?.open(row.id)">详情</el-button>
-          <el-button
-            v-if="row.allowedActions?.includes('PAUSE')"
-            link
-            type="warning"
-            v-hasPermi="['caiyi:collector:update']"
-            @click="handlePause(row)"
-            >暂停</el-button
-          >
-          <el-button
-            v-if="row.allowedActions?.includes('RESUME')"
-            link
-            type="primary"
-            v-hasPermi="['caiyi:collector:update']"
-            @click="handleResume(row)"
-            >恢复</el-button
-          >
-        </template>
-      </el-table-column>
-    </el-table>
-    <Pagination
-      v-model:page="query.pageNo"
-      v-model:limit="query.pageSize"
-      :total="total"
-      @pagination="loadTasks"
-    />
-    <CollectorTaskDetail ref="detailRef" @changed="load" />
+      <p v-if="resources?.paused" class="pause-note">全局暂停中，手动采集请在恢复后操作。</p>
 
-    <el-divider content-position="left">按来源最近发布</el-divider>
-    <el-table v-if="perSource.length" :data="perSource" size="small" border max-height="240">
-      <el-table-column prop="source" label="来源" min-width="260" />
-      <el-table-column prop="finishedAt" label="最近发布时间" width="220">
-        <template #default="{ row }">{{ fmt(row.finishedAt) }}</template>
-      </el-table-column>
-    </el-table>
-    <div v-else class="secondary">{{
-      published?.sourceLastSuccess ? '尚无已发布记录' : '最近发布暂不可读'
-    }}</div>
-    <el-divider content-position="left">数据缺口</el-divider>
-    <div v-if="!published?.gapLinks?.length" class="secondary">{{
-      published?.gapLinks ? '当前无缺口记录' : '缺口暂不可读'
-    }}</div>
-    <el-table v-else :data="published.gapLinks" size="small" border max-height="320">
-      <el-table-column prop="scope" label="范围" min-width="220" />
-      <el-table-column prop="reason" label="原因" min-width="320" show-overflow-tooltip />
-      <el-table-column prop="sourceTimeMin" label="来源时间起" width="180">
-        <template #default="{ row }">{{
-          row.sourceTimeMin ? fmt(row.sourceTimeMin) : '—'
-        }}</template>
-      </el-table-column>
-      <el-table-column label="任务" width="260">
-        <template #default="{ row }">
-          <span v-if="!row.taskId" style="color: #bbb">来源缺口未绑定运行</span>
-          <template v-else>
-            <el-button link type="primary" @click="openGapTask(row.taskId)">{{
-              row.taskId
-            }}</el-button>
-            <span v-if="row.taskState" style="color: #888"> · {{ row.taskState }}</span>
+      <div class="filter-toolbar mb-0">
+        <el-form :inline="true" class="query-form" @submit.prevent="startExternalBatch">
+          <el-form-item label="手动选择">
+            <el-select
+              v-model="externalBatch"
+              style="width: 240px"
+              :disabled="loadingOverview || !externalStatus"
+            >
+              <el-option
+                v-for="batch in externalStatus?.batches || []"
+                :key="batch"
+                :value="batch"
+                :label="batchName(batch)"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              native-type="submit"
+              :loading="startingExternal"
+              :disabled="!canEnqueue"
+              v-hasPermi="['caiyi:collector:update']"
+              >开始采集</el-button
+            >
+          </el-form-item>
+        </el-form>
+      </div>
+      <el-alert
+        v-if="externalError"
+        :title="externalError"
+        type="error"
+        show-icon
+        :closable="false"
+        class="mt-10px"
+      />
+    </section>
+
+    <section class="panel-section" aria-label="采集任务">
+      <div class="section-heading">
+        <div class="section-title-group">
+          <h3 class="section-title">采集任务</h3>
+          <span v-if="!taskError && !loading" class="count-pill">共 {{ total }} 条</span>
+        </div>
+      </div>
+
+      <div class="filter-toolbar">
+        <el-form :inline="true" class="query-form" @submit.prevent="search">
+          <el-form-item label="来源">
+            <el-select v-model="query.source" clearable filterable placeholder="全部来源" style="width: 240px">
+              <el-option
+                v-for="source in sources"
+                :key="source"
+                :label="sourceLabel(source)"
+                :value="source"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.state" clearable placeholder="全部状态" style="width: 150px">
+              <el-option
+                v-for="state in states"
+                :key="state"
+                :label="stateLabel(state)"
+                :value="state"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="盘口 / 玩法">
+            <el-select v-model="query.market" clearable filterable placeholder="全部" style="width: 150px">
+              <el-option v-for="market in markets" :key="market" :label="market" :value="market" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="比赛 ID">
+            <el-input
+              v-model.trim="query.fixtureId"
+              clearable
+              placeholder="例如 f500-1428063"
+              style="width: 160px"
+            />
+          </el-form-item>
+          <el-form-item label="创建时间（北京时间）">
+            <el-date-picker
+              v-model="createdRange"
+              type="datetimerange"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              start-placeholder="起点（含）"
+              end-placeholder="终点（不含）"
+            />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" native-type="submit">查询</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <el-alert
+        v-if="taskError"
+        :title="taskError"
+        type="warning"
+        show-icon
+        class="mb-12px"
+        :closable="false"
+      />
+      <el-table
+        v-loading="loading"
+        :data="tasks"
+        row-key="id"
+        border
+        stripe
+        size="small"
+        max-height="520"
+        :empty-text="taskError ? '任务暂不可读' : '没有符合条件的任务'"
+      >
+        <el-table-column label="状态" width="118">
+          <template #default="{ row }">
+            <el-tag size="small" :type="stateTone(row.state)">{{ stateLabel(row.state) }}</el-tag>
           </template>
-        </template>
-      </el-table-column>
-    </el-table>
+        </el-table-column>
+        <el-table-column label="来源" min-width="170" show-overflow-tooltip>
+          <template #default="{ row }">{{ sourceLabel(row.source) }}</template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="172">
+          <template #default="{ row }"><span class="tabular">{{ fmt(row.created_at) }}</span></template>
+        </el-table-column>
+        <el-table-column label="进度 / 异常" min-width="194" show-overflow-tooltip>
+          <template #default="{ row }">{{ progress(row) }}</template>
+        </el-table-column>
+        <el-table-column label="比赛数" prop="fixtures_count" width="84" align="right" />
+        <el-table-column label="比赛 ID" prop="fixture_id" width="144" show-overflow-tooltip />
+        <el-table-column label="盘口 / 玩法" prop="market" width="124" show-overflow-tooltip />
+        <el-table-column label="任务 ID" prop="id" min-width="168" show-overflow-tooltip />
+        <el-table-column label="解析版本" prop="parser_version" width="146" show-overflow-tooltip />
+        <el-table-column label="操作" width="126" fixed="right" class-name="table-actions">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="detailRef?.open(row.id)">详情</el-button>
+            <el-button
+              v-if="row.allowedActions?.includes('PAUSE')"
+              link
+              type="warning"
+              v-hasPermi="['caiyi:collector:update']"
+              @click="handlePause(row)"
+              >暂停</el-button
+            >
+            <el-button
+              v-if="row.allowedActions?.includes('RESUME')"
+              link
+              type="primary"
+              v-hasPermi="['caiyi:collector:update']"
+              @click="handleResume(row)"
+              >恢复</el-button
+            >
+          </template>
+        </el-table-column>
+      </el-table>
+      <Pagination
+        v-model:page="query.pageNo"
+        v-model:limit="query.pageSize"
+        :total="total"
+        @pagination="loadTasks"
+      />
+      <CollectorTaskDetail ref="detailRef" @changed="load" />
+    </section>
+
+    <div class="publish-grid">
+      <section class="panel-card" aria-label="按来源最近发布">
+        <div class="section-heading compact">
+          <div class="section-title-group">
+            <h3 class="section-title">按来源最近发布</h3>
+            <span class="count-pill">{{ perSource.length }} 项</span>
+          </div>
+        </div>
+        <el-table v-if="perSource.length" :data="perSource" size="small" border stripe max-height="260">
+          <el-table-column prop="source" label="来源" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="finishedAt" label="最近发布时间" width="190">
+            <template #default="{ row }"><span class="tabular">{{ fmt(row.finishedAt) }}</span></template>
+          </el-table-column>
+        </el-table>
+        <div v-else class="empty-inline">{{
+          published?.sourceLastSuccess ? '尚无已发布记录' : '最近发布暂不可读'
+        }}</div>
+      </section>
+
+      <section class="panel-card" aria-label="数据缺口">
+        <div class="section-heading compact">
+          <div class="section-title-group">
+            <h3 class="section-title">数据缺口</h3>
+            <span
+              class="count-pill"
+              :class="{ 'count-pill-warn': published?.gapLinks?.length }"
+            >
+              {{ published?.gapLinks?.length ?? 0 }} 项
+            </span>
+          </div>
+        </div>
+        <div v-if="!published?.gapLinks?.length" class="empty-inline">{{
+          published?.gapLinks ? '当前无缺口记录' : '缺口暂不可读'
+        }}</div>
+        <el-table v-else :data="published.gapLinks" size="small" border stripe max-height="260">
+          <el-table-column prop="scope" label="范围" min-width="180" />
+          <el-table-column prop="reason" label="原因" min-width="240" show-overflow-tooltip />
+          <el-table-column prop="sourceTimeMin" label="来源时间起" width="170">
+            <template #default="{ row }">
+              <span class="tabular">{{ row.sourceTimeMin ? fmt(row.sourceTimeMin) : '—' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="任务" width="230">
+            <template #default="{ row }">
+              <span v-if="!row.taskId" class="muted-text">来源缺口未绑定运行</span>
+              <template v-else>
+                <el-button link type="primary" @click="openGapTask(row.taskId)">{{
+                  row.taskId
+                }}</el-button>
+                <span v-if="row.taskState" class="muted-text"> · {{ row.taskState }}</span>
+              </template>
+            </template>
+          </el-table-column>
+        </el-table>
+      </section>
+    </div>
   </ContentWrap>
   <DerivedMetrics />
 </template>
@@ -693,107 +788,315 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.resource-error { display: block; color: var(--el-color-danger); }
-.collector-header,
-.section-heading,
-.batch-state {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
-.collector-header {
+.caiyi-collector-page {
+  font-variant-numeric: tabular-nums;
+}
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.page-title-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.page-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  min-width: 0;
+}
+.kpi-card-warn {
+  border-color: var(--el-color-warning-light-5);
+  background: var(--el-color-warning-light-9);
+}
+.kpi-card-ok {
+  border-color: var(--el-color-success-light-5);
+  background: var(--el-color-success-light-9);
+}
+.kpi-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.kpi-value {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
+}
+.kpi-value-time {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.publication-id {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+}
+.text-ok {
+  color: var(--el-color-success);
+}
+.warning {
+  color: var(--el-color-warning-dark-2, #a84909);
+}
+.panel-card {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-blank, var(--el-bg-color));
+}
+.panel-section {
+  margin-top: 16px;
   margin-bottom: 16px;
 }
 .section-heading {
-  margin: 20px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.section-heading.compact {
+  margin-bottom: 8px;
+}
+.section-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.count-pill {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-regular);
+}
+.count-pill-warn {
+  background: var(--el-color-warning-light-9);
+  color: var(--el-color-warning-dark-2, #a84909);
 }
 .control-button {
   margin-left: auto;
 }
-.collector-header h2,
-.section-heading h3 {
-  color: var(--el-text-color-primary);
+.resources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+}
+.resource-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  min-width: 0;
+}
+.resource-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.resource-head b {
   font-weight: 600;
-  font-size: 16px;
-  margin: 0;
+  color: var(--el-text-color-primary);
 }
-.collector-header h2 {
-  font-size: 20px;
-  margin-bottom: 4px;
+.resource-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
 }
-.secondary,
-.resources-grid small,
-.collector-overview span {
+.resource-item small,
+.secondary {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.resource-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.resource-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+.resource-range {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.resource-error {
+  display: block;
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+.resource-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.resource-unit {
   font-size: 13px;
   color: var(--el-text-color-regular);
 }
-.resources-grid,
-.collector-overview {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  gap: 1px;
-  background: var(--el-border-color-light);
-  overflow: hidden;
-  margin-bottom: 8px;
-}
-.collector-overview {
-  grid-template-columns: 1fr 1fr minmax(280px, 2fr) 1fr;
-}
-.resources-grid > div,
-.collector-overview > div {
-  background: var(--el-bg-color);
-  padding: 14px 16px;
-  min-width: 0;
-}
-.collector-overview strong {
-  display: block;
-  margin-top: 6px;
-  font-size: 18px;
-  line-height: 25px;
-}
-.collector-overview .publication-id {
-  font-size: 12px;
-  display: block;
-  overflow-wrap: anywhere;
-}
-.resources-grid b {
-  margin-right: 10px;
-  font-weight: 600;
-}
-.resources-grid .el-button {
-  margin-left: 6px;
-}
-.resources-grid small {
-  display: block;
-  line-height: 20px;
-  margin-top: 5px;
-}
 .batch-state {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
   font-size: 13px;
-  padding: 0 0 14px;
+}
+.batch-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.batch-quota-pill {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
+}
+.batch-quota-pill.is-warn {
+  background: var(--el-color-warning-light-9);
+  color: var(--el-color-warning-dark-2, #a84909);
+}
+.cooldown-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 .quota-receipt {
   display: flex;
-  flex: 1 0 100%;
   flex-wrap: wrap;
-  gap: 6px 20px;
-  padding: 10px 12px;
-  font-variant-numeric: tabular-nums;
+  gap: 6px 18px;
+  padding: 8px 12px;
   background: var(--el-fill-color-lighter);
-  border-radius: 6px;
-  box-sizing: border-box;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 4px;
   align-items: baseline;
+  font-size: 12px;
 }
-.warning {
-  color: #a84909;
+.pause-note {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-7);
+  color: var(--el-text-color-regular);
 }
-@media (max-width: 960px) {
-  .collector-overview {
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.mb-0 {
+  margin-bottom: 0;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+:deep(td.table-actions .cell) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+:deep(td.table-actions .el-button + .el-button) {
+  margin-left: 0;
+}
+.publish-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.publish-grid .panel-card {
+  margin-bottom: 0;
+  min-width: 0;
+}
+.empty-inline {
+  padding: 12px;
+  border-radius: 4px;
+  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.muted-text {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+@media (max-width: 1080px) {
+  .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .publish-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

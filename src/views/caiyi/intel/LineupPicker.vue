@@ -77,10 +77,10 @@ async function load() {
 </script>
 
 <template>
-  <div>
+  <div class="lineup-picker">
     <el-select
       v-model="revision"
-      class="!w-270px"
+      class="lineup-select"
       aria-label="本场阵容版本"
       :placeholder="lineups.length ? '选择本场阵容版本' : '暂无本场阵容版本'"
       :disabled="disabled || !lineups.length"
@@ -96,14 +96,65 @@ async function load() {
         :label="`第 ${item.revision} 版 · ${beijingTime(item.collectedAt)}（北京时间）${needsOriginal && !item.hasOriginal ? ' · 无可核验原件' : ''}`"
       />
     </el-select>
-    <div v-if="needsOriginal && lineups.length && !lineups.some((item) => item.hasOriginal)" role="status">
+    <div
+      v-if="needsOriginal && lineups.length && !lineups.some((item) => item.hasOriginal)"
+      role="status"
+      class="picker-notice"
+    >
       名单确认需要可核验的独立原件。本场只有阵容记录，暂不能确认。
     </div>
-    <div v-if="error" role="alert">
-      {{ error }}
+    <div v-if="error" role="alert" class="picker-error">
+      <span>{{ error }}</span>
       <el-button link type="primary" :disabled="disabled || loading" @click="load"
         >重新读取</el-button
       >
     </div>
   </div>
 </template>
+
+<style scoped>
+.lineup-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineup-select {
+  width: 270px;
+  max-width: 100%;
+}
+
+.picker-notice {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-7);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.picker-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--el-color-danger-light-9);
+  border: 1px solid var(--el-color-danger-light-7);
+  color: var(--el-color-danger);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .lineup-select {
+    width: 100%;
+  }
+}
+</style>

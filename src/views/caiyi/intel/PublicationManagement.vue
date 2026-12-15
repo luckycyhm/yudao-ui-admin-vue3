@@ -15,6 +15,12 @@ const labels: Record<string, string> = {
   EXPIRED: '已到期',
   REVOKED: '本人已撤销'
 }
+const linkStateTagType = (state?: string): 'success' | 'danger' | 'warning' | 'info' => {
+  if (state === 'ACTIVE') return 'success'
+  if (state === 'HIDDEN') return 'danger'
+  if (state === 'EXPIRED') return 'warning'
+  return 'info'
+}
 const { rows, total, loading, load, readError } = usePageResults(
   () => ({ pageNo: pageNo.value, pageSize: pageSize.value }),
   IntelApi.getPublications
@@ -47,96 +53,326 @@ onMounted(load)
 </script>
 
 <template>
-  <el-alert
-    title="下架作用于同一报告版本的所有链接及封面；用户不能靠新建链接绕过。已撤销或到期的链接不会因恢复公开而重新有效。"
-    type="info"
-    :closable="false"
-    class="mb-15px"
-  />
-  <el-button class="mb-15px" @click="load">刷新公开内容</el-button>
-  <el-alert v-if="readError" type="error" :closable="false" :title="readError">
-    <el-button link type="primary" @click="load">重新读取</el-button>
-  </el-alert>
-  <el-table v-else v-loading="loading" :data="rows" stripe>
-    <el-table-column label="标题" min-width="280"
-      ><template #default="{ row }">{{ row.snapshot.title }}</template></el-table-column
-    >
-    <el-table-column label="报告版本" prop="reportVersion" width="100" />
-    <el-table-column label="会员" prop="ownerId" width="145" />
-    <el-table-column label="公开状态" width="110"
-      ><template #default="{ row }">{{
-        row.state === 'HIDDEN' ? '已下架' : '允许公开'
-      }}</template></el-table-column
-    >
-    <el-table-column label="有效链接" width="100"
-      ><template #default="{ row }">{{
-        row.links.filter((link) => link.state === 'ACTIVE').length
-      }}</template></el-table-column
-    >
-    <el-table-column label="操作" width="140"
-      ><template #default="{ row }"
-        ><el-button type="primary" link @click="open(row.id)">查看与管理</el-button></template
-      ></el-table-column
-    >
-  </el-table>
-  <Pagination v-if="total" v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
+  <section class="publication-mgmt" aria-label="公开报告摘要管理">
+    <el-alert
+      title="下架作用于同一报告版本的所有链接及封面；用户不能靠新建链接绕过。已撤销或到期的链接不会因恢复公开而重新有效。"
+      type="info"
+      :closable="false"
+      class="mb-12px"
+    />
+    <div class="toolbar">
+      <h4 class="section-heading">公开报告摘要</h4>
+      <el-button :loading="loading" @click="load">刷新公开内容</el-button>
+    </div>
+    <el-alert v-if="readError" type="error" :closable="false" :title="readError" class="mb-12px">
+      <el-button link type="primary" @click="load">重新读取</el-button>
+    </el-alert>
+    <el-table v-else v-loading="loading" :data="rows" size="small" border stripe>
+      <el-table-column label="标题" min-width="280">
+        <template #default="{ row }">
+          <span class="pub-title">{{ row.snapshot.title }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="报告版本" prop="reportVersion" width="96" align="center" />
+      <el-table-column label="会员" prop="ownerId" width="145" />
+      <el-table-column label="公开状态" width="110" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" :type="row.state === 'HIDDEN' ? 'danger' : 'success'">
+            {{ row.state === 'HIDDEN' ? '已下架' : '允许公开' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="有效链接" width="96" align="right">
+        <template #default="{ row }">{{
+          row.links.filter((link) => link.state === 'ACTIVE').length
+        }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="128" fixed="right" align="center">
+        <template #default="{ row }">
+          <el-button type="primary" link @click="open(row.id)">查看与管理</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div v-if="total" class="pager-row">
+      <Pagination
+        v-model:page="pageNo"
+        v-model:limit="pageSize"
+        :total="total"
+        @pagination="load"
+      />
+    </div>
+  </section>
+
   <Dialog v-model="visible" title="公开摘要与发布历史" width="900">
     <section v-if="detail" class="publication-body">
-      <h3>{{ detail.snapshot.title }}</h3
-      ><p
-        >报告 {{ detail.reportId }} / 第 {{ detail.reportVersion }} 版 ·
-        {{ detail.snapshot.fixtureId }}</p
-      >
-      <p style="white-space: pre-wrap">{{ detail.snapshot.summary }}</p>
-      <p
-        >当前：{{ detail.state === 'HIDDEN' ? '已下架' : '允许公开' }} · 第
-        {{ detail.revision }} 次发布记录</p
-      >
-      <p v-if="detail.reason">原因：{{ detail.reason }}</p>
-      <el-form v-hasPermi="['caiyi:ops:update']"
-        ><el-form-item label="本次原因"
-          ><el-input
+      <div class="pub-header-card">
+        <div class="pub-header-top">
+          <h3>{{ detail.snapshot.title }}</h3>
+          <el-tag size="small" :type="detail.state === 'HIDDEN' ? 'danger' : 'success'">
+            {{ detail.state === 'HIDDEN' ? '已下架' : '允许公开' }}
+          </el-tag>
+        </div>
+        <div class="pub-meta">
+          <span>报告 <code>{{ detail.reportId }}</code> / 第 {{ detail.reportVersion }} 版</span>
+          <span>比赛 <code>{{ detail.snapshot.fixtureId }}</code></span>
+          <span>第 {{ detail.revision }} 次发布记录</span>
+        </div>
+        <p class="pub-summary">{{ detail.snapshot.summary }}</p>
+        <p v-if="detail.reason" class="pub-reason">原因：{{ detail.reason }}</p>
+      </div>
+
+      <el-form v-hasPermi="['caiyi:ops:update']" label-position="top" class="moderate-form">
+        <el-form-item label="本次原因">
+          <el-input
             v-model="reason"
             type="textarea"
             :rows="3"
             maxlength="1000"
             show-word-limit
-            placeholder="填写下架或恢复公开的原因" /></el-form-item
-      ></el-form>
-      <el-divider>已创建链接</el-divider>
-      <el-scrollbar max-height="230px"
-        ><section v-for="link in detail.links" :key="link.token" class="mb-15px"
-          ><p
-            >{{ labels[link.state] }} ·
-            {{ link.expiresAt ? '到期 ' + beijingTime(link.expiresAt) + '（北京时间）' : '不设到期' }}</p
-          ><a :href="link.url" target="_blank" rel="noopener">{{ link.url }}</a></section
-        ></el-scrollbar
-      >
-      <el-divider>发布状态历史</el-divider>
-      <el-scrollbar max-height="250px"
-        ><section v-for="item in detail.history" :key="item.revision" class="mb-15px"
-          ><p>第 {{ item.revision }} 次记录 · {{ item.snapshot.state }} · {{ beijingTime(item.createdAt) }}（北京时间）</p
-          ><p>{{ item.reason }}</p
-          ><small
-            >{{ item.actorType === 'ADMIN' ? '管理员' : '会员' }} {{ item.actorId }} ·
-            {{ item.ref }}</small
-          ></section
-        ></el-scrollbar
-      >
+            placeholder="填写下架或恢复公开的原因"
+          />
+        </el-form-item>
+      </el-form>
+
+      <h4 class="section-heading mt-16px">已创建链接（{{ detail.links.length }}）</h4>
+      <el-scrollbar max-height="230px" class="scroll-list">
+        <div v-if="!detail.links.length" class="empty-note">暂无已创建链接</div>
+        <section v-for="link in detail.links" :key="link.token" class="list-card">
+          <div class="list-card-head">
+            <el-tag size="small" :type="linkStateTagType(link.state)">
+              {{ labels[link.state] || link.state }}
+            </el-tag>
+            <span class="list-card-time">
+              {{ link.expiresAt ? '到期 ' + beijingTime(link.expiresAt) + '（北京时间）' : '不设到期' }}
+            </span>
+          </div>
+          <a :href="link.url" target="_blank" rel="noopener" class="link-url">{{ link.url }}</a>
+        </section>
+      </el-scrollbar>
+
+      <h4 class="section-heading mt-16px">发布状态历史（{{ detail.history.length }}）</h4>
+      <el-scrollbar max-height="250px" class="scroll-list">
+        <div v-if="!detail.history.length" class="empty-note">暂无发布状态历史</div>
+        <section v-for="item in detail.history" :key="item.revision" class="list-card">
+          <div class="list-card-head">
+            <strong>第 {{ item.revision }} 次记录 · {{ item.snapshot.state }}</strong>
+            <span class="list-card-time">{{ beijingTime(item.createdAt) }}（北京时间）</span>
+          </div>
+          <p class="history-reason">{{ item.reason }}</p>
+          <small class="history-actor">
+            {{ item.actorType === 'ADMIN' ? '管理员' : '会员' }} {{ item.actorId }} · {{ item.ref }}
+          </small>
+        </section>
+      </el-scrollbar>
     </section>
-    <template #footer
-      ><el-button @click="visible = false">关闭</el-button
-      ><el-button
+    <template #footer>
+      <el-button @click="visible = false">关闭</el-button>
+      <el-button
         v-hasPermi="['caiyi:ops:update']"
         :type="detail?.state === 'HIDDEN' ? 'primary' : 'danger'"
         :loading="saving"
         @click="save"
-        >{{ detail?.state === 'HIDDEN' ? '恢复本版公开' : '下架本版全部链接' }}</el-button
-      ></template
-    >
+      >
+        {{ detail?.state === 'HIDDEN' ? '恢复本版公开' : '下架本版全部链接' }}
+      </el-button>
+    </template>
   </Dialog>
 </template>
 
 <style scoped>
-.publication-body { overflow-wrap: anywhere; }
+.publication-mgmt {
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.section-heading::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.publication-mgmt :deep(.el-table) {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  font-variant-numeric: tabular-nums;
+}
+
+.publication-mgmt :deep(.el-table th.el-table__cell) {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+.pub-title {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.publication-body {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.pub-header-card {
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.pub-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.pub-header-top h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.pub-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.pub-meta code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  color: var(--el-text-color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.pub-summary {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+}
+
+.pub-reason {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.moderate-form {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.moderate-form :deep(.el-form-item:last-of-type) {
+  margin-bottom: 0;
+}
+
+.scroll-list {
+  margin-top: 8px;
+}
+
+.list-card {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.list-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 12.5px;
+  color: var(--el-text-color-primary);
+}
+
+.list-card-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.link-url {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--el-color-primary);
+  word-break: break-all;
+}
+
+.history-reason {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+}
+
+.history-actor {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-note {
+  padding: 8px 4px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.mb-12px {
+  margin-bottom: 12px;
+}
+
+.mt-16px {
+  margin-top: 16px;
+}
 </style>

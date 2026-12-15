@@ -146,420 +146,650 @@ const reprocess = async (raw: CollectorApi.CollectorRaw) => {
 defineExpose({ open })
 </script>
 <template>
-  <el-dialog v-model="visible" title="采集任务" width="90%" append-to-body>
-    <div v-loading="loading">
-      <el-alert v-if="error" type="error" :title="error" :closable="false" />
+  <el-dialog v-model="visible" title="采集任务" width="min(1180px, 92vw)" append-to-body>
+    <div v-loading="loading" class="task-detail">
+      <el-alert v-if="error" type="error" show-icon :title="error" :closable="false" class="mb-12px" />
       <template v-if="task">
+        <header class="detail-topbar">
+          <div class="detail-title-group">
+            <strong class="detail-task-id tabular">{{ task.id }}</strong>
+            <el-tag
+              size="small"
+              :type="
+                ['PUBLISHED', 'COMPLETED', 'SUCCESS'].includes(task.state)
+                  ? 'success'
+                  : task.state === 'FAILED'
+                    ? 'danger'
+                    : ['PAUSED', 'PARTIAL'].includes(task.state)
+                      ? 'warning'
+                      : 'info'
+              "
+            >
+              {{ stateLabel(task.state) }}
+            </el-tag>
+            <el-tag size="small" type="info" effect="plain">
+              {{ sourceLabel(task.source) }}
+            </el-tag>
+            <el-tag size="small" type="info" effect="plain">
+              第 {{ task.generation }} 版
+            </el-tag>
+          </div>
+          <div class="detail-actions">
+            <el-button size="small" :disabled="busy" @click="read(task.id)">刷新记录</el-button>
+            <el-button
+              v-if="task.allowedActions?.includes('PAUSE')"
+              v-hasPermi="['caiyi:collector:update']"
+              size="small"
+              type="warning"
+              plain
+              :disabled="busy"
+              @click="pause"
+              >暂停任务</el-button
+            >
+            <el-button
+              v-if="task.allowedActions?.includes('RESUME')"
+              v-hasPermi="['caiyi:collector:update']"
+              size="small"
+              type="primary"
+              :disabled="busy"
+              @click="resume"
+              >从此检查点恢复</el-button
+            >
+          </div>
+        </header>
+
         <el-alert
           v-if="task.checkpoint === 'SOURCE_EMPTY'"
           title="该来源本次返回的比赛列表为空。"
           type="info"
+          show-icon
           :closable="false"
           class="mb-12px"
         />
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="任务">{{ task.id }}</el-descriptions-item>
-          <el-descriptions-item label="来源">{{ sourceLabel(task.source) }}</el-descriptions-item>
-          <el-descriptions-item
-            v-if="task.source === '500-H5-FOOTBALL:events_statistics' && task.parent_task_id"
-            label="配套比分任务"
-          >
-            <el-button link type="primary" @click="open(task.parent_task_id)">
-              {{ task.parent_task_id }}
-            </el-button>
-          </el-descriptions-item>
-          <el-descriptions-item label="状态">{{ stateLabel(task.state) }}</el-descriptions-item>
-          <el-descriptions-item v-if="!task.externalBatch" label="检查点">{{
-            checkpointLabel(task.checkpoint)
-          }}</el-descriptions-item>
-          <el-descriptions-item v-else label="来源批次"
-            >{{ task.externalBatch.batch }} ·
-            {{ task.externalBatch.collectionDate }}</el-descriptions-item
-          >
-          <el-descriptions-item label="执行版本">{{ task.generation }}</el-descriptions-item>
-          <el-descriptions-item v-if="task.scheduleBinding?.dueAt" label="列表刷新计划">
-            {{ fmt(task.scheduleBinding.dueAt) }} · 间隔
-            {{ task.scheduleBinding.intervalMs / 1000 }} 秒
-          </el-descriptions-item>
-          <el-descriptions-item label="解析版本">{{ task.parser_version }}</el-descriptions-item>
-          <el-descriptions-item v-if="task.source === '500-SP-HISTORY'" label="本次来源请求时限">{{
-            task.fetch_timeout_seconds == null ? '未记录' : `${task.fetch_timeout_seconds} 秒`
-          }}</el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{ fmt(task.created_at) }}</el-descriptions-item>
-          <el-descriptions-item label="最近更新">{{ fmt(task.updated_at) }}</el-descriptions-item>
-          <el-descriptions-item label="本次开始">{{ fmt(task.started_at) }}</el-descriptions-item>
-          <el-descriptions-item label="本次结束">{{ fmt(task.finished_at) }}</el-descriptions-item>
-          <el-descriptions-item label="已记录执行耗时">{{
-            task.elapsedMs == null ? '未记录' : `${task.elapsedMs} 毫秒`
-          }}</el-descriptions-item>
-          <el-descriptions-item label="暂停原因">{{
-            pauseReason(task.pause_reason)
-          }}</el-descriptions-item>
-          <el-descriptions-item label="比赛 / 市场"
-            >{{ task.fixture_id || '—' }} / {{ task.market || '—' }}</el-descriptions-item
-          >
-          <el-descriptions-item label="请求主机" :span="2">{{
-            task.request_url || '—'
-          }}</el-descriptions-item>
-        </el-descriptions>
         <el-alert
           v-if="task.error || task.failure_code"
-          class="mt-12px"
+          class="mb-12px"
           type="error"
+          show-icon
           :title="task.error || '该任务未完成，请查看失败分类'"
           :description="task.failure_code || ''"
           :closable="false"
         />
-        <div class="my-12px">
-          <el-button :disabled="busy" @click="read(task.id)">刷新记录</el-button>
-          <el-button
-            v-if="task.allowedActions?.includes('PAUSE')"
-            v-hasPermi="['caiyi:collector:update']"
-            :disabled="busy"
-            @click="pause"
-            >暂停任务</el-button
-          >
-          <el-button
-            v-if="task.allowedActions?.includes('RESUME')"
-            v-hasPermi="['caiyi:collector:update']"
-            type="primary"
-            :disabled="busy"
-            @click="resume"
-            >从此检查点恢复</el-button
-          >
-        </div>
 
-        <template v-if="task.externalBatch">
-          <el-divider content-position="left">来源数据</el-divider>
-          <el-table :data="task.externalBatch.sourcePublications || []" empty-text="等待来源返回">
-            <el-table-column label="来源" prop="source" min-width="180" />
-            <el-table-column label="结果" width="120"
-              ><template #default="{ row }">{{
-                row.ok ? '已生成' : stateLabel(row.state)
-              }}</template></el-table-column
+        <section class="detail-section" aria-label="任务概况">
+          <el-descriptions :column="2" border size="small">
+            <el-descriptions-item label="任务">
+              <span class="tabular break-all">{{ task.id }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="来源">{{ sourceLabel(task.source) }}</el-descriptions-item>
+            <el-descriptions-item
+              v-if="task.source === '500-H5-FOOTBALL:events_statistics' && task.parent_task_id"
+              label="配套比分任务"
             >
-            <el-table-column label="版本" prop="revision" width="80" />
+              <el-button link type="primary" @click="open(task.parent_task_id)">
+                {{ task.parent_task_id }}
+              </el-button>
+            </el-descriptions-item>
+            <el-descriptions-item label="状态">{{ stateLabel(task.state) }}</el-descriptions-item>
+            <el-descriptions-item v-if="!task.externalBatch" label="检查点">{{
+              checkpointLabel(task.checkpoint)
+            }}</el-descriptions-item>
+            <el-descriptions-item v-else label="来源批次"
+              >{{ task.externalBatch.batch }} ·
+              {{ task.externalBatch.collectionDate }}</el-descriptions-item
+            >
+            <el-descriptions-item label="执行版本">
+              <span class="tabular">{{ task.generation }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item v-if="task.scheduleBinding?.dueAt" label="列表刷新计划">
+              <span class="tabular">
+                {{ fmt(task.scheduleBinding.dueAt) }} · 间隔
+                {{ task.scheduleBinding.intervalMs / 1000 }} 秒
+              </span>
+            </el-descriptions-item>
+            <el-descriptions-item label="解析版本">{{ task.parser_version }}</el-descriptions-item>
+            <el-descriptions-item v-if="task.source === '500-SP-HISTORY'" label="本次来源请求时限">{{
+              task.fetch_timeout_seconds == null ? '未记录' : `${task.fetch_timeout_seconds} 秒`
+            }}</el-descriptions-item>
+            <el-descriptions-item label="创建时间">
+              <span class="tabular">{{ fmt(task.created_at) }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="最近更新">
+              <span class="tabular">{{ fmt(task.updated_at) }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="本次开始">
+              <span class="tabular">{{ fmt(task.started_at) }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="本次结束">
+              <span class="tabular">{{ fmt(task.finished_at) }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="已记录执行耗时">
+              <span class="tabular">
+                {{ task.elapsedMs == null ? '未记录' : `${task.elapsedMs} 毫秒` }}
+              </span>
+            </el-descriptions-item>
+            <el-descriptions-item label="暂停原因">{{
+              pauseReason(task.pause_reason)
+            }}</el-descriptions-item>
+            <el-descriptions-item label="比赛 / 市场"
+              ><span class="tabular">{{ task.fixture_id || '—' }} / {{ task.market || '—' }}</span></el-descriptions-item
+            >
+            <el-descriptions-item label="请求主机" :span="2">
+              <span class="break-all">{{ task.request_url || '—' }}</span>
+            </el-descriptions-item>
+          </el-descriptions>
+        </section>
+
+        <section v-if="task.externalBatch" class="detail-section" aria-label="来源数据">
+          <div class="detail-section-head">
+            <h4 class="detail-section-title">来源数据</h4>
+            <span class="detail-count">{{ (task.externalBatch.sourcePublications || []).length }} 条</span>
+          </div>
+          <el-table
+            :data="task.externalBatch.sourcePublications || []"
+            size="small"
+            border
+            stripe
+            empty-text="等待来源返回"
+          >
+            <el-table-column label="来源" prop="source" min-width="180" />
+            <el-table-column label="结果" width="120">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.ok ? 'success' : 'warning'">
+                  {{ row.ok ? '已生成' : stateLabel(row.state) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="版本" prop="revision" width="80" align="right" />
             <el-table-column label="原件" prop="rawRef" min-width="230" show-overflow-tooltip />
             <el-table-column label="详情" prop="reason" min-width="200" show-overflow-tooltip />
           </el-table>
-        </template>
-        <el-divider content-position="left">原始对象</el-divider>
-        <el-table :data="task.raws || []" row-key="id" empty-text="此任务尚无已保存原件">
-          <el-table-column type="expand">
-            <template #default="{ row }">
-              <el-descriptions :column="1" border>
-                <el-descriptions-item label="存储位置">
-                  <template v-if="row.body_state === 'PRESENT'">{{ row.bucket }}/{{ row.object_key }}</template>
-                  <template v-else>正文未留存</template>
-                </el-descriptions-item>
-                <el-descriptions-item label="SHA256">{{ row.sha256 }}</el-descriptions-item>
-                <el-descriptions-item v-if="row.scoreRawRef" label="已绑定的比分原件">
-                  {{ row.scoreRawRef }}
-                </el-descriptions-item>
-                <el-descriptions-item v-if="row.reprocessFixtureId" label="原件关联比赛">
-                  {{ row.reprocessFixtureId }}
-                </el-descriptions-item>
-                <el-descriptions-item label="来源主机">{{ row.request_url || '—' }}</el-descriptions-item>
-                <el-descriptions-item label="字节数 / 类型"
-                  >{{ row.bytes }} / {{ row.content_type }}</el-descriptions-item
-                >
-                <el-descriptions-item label="原采集任务"
-                  ><el-button link type="primary" @click="open(row.run_id)">{{
-                    row.run_id
-                  }}</el-button></el-descriptions-item
-                >
-              </el-descriptions>
-            </template>
-          </el-table-column>
-          <el-table-column label="原件ID" prop="id" min-width="210" show-overflow-tooltip />
-          <el-table-column label="原件类型" prop="byte_basis" min-width="180" />
-          <el-table-column label="来源状态" width="90"
-            ><template #default="{ row }">{{
-              row.http_status > 0 ? row.http_status : '未记录'
-            }}</template></el-table-column
-          >
-          <el-table-column label="原件取得时间" width="175"
-            ><template #default="{ row }">{{ fmt(row.collected_at) }}</template></el-table-column
-          >
-          <el-table-column label="解析版本" min-width="220">
-            <template #default="{ row }">
-              <el-select
-                v-if="row.reprocessVersions?.length"
-                v-model="versions[row.id]"
-                :disabled="busy"
-                aria-label="重处理解析版本"
-              >
-                <el-option
-                  v-for="version in row.reprocessVersions"
-                  :key="version"
-                  :value="version"
-                  :label="version"
-                />
-              </el-select>
-              <span v-else>{{ row.parser_version }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="175">
-            <template #default="{ row }">
-              <el-button
-                v-if="row.reprocessVersions?.length"
-                v-hasPermi="['caiyi:collector:update']"
-                link
-                type="primary"
-                :disabled="busy || !versions[row.id]"
-                @click="reprocess(row)"
-                >重处理此原件</el-button
-              >
-              <span v-else-if="row.body_state !== 'PRESENT'">正文未留存，请从原业务入口重新采集</span>
-              <span v-else-if="row.http_status !== 200">未取得成功响应</span>
-              <span v-else-if="row.source === '500-H5-FOOTBALL:events_statistics' && !row.scoreRawRef">
-                缺少可用的配套比分原件
-              </span>
-              <span v-else>暂无对应重处理入口</span>
-            </template>
-          </el-table-column>
-        </el-table>
+        </section>
 
-        <template v-if="task.linkedRuns?.length">
-          <el-divider content-position="left">复用这些原件的任务</el-divider>
-          <el-table :data="task.linkedRuns" row-key="id">
+        <section class="detail-section" aria-label="原始对象">
+          <div class="detail-section-head">
+            <h4 class="detail-section-title">原始对象</h4>
+            <span class="detail-count">{{ (task.raws || []).length }} 份</span>
+          </div>
+          <el-table
+            :data="task.raws || []"
+            row-key="id"
+            size="small"
+            border
+            stripe
+            empty-text="此任务尚无已保存原件"
+          >
+            <el-table-column type="expand">
+              <template #default="{ row }">
+                <div class="expand-box">
+                  <el-descriptions :column="1" border size="small">
+                    <el-descriptions-item label="存储位置">
+                      <template v-if="row.body_state === 'PRESENT'">
+                        <span class="break-all">{{ row.bucket }}/{{ row.object_key }}</span>
+                      </template>
+                      <template v-else>正文未留存</template>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="SHA256">
+                      <span class="tabular break-all">{{ row.sha256 }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item v-if="row.scoreRawRef" label="已绑定的比分原件">
+                      <span class="tabular break-all">{{ row.scoreRawRef }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item v-if="row.reprocessFixtureId" label="原件关联比赛">
+                      <span class="tabular">{{ row.reprocessFixtureId }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="来源主机">
+                      <span class="break-all">{{ row.request_url || '—' }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="字节数 / 类型">
+                      <span class="tabular">{{ row.bytes }} / {{ row.content_type }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="原采集任务">
+                      <el-button link type="primary" @click="open(row.run_id)">{{
+                        row.run_id
+                      }}</el-button>
+                    </el-descriptions-item>
+                  </el-descriptions>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="原件ID" prop="id" min-width="210" show-overflow-tooltip />
+            <el-table-column label="原件类型" prop="byte_basis" min-width="180" />
+            <el-table-column label="来源状态" width="90" align="right">
+              <template #default="{ row }">
+                <span class="tabular">{{ row.http_status > 0 ? row.http_status : '未记录' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="原件取得时间" width="175">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.collected_at) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="解析版本" min-width="220">
+              <template #default="{ row }">
+                <el-select
+                  v-if="row.reprocessVersions?.length"
+                  v-model="versions[row.id]"
+                  size="small"
+                  :disabled="busy"
+                  aria-label="重处理解析版本"
+                >
+                  <el-option
+                    v-for="version in row.reprocessVersions"
+                    :key="version"
+                    :value="version"
+                    :label="version"
+                  />
+                </el-select>
+                <span v-else>{{ row.parser_version }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="185">
+              <template #default="{ row }">
+                <el-button
+                  v-if="row.reprocessVersions?.length"
+                  v-hasPermi="['caiyi:collector:update']"
+                  link
+                  type="primary"
+                  :disabled="busy || !versions[row.id]"
+                  @click="reprocess(row)"
+                  >重处理此原件</el-button
+                >
+                <span v-else-if="row.body_state !== 'PRESENT'" class="muted-note">
+                  正文未留存，请从原业务入口重新采集
+                </span>
+                <span v-else-if="row.http_status !== 200" class="muted-note">未取得成功响应</span>
+                <span v-else-if="row.source === '500-H5-FOOTBALL:events_statistics' && !row.scoreRawRef" class="muted-note">
+                  缺少可用的配套比分原件
+                </span>
+                <span v-else class="muted-note">暂无对应重处理入口</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+
+        <section v-if="task.linkedRuns?.length" class="detail-section" aria-label="复用这些原件的任务">
+          <div class="detail-section-head">
+            <h4 class="detail-section-title">复用这些原件的任务</h4>
+            <span class="detail-count">{{ task.linkedRuns.length }} 条</span>
+          </div>
+          <el-table :data="task.linkedRuns" row-key="id" size="small" border stripe>
             <el-table-column label="任务" min-width="240">
               <template #default="{ row }">
                 <el-button link type="primary" @click="open(row.id)">{{ row.id }}</el-button>
               </template>
             </el-table-column>
             <el-table-column prop="state" label="状态" width="110" />
-            <el-table-column prop="raw_id" label="输入原件" min-width="220" />
+            <el-table-column prop="raw_id" label="输入原件" min-width="220" show-overflow-tooltip />
             <el-table-column prop="parser_version" label="解析版本" min-width="160" />
           </el-table>
-        </template>
+        </section>
 
-        <el-divider content-position="left">阶段与发布</el-divider>
-        <el-collapse v-if="task.sourceCaptures?.length" class="mb-12px">
-          <el-collapse-item title="来源解析记录">
-            <el-table :data="task.sourceCaptures">
-              <el-table-column type="expand"
-                ><template #default="{ row }">
-                  <pre class="output-json">{{ JSON.stringify(row.context, null, 2) }}</pre>
-                </template></el-table-column
-              >
-              <el-table-column label="原件" prop="raw_id" min-width="220" show-overflow-tooltip />
-              <el-table-column label="比赛" prop="fixture_id" width="145" /><el-table-column
-                label="公司"
-                prop="company_id"
-                width="115"
-              />
-              <el-table-column label="来源部分" prop="part" min-width="170" /><el-table-column
-                label="原记录行数"
-                prop="row_count"
-                width="105"
-              />
-              <el-table-column label="来源最早时间" width="180"
-                ><template #default="{ row }">{{
-                  fmt(row.source_time_min)
-                }}</template></el-table-column
-              >
-              <el-table-column label="来源最晚时间" width="180"
-                ><template #default="{ row }">{{
-                  fmt(row.source_time_max)
-                }}</template></el-table-column
-              >
-              <el-table-column
-                label="关联发布"
-                prop="publication_id"
-                min-width="220"
-                show-overflow-tooltip
-              />
-            </el-table>
-          </el-collapse-item>
-        </el-collapse>
-        <el-table :data="task.stages || []" empty-text="此任务无单独阶段记录">
-          <el-table-column label="阶段" prop="part" /><el-table-column
-            label="原件"
-            prop="raw_id"
-            min-width="260"
-          />
-          <el-table-column label="记录数" prop="row_count" /><el-table-column
-            label="执行版本"
-            prop="generation"
-          />
-          <el-table-column label="保存时间"
-            ><template #default="{ row }">{{ fmt(row.staged_at) }}</template></el-table-column
-          >
-          <el-table-column label="失败分类"><template #default="{ row }">{{ row.failure_code || '—' }}</template></el-table-column>
-        </el-table>
-        <el-table
-          class="mt-12px"
-          :data="task.publications || []"
-          empty-text="此任务无独立发布批次记录"
-        >
-          <el-table-column label="发布ID" prop="id" /><el-table-column label="原件" prop="raw_id" />
-          <el-table-column label="发布时间"
-            ><template #default="{ row }">{{ fmt(row.published_at) }}</template></el-table-column
-          >
-        </el-table>
-        <el-descriptions v-if="task.batch" class="mt-12px" :column="2" border>
-          <el-descriptions-item label="来源批次">{{ task.batch.id }}</el-descriptions-item
-          ><el-descriptions-item label="批次状态">{{ task.batch.state }}</el-descriptions-item>
-          <el-descriptions-item label="批次发布">{{
-            task.batch.publication_id || '—'
-          }}</el-descriptions-item
-          ><el-descriptions-item label="批次错误">{{
-            task.batch.error || '—'
-          }}</el-descriptions-item>
-        </el-descriptions>
-
-        <el-divider content-position="left">关联业务结果</el-divider>
-        <el-form :inline="true"
-          ><el-form-item label="类型"
-            ><el-select
-              v-model="outputQuery.kind"
-              clearable
-              style="width: 210px"
-              @change="searchOutputs"
-              ><el-option
-                v-for="kind in outputKinds"
-                :key="kind.value"
-                :value="kind.value"
-                :label="kind.label" /></el-select></el-form-item
-        ></el-form>
-        <el-alert v-if="outputError" :title="outputError" type="error" :closable="false" />
-        <el-table
-          :data="outputs"
-          v-loading="outputsLoading"
-          empty-text="未取得关联业务结果；可查看已保存原件"
-        >
-          <el-table-column type="expand"
-            ><template #default="{ row }">
-              <el-descriptions :column="1" border>
-                <el-descriptions-item label="本次输入原件">{{
-                  inputRefs(row).join('、')
-                }}</el-descriptions-item>
-                <el-descriptions-item label="结果原始来源">{{
-                  row.originalRawId
-                }}</el-descriptions-item>
-                <el-descriptions-item label="原件登记解析版本">{{
-                  row.rawParserVersion
-                }}</el-descriptions-item>
-                <el-descriptions-item label="结果记录解析版本">{{
-                  row.resultParserVersion || '结果未单独记录'
-                }}</el-descriptions-item>
-                <el-descriptions-item label="保存形式">{{
-                  row.retention === 'CURRENT_PROJECTION' ? '当前记录' : '已保存记录'
-                }}</el-descriptions-item>
-              </el-descriptions>
-              <el-table
-                v-if="row.kind === 'COMPANY_QUOTE' && row.payload?.sourceRows?.length"
-                :data="row.payload.sourceRows"
-                size="small"
-              >
+        <section class="detail-section" aria-label="阶段与发布">
+          <div class="detail-section-head">
+            <h4 class="detail-section-title">阶段与发布</h4>
+            <span class="detail-count">
+              阶段 {{ (task.stages || []).length }} · 发布 {{ (task.publications || []).length }}
+            </span>
+          </div>
+          <el-collapse v-if="task.sourceCaptures?.length" class="mb-12px">
+            <el-collapse-item title="来源解析记录">
+              <el-table :data="task.sourceCaptures" size="small" border stripe>
+                <el-table-column type="expand">
+                  <template #default="{ row }">
+                    <div class="expand-box">
+                      <pre class="output-json">{{ JSON.stringify(row.context, null, 2) }}</pre>
+                    </div>
+                  </template>
+                </el-table-column>
+                <el-table-column label="原件" prop="raw_id" min-width="220" show-overflow-tooltip />
+                <el-table-column label="比赛" prop="fixture_id" width="145" />
+                <el-table-column label="公司" prop="company_id" width="115" />
+                <el-table-column label="来源部分" prop="part" min-width="170" />
+                <el-table-column label="原记录行数" prop="row_count" width="105" align="right" />
+                <el-table-column label="来源最早时间" width="180">
+                  <template #default="{ row }">
+                    <span class="tabular">{{ fmt(row.source_time_min) }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="来源最晚时间" width="180">
+                  <template #default="{ row }">
+                    <span class="tabular">{{ fmt(row.source_time_max) }}</span>
+                  </template>
+                </el-table-column>
                 <el-table-column
-                  prop="rawId"
-                  label="本次原件"
-                  min-width="210"
+                  label="关联发布"
+                  prop="publication_id"
+                  min-width="220"
                   show-overflow-tooltip
                 />
-                <el-table-column label="源行序号（从0起）" width="160"
-                  ><template #default="{ row: origin }">{{
-                    origin.sourceRowIndex ?? '未定位'
-                  }}</template></el-table-column
-                >
-                <el-table-column prop="parserVersion" label="解析版本" min-width="150" />
-                <el-table-column label="数值依据" min-width="190" show-overflow-tooltip>
-                  <template #default="{ row: origin }">{{
-                    origin.sourceValues?.basis === 'RETAINED_PRICE'
-                      ? `沿用报价 ${origin.sourceValues.previousQuoteId}`
-                      : origin.sourceRowIndex == null
-                        ? '待定位'
-                        : '本行报价'
-                  }}</template>
-                </el-table-column>
               </el-table>
-              <SourceTransferRows
-                v-if="
-                  row.kind === 'EXTERNAL_FOOTBALL_SNAPSHOT' &&
-                  row.payload?.provider === 'qiumibao' &&
-                  row.payload?.payload?.recordKind === 'TRANSFER'
-                "
-                :key="row.id"
-                :snapshot="row.payload"
-              />
-              <pre v-else class="output-json">{{ JSON.stringify(row.payload, null, 2) }}</pre>
-            </template></el-table-column
+            </el-collapse-item>
+          </el-collapse>
+          <el-table
+            :data="task.stages || []"
+            size="small"
+            border
+            stripe
+            empty-text="此任务无单独阶段记录"
           >
-          <el-table-column label="类型" prop="kindLabel" min-width="170" /><el-table-column
-            label="结果ID"
-            prop="id"
-            min-width="180"
-            show-overflow-tooltip
-          />
-          <el-table-column label="比赛ID" prop="fixtureId" width="145" /><el-table-column
-            label="彩种"
-            prop="lotteryType"
-            width="95"
-          />
-          <el-table-column label="结果采集时间" width="180"
-            ><template #default="{ row }">{{ fmt(row.capturedAt) }}</template></el-table-column
+            <el-table-column label="阶段" prop="part" min-width="140" />
+            <el-table-column label="原件" prop="raw_id" min-width="260" show-overflow-tooltip />
+            <el-table-column label="记录数" prop="row_count" width="95" align="right" />
+            <el-table-column label="执行版本" prop="generation" width="95" align="right" />
+            <el-table-column label="保存时间" width="180">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.staged_at) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="失败分类" min-width="140">
+              <template #default="{ row }">{{ row.failure_code || '—' }}</template>
+            </el-table-column>
+          </el-table>
+          <el-table
+            class="mt-12px"
+            :data="task.publications || []"
+            size="small"
+            border
+            stripe
+            empty-text="此任务无独立发布批次记录"
           >
-          <el-table-column
-            label="结果来源原件"
-            prop="originalRawId"
-            min-width="230"
-            show-overflow-tooltip
-          />
-        </el-table>
-        <Pagination
-          v-model:page="outputQuery.pageNo"
-          v-model:limit="outputQuery.pageSize"
-          :total="outputTotal"
-          @pagination="readOutputs"
-        />
+            <el-table-column label="发布ID" prop="id" min-width="220" show-overflow-tooltip />
+            <el-table-column label="原件" prop="raw_id" min-width="220" show-overflow-tooltip />
+            <el-table-column label="发布时间" width="180">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.published_at) }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-descriptions v-if="task.batch" class="mt-12px" :column="2" border size="small">
+            <el-descriptions-item label="来源批次">{{ task.batch.id }}</el-descriptions-item>
+            <el-descriptions-item label="批次状态">{{ task.batch.state }}</el-descriptions-item>
+            <el-descriptions-item label="批次发布">{{
+              task.batch.publication_id || '—'
+            }}</el-descriptions-item>
+            <el-descriptions-item label="批次错误">{{
+              task.batch.error || '—'
+            }}</el-descriptions-item>
+          </el-descriptions>
+        </section>
 
-        <el-divider content-position="left">恢复前的执行记录</el-divider>
-        <el-table :data="task.executionHistory || []" empty-text="此任务尚无恢复前记录">
-          <el-table-column label="执行版本" prop="generation" width="90" /><el-table-column
-            label="原状态"
-            prop="state"
-            width="105"
+        <section class="detail-section" aria-label="关联业务结果">
+          <div class="detail-section-head">
+            <h4 class="detail-section-title">关联业务结果</h4>
+            <span class="detail-count">共 {{ outputTotal }} 条</span>
+          </div>
+          <div class="detail-filter-bar">
+            <el-form :inline="true" class="query-form">
+              <el-form-item label="类型">
+                <el-select
+                  v-model="outputQuery.kind"
+                  clearable
+                  placeholder="全部类型"
+                  style="width: 210px"
+                  @change="searchOutputs"
+                >
+                  <el-option
+                    v-for="kind in outputKinds"
+                    :key="kind.value"
+                    :value="kind.value"
+                    :label="kind.label"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-form>
+          </div>
+          <el-alert v-if="outputError" :title="outputError" type="error" show-icon :closable="false" class="mb-12px" />
+          <el-table
+            :data="outputs"
+            v-loading="outputsLoading"
+            size="small"
+            border
+            stripe
+            empty-text="未取得关联业务结果；可查看已保存原件"
+          >
+            <el-table-column type="expand">
+              <template #default="{ row }">
+                <div class="expand-box">
+                  <el-descriptions :column="1" border size="small" class="mb-10px">
+                    <el-descriptions-item label="本次输入原件">
+                      <span class="tabular break-all">{{ inputRefs(row).join('、') }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="结果原始来源">
+                      <span class="tabular break-all">{{ row.originalRawId }}</span>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="原件登记解析版本">{{
+                      row.rawParserVersion
+                    }}</el-descriptions-item>
+                    <el-descriptions-item label="结果记录解析版本">{{
+                      row.resultParserVersion || '结果未单独记录'
+                    }}</el-descriptions-item>
+                    <el-descriptions-item label="保存形式">{{
+                      row.retention === 'CURRENT_PROJECTION' ? '当前记录' : '已保存记录'
+                    }}</el-descriptions-item>
+                  </el-descriptions>
+                  <el-table
+                    v-if="row.kind === 'COMPANY_QUOTE' && row.payload?.sourceRows?.length"
+                    :data="row.payload.sourceRows"
+                    size="small"
+                    border
+                    stripe
+                    class="mb-10px"
+                  >
+                    <el-table-column
+                      prop="rawId"
+                      label="本次原件"
+                      min-width="210"
+                      show-overflow-tooltip
+                    />
+                    <el-table-column label="源行序号（从0起）" width="160" align="right">
+                      <template #default="{ row: origin }">
+                        <span class="tabular">{{ origin.sourceRowIndex ?? '未定位' }}</span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="parserVersion" label="解析版本" min-width="150" />
+                    <el-table-column label="数值依据" min-width="190" show-overflow-tooltip>
+                      <template #default="{ row: origin }">{{
+                        origin.sourceValues?.basis === 'RETAINED_PRICE'
+                          ? `沿用报价 ${origin.sourceValues.previousQuoteId}`
+                          : origin.sourceRowIndex == null
+                            ? '待定位'
+                            : '本行报价'
+                      }}</template>
+                    </el-table-column>
+                  </el-table>
+                  <SourceTransferRows
+                    v-if="
+                      row.kind === 'EXTERNAL_FOOTBALL_SNAPSHOT' &&
+                      row.payload?.provider === 'qiumibao' &&
+                      row.payload?.payload?.recordKind === 'TRANSFER'
+                    "
+                    :key="row.id"
+                    :snapshot="row.payload"
+                  />
+                  <pre v-else class="output-json">{{ JSON.stringify(row.payload, null, 2) }}</pre>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="类型" prop="kindLabel" min-width="170" />
+            <el-table-column label="结果ID" prop="id" min-width="180" show-overflow-tooltip />
+            <el-table-column label="比赛ID" prop="fixtureId" width="145" />
+            <el-table-column label="彩种" prop="lotteryType" width="95" />
+            <el-table-column label="结果采集时间" width="180">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.capturedAt) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="结果来源原件"
+              prop="originalRawId"
+              min-width="230"
+              show-overflow-tooltip
+            />
+          </el-table>
+          <Pagination
+            v-model:page="outputQuery.pageNo"
+            v-model:limit="outputQuery.pageSize"
+            :total="outputTotal"
+            @pagination="readOutputs"
           />
-          <el-table-column label="检查点" min-width="140" show-overflow-tooltip>
-            <template #default="{ row }">{{ checkpointLabel(row.checkpoint) }}</template>
-          </el-table-column><el-table-column
-            label="原件"
-            prop="rawId"
-            min-width="200"
-            show-overflow-tooltip
-          />
-          <el-table-column label="原刷新计划" min-width="180">
-            <template #default="{ row }">{{
-              row.scheduleBinding ? fmt(row.scheduleBinding.dueAt) : '—'
-            }}</template>
-          </el-table-column>
-          <el-table-column label="失败说明" prop="error" min-width="240" />
-          <el-table-column v-if="task.source === '500-SP-HISTORY'" label="原请求时限" width="120">
-            <template #default="{ row }">{{
-              row.fetchTimeoutSeconds == null ? '未记录' : `${row.fetchTimeoutSeconds} 秒`
-            }}</template>
-          </el-table-column>
-          <el-table-column label="原执行开始" width="180"
-            ><template #default="{ row }">{{ fmt(row.startedAt) }}</template></el-table-column
+        </section>
+
+        <section class="detail-section" aria-label="恢复前的执行记录">
+          <div class="detail-section-head">
+            <h4 class="detail-section-title">恢复前的执行记录</h4>
+            <span class="detail-count">{{ (task.executionHistory || []).length }} 条</span>
+          </div>
+          <el-table
+            :data="task.executionHistory || []"
+            size="small"
+            border
+            stripe
+            empty-text="此任务尚无恢复前记录"
           >
-          <el-table-column label="原执行结束" width="180"
-            ><template #default="{ row }">{{ fmt(row.finishedAt) }}</template></el-table-column
-          >
-          <el-table-column label="恢复时间" width="180"
-            ><template #default="{ row }">{{ fmt(row.resumedAt) }}</template></el-table-column
-          >
-        </el-table>
+            <el-table-column label="执行版本" prop="generation" width="90" align="right" />
+            <el-table-column label="原状态" prop="state" width="105" />
+            <el-table-column label="检查点" min-width="140" show-overflow-tooltip>
+              <template #default="{ row }">{{ checkpointLabel(row.checkpoint) }}</template>
+            </el-table-column>
+            <el-table-column label="原件" prop="rawId" min-width="200" show-overflow-tooltip />
+            <el-table-column label="原刷新计划" min-width="180">
+              <template #default="{ row }">
+                <span class="tabular">
+                  {{ row.scheduleBinding ? fmt(row.scheduleBinding.dueAt) : '—' }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="失败说明" prop="error" min-width="240" show-overflow-tooltip />
+            <el-table-column v-if="task.source === '500-SP-HISTORY'" label="原请求时限" width="120" align="right">
+              <template #default="{ row }">
+                <span class="tabular">
+                  {{ row.fetchTimeoutSeconds == null ? '未记录' : `${row.fetchTimeoutSeconds} 秒` }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="原执行开始" width="180">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.startedAt) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="原执行结束" width="180">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.finishedAt) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="恢复时间" width="180">
+              <template #default="{ row }">
+                <span class="tabular">{{ fmt(row.resumedAt) }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
       </template>
     </div>
   </el-dialog>
 </template>
 <style scoped>
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.task-detail {
+  font-variant-numeric: tabular-nums;
+}
+.detail-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.detail-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.detail-task-id {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.detail-section {
+  margin-top: 16px;
+}
+.detail-section:first-of-type {
+  margin-top: 0;
+}
+.detail-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.detail-section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.detail-count {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-regular);
+}
+.detail-filter-bar {
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+.expand-box {
+  padding: 8px 12px;
+}
+.muted-note {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
 .output-json {
+  margin: 0;
+  padding: 10px 12px;
   max-height: 460px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  border-radius: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
 }
 </style>

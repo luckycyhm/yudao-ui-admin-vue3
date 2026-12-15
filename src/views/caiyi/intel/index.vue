@@ -233,14 +233,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <ContentWrap>
+  <ContentWrap class="caiyi-intel-page">
     <el-alert
       type="info"
       :closable="false"
-      class="mb-10px"
+      class="mb-12px"
       title="比赛情报按原件保存来源、采集时间和版本。球队场地档案仅作资料维护；不据主队城市推定比赛地点或天气。"
     />
-    <el-tabs v-model="activeTab">
+    <el-tabs v-model="activeTab" class="intel-tabs">
       <el-tab-pane v-if="canReadTasks" label="采集计划" name="plans" lazy><ContextPlans /></el-tab-pane>
       <el-tab-pane v-if="canReadTasks" label="情报出版" name="publishing" lazy><IntelPublishing /></el-tab-pane>
       <el-tab-pane v-if="canReadTasks" label="研究成本" name="research-costs" lazy><ResearchCosts /></el-tab-pane>
@@ -251,78 +251,85 @@ onMounted(async () => {
       <el-tab-pane v-if="canReadTasks" label="报告原文与更正" name="reports" lazy
         ><ReportManagement
       /></el-tab-pane>
+
       <el-tab-pane label="场地档案" name="venue">
-        <el-form :inline="true" :model="venueForm" class="mb-10px">
-          <el-form-item label="球队ID"
-            ><el-input v-model="venueForm.teamId" placeholder="如 t500-938" class="!w-180px"
-          /></el-form-item>
-          <el-form-item label="城市"
-            ><el-input v-model="venueForm.city" placeholder="如 Cottbus" class="!w-160px"
-          /></el-form-item>
-          <el-form-item label="球场"
-            ><el-input v-model="venueForm.venueName" class="!w-200px"
-          /></el-form-item>
-          <el-form-item label="备注"
-            ><el-input v-model="venueForm.note" class="!w-200px"
-          /></el-form-item>
+        <el-form :inline="true" :model="venueForm" class="panel-form mb-12px">
+          <el-form-item label="球队ID">
+            <el-input v-model="venueForm.teamId" placeholder="如 t500-938" class="field-sm" />
+          </el-form-item>
+          <el-form-item label="城市">
+            <el-input v-model="venueForm.city" placeholder="如 Cottbus" class="field-xs" />
+          </el-form-item>
+          <el-form-item label="球场">
+            <el-input v-model="venueForm.venueName" placeholder="球场名称" class="field-md" />
+          </el-form-item>
+          <el-form-item label="备注">
+            <el-input v-model="venueForm.note" placeholder="可选备注" class="field-md" />
+          </el-form-item>
           <el-form-item>
-            <el-button type="primary" v-hasPermi="['caiyi:entity:update']" @click="submitVenue"
-              >保存场地</el-button
-            >
+            <el-button type="primary" v-hasPermi="['caiyi:entity:update']" @click="submitVenue">
+              保存场地
+            </el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="venueLoading" :data="venues" :stripe="true">
-          <el-table-column label="球队ID" prop="teamId" width="160" />
+        <el-table v-loading="venueLoading" :data="venues" size="small" border stripe>
+          <el-table-column label="球队ID" prop="teamId" width="160">
+            <template #default="{ row }"><span class="mono">{{ row.teamId }}</span></template>
+          </el-table-column>
           <el-table-column label="城市" prop="city" width="160" />
           <el-table-column label="球场" prop="venueName" min-width="200" />
           <el-table-column label="备注" prop="note" min-width="160" />
-          <el-table-column label="更新时间（北京时间）" width="200">
+          <el-table-column label="更新时间（北京时间）" width="190">
             <template #default="{ row }">{{ sourceTime(row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column label="操作" width="100" fixed="right" align="center">
             <template #default="{ row }">
               <el-button
                 link
                 type="primary"
                 v-hasPermi="['caiyi:entity:update']"
                 @click="editVenue(row)"
-                >编辑</el-button
               >
+                编辑
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
-        <Pagination
-          :total="venueTotal"
-          v-model:page="venueQuery.pageNo"
-          v-model:limit="venueQuery.pageSize"
-          @pagination="getVenues"
-        />
+        <div class="pager-row">
+          <Pagination
+            :total="venueTotal"
+            v-model:page="venueQuery.pageNo"
+            v-model:limit="venueQuery.pageSize"
+            @pagination="getVenues"
+          />
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="比赛情报" name="collect">
-        <el-form :inline="true" :model="collectForm" class="mb-10px">
-          <el-form-item label="比赛ID"
-            ><el-input
+        <el-form :inline="true" :model="collectForm" class="panel-form mb-12px">
+          <el-form-item label="比赛ID">
+            <el-input
               v-model="collectForm.fixtureId"
               :disabled="contextLoading"
               placeholder="如 f500-1362535"
-              class="!w-220px"
-          /></el-form-item>
-          <el-form-item
-            ><el-button :loading="contextLoading" @click="readContext()"
-              >读取已存情报</el-button
-            ></el-form-item
-          >
-          <el-form-item
-            ><el-button
+              class="field-md"
+            />
+          </el-form-item>
+          <el-form-item>
+            <el-button :loading="contextLoading" @click="readContext()">读取已存情报</el-button>
+          </el-form-item>
+          <el-form-item>
+            <el-button
               type="primary"
               :loading="contextLoading"
               v-hasPermi="['caiyi:entity:update']"
               @click="doCollect"
-              >采集本场情报</el-button
-            ></el-form-item
-          >
+            >
+              采集本场情报
+            </el-button>
+          </el-form-item>
         </el-form>
+
         <el-alert
           type="info"
           :closable="false"
@@ -340,19 +347,52 @@ onMounted(async () => {
         <el-alert v-if="contextError" class="mt-10px" type="error" :closable="false" :title="contextError">
           <el-button link type="primary" @click="readContext(contextRevision)">重新读取</el-button>
         </el-alert>
-        <el-form inline class="mt-10px" label-width="auto" :disabled="contextLoading">
-          <el-form-item label="球场条目"><el-input v-model="fixtureVenue.entityId" placeholder="Wikidata 条目编号" /></el-form-item>
-          <el-form-item label="关联依据"><el-input v-model="fixtureVenue.reason" placeholder="本场球场与来源对应依据" /></el-form-item>
-          <el-form-item label="已有原件"><el-input v-model="fixtureVenue.rawRef" placeholder="可选，复用已保存的来源原件" /></el-form-item>
-          <el-form-item><el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="bindVenue">取得并关联球场原件</el-button></el-form-item>
-          <el-form-item><el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="collectForecast">取得开赛时段预报</el-button></el-form-item>
-        </el-form>
-        <el-form inline class="mt-10px" label-width="auto" :disabled="contextLoading">
-          <el-form-item label="报道地址"><el-input v-model="venueArticle.url" placeholder="已关联球场的官网文章地址" class="!w-320px" /></el-form-item>
-          <el-form-item label="报道依据"><el-input v-model="venueArticle.reason" placeholder="文章与本场球场的关联依据" /></el-form-item>
-          <el-form-item label="报道原件"><el-input v-model="venueArticle.rawRef" placeholder="可选，重新解析已保存的原件" /></el-form-item>
-          <el-form-item><el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="bindArticle">取得并关联球场报道</el-button></el-form-item>
-        </el-form>
+
+        <section class="action-group" aria-label="球场原件与预报关联">
+          <p class="group-title">球场原件与开赛时段预报</p>
+          <el-form inline class="inline-grid-form" label-width="auto" :disabled="contextLoading">
+            <el-form-item label="球场条目">
+              <el-input v-model="fixtureVenue.entityId" placeholder="Wikidata 条目编号" class="field-sm" />
+            </el-form-item>
+            <el-form-item label="关联依据">
+              <el-input v-model="fixtureVenue.reason" placeholder="本场球场与来源对应依据" class="field-md" />
+            </el-form-item>
+            <el-form-item label="已有原件">
+              <el-input v-model="fixtureVenue.rawRef" placeholder="可选，复用已保存的来源原件" class="field-md" />
+            </el-form-item>
+            <el-form-item>
+              <el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="bindVenue">
+                取得并关联球场原件
+              </el-button>
+            </el-form-item>
+            <el-form-item>
+              <el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="collectForecast">
+                取得开赛时段预报
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </section>
+
+        <section class="action-group" aria-label="球场报道关联">
+          <p class="group-title">球场官网报道关联</p>
+          <el-form inline class="inline-grid-form" label-width="auto" :disabled="contextLoading">
+            <el-form-item label="报道地址">
+              <el-input v-model="venueArticle.url" placeholder="已关联球场的官网文章地址" class="field-lg" />
+            </el-form-item>
+            <el-form-item label="报道依据">
+              <el-input v-model="venueArticle.reason" placeholder="文章与本场球场的关联依据" class="field-md" />
+            </el-form-item>
+            <el-form-item label="报道原件">
+              <el-input v-model="venueArticle.rawRef" placeholder="可选，重新解析已保存的原件" class="field-md" />
+            </el-form-item>
+            <el-form-item>
+              <el-button :loading="contextLoading" v-hasPermi="['caiyi:entity:update']" @click="bindArticle">
+                取得并关联球场报道
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </section>
+
         <NewsArticleBinding
           v-if="canBindNews && fixtureId"
           :key="`${fixtureId}-${newsRevision}`"
@@ -362,35 +402,55 @@ onMounted(async () => {
           :disabled="contextLoading || !context"
           @bind="bindNews"
         />
-        <div v-if="context" class="mt-10px">
-          <div>比赛 {{ context.fixtureId }}</div>
+
+        <div v-if="context" class="context-section">
+          <div class="context-banner">
+            <strong>比赛 <code class="mono">{{ context.fixtureId }}</code></strong>
+            <span v-if="contextRevision != null" class="banner-sub">当前查看第 {{ contextRevision }} 版</span>
+          </div>
+
           <template v-if="contextRevision == null && context.sources?.length">
-            <div class="mt-10px">来源覆盖与最近尝试</div>
-            <el-form inline class="mt-10px">
+            <h4 class="section-heading">来源覆盖与最近尝试</h4>
+            <el-form inline class="panel-form mb-10px">
               <el-form-item label="来源">
-                <el-select v-model="contextSourceEndpoint" clearable placeholder="全部来源" class="!w-220px">
-                  <el-option v-for="endpoint in contextSourceEndpoints" :key="endpoint" :label="endpoint" :value="endpoint" />
+                <el-select v-model="contextSourceEndpoint" clearable placeholder="全部来源" class="field-md">
+                  <el-option
+                    v-for="endpoint in contextSourceEndpoints"
+                    :key="endpoint"
+                    :label="endpoint"
+                    :value="endpoint"
+                  />
                 </el-select>
               </el-form-item>
               <el-form-item label="来源状态">
-                <el-select v-model="contextSourceState" clearable placeholder="全部状态" class="!w-220px">
-                  <el-option v-for="state in contextSourceStates" :key="state" :label="state" :value="state" />
+                <el-select v-model="contextSourceState" clearable placeholder="全部状态" class="field-md">
+                  <el-option
+                    v-for="state in contextSourceStates"
+                    :key="state"
+                    :label="state"
+                    :value="state"
+                  />
                 </el-select>
               </el-form-item>
               <el-form-item label="最近尝试">
-                <el-select v-model="contextAttemptState" clearable placeholder="全部状态" class="!w-220px">
-                  <el-option v-for="state in contextAttemptStates" :key="state" :label="state" :value="state" />
+                <el-select v-model="contextAttemptState" clearable placeholder="全部状态" class="field-md">
+                  <el-option
+                    v-for="state in contextAttemptStates"
+                    :key="state"
+                    :label="state"
+                    :value="state"
+                  />
                 </el-select>
               </el-form-item>
             </el-form>
-            <el-table :data="filteredContextSources" size="small" class="mb-10px">
+            <el-table :data="filteredContextSources" size="small" border stripe class="mb-12px">
               <el-table-column label="来源" prop="endpoint" min-width="150" />
-              <el-table-column label="已保存结果" prop="state" width="150" />
-              <el-table-column label="最近尝试" width="150">
+              <el-table-column label="已保存结果" prop="state" width="145" />
+              <el-table-column label="最近尝试" width="145">
                 <template #default="{ row }">{{ row.lastAttempt?.state || '无记录' }}</template>
               </el-table-column>
               <el-table-column label="检查点" prop="lastAttempt.checkpoint" min-width="180" />
-              <el-table-column label="尝试时间（北京时间）" min-width="200">
+              <el-table-column label="尝试时间（北京时间）" min-width="190">
                 <template #default="{ row }">{{ sourceTime(row.lastAttempt?.at) }}</template>
               </el-table-column>
               <el-table-column label="失败说明" min-width="220">
@@ -398,64 +458,113 @@ onMounted(async () => {
               </el-table-column>
             </el-table>
           </template>
+
           <el-empty v-if="!context.records?.length" description="尚无可读取的情报原件" />
-          <el-card v-for="record in context.records" :key="record.revision" class="mt-10px">
+
+          <el-card v-for="record in context.records" :key="record.revision" shadow="never" class="record-card">
             <template #header>
-              <span
-                >{{ record.document?.title || '来源记录' }} · 版本 {{ record.revision }} ·
-                采集 {{ sourceTime(record.document?.collectedAt) }}（北京时间）</span
-              >
-              <el-button link type="primary" class="ml-10px" @click="openSource(record.revision)"
-                >展开固定原文</el-button
-              >
+              <div class="record-header">
+                <span class="record-title">
+                  {{ record.document?.title || '来源记录' }} · 版本 {{ record.revision }} ·
+                  采集 {{ sourceTime(record.document?.collectedAt) }}（北京时间）
+                </span>
+                <el-button link type="primary" @click="openSource(record.revision)">
+                  展开固定原文
+                </el-button>
+              </div>
             </template>
-            <div v-if="record.document?.publishedAt" class="mb-10px">来源发布：{{ sourceTime(record.document.publishedAt) }}（北京时间）</div>
-            <div v-if="record.lineupBinding?.association && record.playerAssociations?.length" class="mb-10px">
-              阵容第 {{ record.lineupBinding.revision }} 版 · {{ record.lineupBinding.association.sourceName }}
-              （来源编号 {{ record.lineupBinding.association.sourcePlayerId }}） · 报道姓名 {{ record.playerAssociations[0].sourceName }}
-              <span v-if="record.document?.reprintOfRevision"> · 转载自第 {{ record.document.reprintOfRevision }} 版</span>
-              <div>关联依据：{{ record.lineupBinding.reason }}</div>
+
+            <div v-if="record.document?.publishedAt" class="record-meta">
+              来源发布：{{ sourceTime(record.document.publishedAt) }}（北京时间）
             </div>
-            <el-table :data="record.evidence">
+            <div v-if="record.lineupBinding?.association && record.playerAssociations?.length" class="lineup-meta-box">
+              <div>
+                阵容第 {{ record.lineupBinding.revision }} 版 ·
+                {{ record.lineupBinding.association.sourceName }}
+                （来源编号 {{ record.lineupBinding.association.sourcePlayerId }}） · 报道姓名
+                {{ record.playerAssociations[0].sourceName }}
+                <span v-if="record.document?.reprintOfRevision">
+                  · 转载自第 {{ record.document.reprintOfRevision }} 版
+                </span>
+              </div>
+              <div class="meta-reason">关联依据：{{ record.lineupBinding.reason }}</div>
+            </div>
+
+            <el-table :data="record.evidence" size="small" border>
               <el-table-column label="内容" prop="label" width="180" />
-              <el-table-column label="原文值"
-                ><template #default="{ row }">
-                  <pre style="white-space: pre-wrap">{{ pretty(row.value) }}</pre>
-                </template></el-table-column
-              >
+              <el-table-column label="原文值">
+                <template #default="{ row }">
+                  <pre class="evidence-pre">{{ pretty(row.value) }}</pre>
+                </template>
+              </el-table-column>
             </el-table>
-            <el-alert v-if="record.validity?.state === 'STALE_BINDING'" type="warning" :closable="false" :title="record.validity.reasons.join('；')" />
-            <div v-if="record.attribution"><a :href="record.attribution.url" target="_blank">{{ record.attribution.name }}</a> · <a :href="record.attribution.licenseUrl" target="_blank">CC BY 4.0</a> · {{ record.attribution.processing }}</div>
-            <div v-for="limit in record.limitations" :key="limit" class="mt-10px">{{ limit }}</div>
+
+            <el-alert
+              v-if="record.validity?.state === 'STALE_BINDING'"
+              type="warning"
+              :closable="false"
+              class="mt-10px"
+              :title="record.validity.reasons.join('；')"
+            />
+            <div v-if="record.attribution" class="attribution-line">
+              <a :href="record.attribution.url" target="_blank" rel="noopener">{{
+                record.attribution.name
+              }}</a>
+              ·
+              <a :href="record.attribution.licenseUrl" target="_blank" rel="noopener">CC BY 4.0</a>
+              · {{ record.attribution.processing }}
+            </div>
+            <div v-for="limit in record.limitations" :key="limit" class="limit-line">{{ limit }}</div>
           </el-card>
-          <div class="mt-10px">已存版本</div>
-          <el-button
-            v-for="record in context.history"
-            :key="record.revision"
-            link
-            type="primary"
-            @click="readContext(record.revision)"
-            >{{ record.sourceTitle || record.kind }} · {{ record.revision }}</el-button
-          >
+
+          <div v-if="context.history?.length" class="history-section">
+            <h4 class="section-heading">已存版本（{{ context.history.length }}）</h4>
+            <div class="history-chips">
+              <el-button
+                v-for="record in context.history"
+                :key="record.revision"
+                size="small"
+                :type="contextRevision === record.revision ? 'primary' : 'default'"
+                plain
+                @click="readContext(record.revision)"
+              >
+                {{ record.sourceTitle || record.kind }} · 第 {{ record.revision }} 版
+              </el-button>
+            </div>
+          </div>
         </div>
       </el-tab-pane>
+
       <el-tab-pane label="模型与任务" name="model">
         <ModelUsagePanel :can-read-tasks="canReadTasks" />
       </el-tab-pane>
-      <el-dialog v-model="sourceVisible" title="固定版本原文" width="80%">
-        <div v-if="source">{{ source.document?.title || source.document?.sourceKey }} · 采集 {{ sourceTime(source.document?.collectedAt) }}（北京时间）</div>
-        <div v-if="source?.document?.publishedAt">来源发布：{{ sourceTime(source.document.publishedAt) }}（北京时间）</div>
-        <div v-if="source">来源地址：{{ source.document?.canonicalUrl || source.document?.url }}</div>
+
+      <el-dialog v-model="sourceVisible" title="固定版本原文" width="min(1080px, 92vw)">
+        <div v-if="source" class="source-meta-card">
+          <div class="source-meta-title">
+            {{ source.document?.title || source.document?.sourceKey }} · 采集
+            {{ sourceTime(source.document?.collectedAt) }}（北京时间）
+          </div>
+          <div v-if="source.document?.publishedAt" class="source-meta-line">
+            来源发布：{{ sourceTime(source.document.publishedAt) }}（北京时间）
+          </div>
+          <div class="source-meta-line">
+            来源地址：{{ source.document?.canonicalUrl || source.document?.url || '—' }}
+          </div>
+        </div>
         <FactCorrections
           v-if="sourceVisible && sourceLocator && canReadFactCorrections && source?.digestVerified === true && source?.document?.id && source.document.revision"
           :key="JSON.stringify([sourceLocator.fixtureId, sourceLocator.revision, source.document.id])"
-          :fixture-id="sourceLocator.fixtureId" :revision="sourceLocator.revision"
-          :document-id="String(source.document.id)" :evidence="source.normalizedEvidence || []"
-          :associations="source.entityAssociations || []" :lineups="lineups"
+          :fixture-id="sourceLocator.fixtureId"
+          :revision="sourceLocator.revision"
+          :document-id="String(source.document.id)"
+          :evidence="source.normalizedEvidence || []"
+          :associations="source.entityAssociations || []"
+          :lineups="lineups"
           :can-edit="canEditFactCorrections"
         />
-        <el-scrollbar max-height="600px">
-          <pre style="white-space: pre-wrap">{{ pretty(source?.body) }}</pre>
+        <el-scrollbar max-height="600px" class="source-body-box">
+          <pre class="source-body-pre">{{ pretty(source?.body) }}</pre>
         </el-scrollbar>
       </el-dialog>
 
@@ -463,30 +572,357 @@ onMounted(async () => {
         <el-alert
           type="warning"
           :closable="false"
+          class="mb-12px"
           title="以下旧记录保留原摘要。城市当前天气尚未核对比赛地点与适用时段，不作为比赛天气事实或模型输入。"
         />
-        <el-form :inline="true" :model="factQuery" class="mb-10px">
-          <el-form-item label="比赛ID"
-            ><el-input v-model="factQuery.fixtureId" clearable class="!w-200px"
-          /></el-form-item>
-          <el-form-item><el-button @click="getFacts">查询</el-button></el-form-item>
+        <el-form :inline="true" :model="factQuery" class="panel-form mb-12px" @submit.prevent="getFacts">
+          <el-form-item label="比赛ID">
+            <el-input v-model="factQuery.fixtureId" clearable placeholder="输入比赛 ID" class="field-md" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" native-type="submit" :loading="factLoading">查询</el-button>
+          </el-form-item>
         </el-form>
-        <el-table v-loading="factLoading" :data="facts" :stripe="true">
-          <el-table-column label="比赛ID" prop="fixtureId" width="180" />
+        <el-table v-loading="factLoading" :data="facts" size="small" border stripe>
+          <el-table-column label="比赛ID" prop="fixtureId" width="180">
+            <template #default="{ row }"><span class="mono">{{ row.fixtureId }}</span></template>
+          </el-table-column>
           <el-table-column label="维度" prop="dimension" width="110" />
           <el-table-column label="来源" prop="source" width="110" />
           <el-table-column label="摘要" prop="summary" min-width="320" />
-          <el-table-column label="采集时间（北京时间）" width="200">
+          <el-table-column label="采集时间（北京时间）" width="190">
             <template #default="{ row }">{{ sourceTime(row.capturedAt) }}</template>
           </el-table-column>
         </el-table>
-        <Pagination
-          :total="factTotal"
-          v-model:page="factQuery.pageNo"
-          v-model:limit="factQuery.pageSize"
-          @pagination="getFacts"
-        />
+        <div class="pager-row">
+          <Pagination
+            :total="factTotal"
+            v-model:page="factQuery.pageNo"
+            v-model:limit="factQuery.pageSize"
+            @pagination="getFacts"
+          />
+        </div>
       </el-tab-pane>
     </el-tabs>
   </ContentWrap>
 </template>
+
+<style scoped>
+.caiyi-intel-page {
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.intel-tabs :deep(.el-tabs__header) {
+  margin-bottom: 16px;
+}
+
+.intel-tabs :deep(.el-tabs__item) {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.intel-tabs :deep(.el-tabs__item.is-active) {
+  font-weight: 600;
+}
+
+.panel-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.panel-form :deep(.el-form-item),
+.inline-grid-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.panel-form :deep(.el-form-item__label),
+.inline-grid-form :deep(.el-form-item__label) {
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+}
+
+.action-group {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.group-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.inline-grid-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.field-xs {
+  width: 160px;
+}
+
+.field-sm {
+  width: 185px;
+}
+
+.field-md {
+  width: 220px;
+}
+
+.field-lg {
+  width: 310px;
+}
+
+.context-section {
+  margin-top: 16px;
+}
+
+.context-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+  font-size: 13.5px;
+  color: var(--el-text-color-primary);
+}
+
+.context-banner code {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.banner-sub {
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.section-heading::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.caiyi-intel-page :deep(.el-table) {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  font-variant-numeric: tabular-nums;
+}
+
+.caiyi-intel-page :deep(.el-table th.el-table__cell) {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+.record-card {
+  margin-top: 12px;
+  border-radius: 8px;
+  border-color: var(--el-border-color-light);
+}
+
+.record-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.record-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.record-meta {
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.lineup-meta-box {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-primary);
+}
+
+.meta-reason {
+  margin-top: 4px;
+  color: var(--el-text-color-secondary);
+}
+
+.evidence-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.attribution-line {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.attribution-line a {
+  color: var(--el-color-primary);
+}
+
+.limit-line {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--el-fill-color-lighter);
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.history-section {
+  margin-top: 14px;
+}
+
+.history-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.source-meta-card {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+  overflow-wrap: anywhere;
+}
+
+.source-meta-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.source-meta-line {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.source-body-box {
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+
+.source-body-pre {
+  margin: 0;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.mt-10px {
+  margin-top: 10px;
+}
+
+.mb-10px {
+  margin-bottom: 10px;
+}
+
+.mb-12px {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 768px) {
+  .panel-form,
+  .inline-grid-form {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .panel-form,
+  .action-group {
+    padding: 10px 12px;
+  }
+
+  .panel-form :deep(.el-form-item),
+  .inline-grid-form :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .panel-form :deep(.el-form-item__label),
+  .inline-grid-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    padding-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .field-xs,
+  .field-sm,
+  .field-md,
+  .field-lg {
+    width: 100%;
+  }
+}
+</style>

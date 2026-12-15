@@ -163,109 +163,520 @@ onMounted(load)
 </script>
 
 <template>
-  <el-form inline @submit.prevent="search">
-    <el-form-item label="报告 ID"><el-input v-model="filters.id" clearable placeholder="输入完整报告 ID" /></el-form-item>
-    <el-form-item label="比赛 ID"><el-input v-model="filters.fixtureId" clearable placeholder="输入比赛 ID" /></el-form-item>
-    <el-form-item><el-button type="primary" native-type="submit">查询报告</el-button></el-form-item>
-  </el-form>
-  <el-alert v-if="readError" type="error" :closable="false" :title="readError">
-    <el-button type="primary" link @click="load">重新读取</el-button>
-  </el-alert>
-  <el-alert v-else-if="previousResults" type="warning" :closable="false" :title="previousResults">
-    <el-button type="primary" link @click="search">按当前条件查询</el-button>
-  </el-alert>
-  <el-table v-if="!readError" v-loading="loading" :data="rows" stripe>
-    <el-table-column label="报告" prop="id" min-width="270" />
-    <el-table-column label="标题" prop="title" min-width="260" />
-    <el-table-column label="会员" prop="ownerId" width="150" />
-    <el-table-column label="比赛" prop="fixtureId" width="160" />
-    <el-table-column label="当前版本" prop="version" width="95" />
-    <el-table-column label="操作" width="130"
-      ><template #default="{ row }"
-        ><el-button type="primary" link :disabled="!row.version" @click="open(row)"
-          >原文与更正</el-button
-        ></template
-      ></el-table-column
-    >
-  </el-table>
-  <Pagination v-if="total" v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
-  <Dialog v-model="visible" title="固定报告原文与更正" width="900" :before-close="closeReport">
-    <p class="break-all">报告 {{ reportId }} · 第 {{ version }} 版</p>
-    <el-select
-      :model-value="version" aria-label="报告版本" :disabled="saving"
-      class="version-picker" @change="selectVersion"
-    >
-      <el-option v-for="item in versions" :key="item" :label="'第 ' + item + ' 版'" :value="item" />
-    </el-select>
-    <el-alert v-if="receipt" type="success" class="mt-10px" :closable="false" :title="receipt" />
-    <p v-if="detailLoading" role="status">正在读取第 {{ version }} 版…</p>
-    <el-alert v-if="detailError" class="mt-10px" type="error" :closable="false" :title="detailError">
-      <el-button link type="primary" @click="readVersion">重新读取</el-button>
+  <section class="report-mgmt" aria-label="报告原文与更正管理">
+    <el-form inline class="filter-bar" @submit.prevent="search">
+      <el-form-item label="报告 ID">
+        <el-input v-model="filters.id" clearable placeholder="输入完整报告 ID" class="filter-input" />
+      </el-form-item>
+      <el-form-item label="比赛 ID">
+        <el-input v-model="filters.fixtureId" clearable placeholder="输入比赛 ID" class="filter-input" />
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" native-type="submit" :loading="loading">查询报告</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-alert v-if="readError" type="error" :closable="false" :title="readError" class="mb-12px">
+      <el-button type="primary" link @click="load">重新读取</el-button>
     </el-alert>
-    <section v-if="currentDetail && detail" class="report-body">
-      <p>比赛 {{ detail.fixtureId }} · 会员 {{ detail.ownerId }}</p>
-      <el-select v-model="questionId" aria-label="更正对象" :disabled="saving" @change="resetSelection">
-        <el-option label="报告正文" value="" />
-        <el-option v-for="item in detail.questions" :key="item.businessRequestId" :label="'追问：' + item.question" :value="item.businessRequestId" />
-      </el-select>
-      <p v-if="selectedQuestion">追问：{{ selectedQuestion.question }}</p>
-      <p>{{ detail.payload.summary }}</p>
-      <el-alert
-        title="选择需要更正的原句。更正单独留存，原模型正文与引用保持不变。"
-        type="info"
-        :closable="false"
+    <el-alert v-else-if="previousResults" type="warning" :closable="false" :title="previousResults" class="mb-12px">
+      <el-button type="primary" link @click="search">按当前条件查询</el-button>
+    </el-alert>
+
+    <el-table v-if="!readError" v-loading="loading" :data="rows" size="small" border stripe>
+      <el-table-column label="报告" prop="id" min-width="260" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span class="mono">{{ row.id }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="标题" prop="title" min-width="250" />
+      <el-table-column label="会员" prop="ownerId" width="145" />
+      <el-table-column label="比赛" prop="fixtureId" width="155" />
+      <el-table-column label="当前版本" prop="version" width="94" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" type="info">第 {{ row.version }} 版</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="124" fixed="right" align="center">
+        <template #default="{ row }">
+          <el-button type="primary" link :disabled="!row.version" @click="open(row)">
+            原文与更正
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div v-if="total" class="pager-row">
+      <Pagination
+        v-model:page="pageNo"
+        v-model:limit="pageSize"
+        :total="total"
+        @pagination="load"
       />
-      <el-scrollbar max-height="320px" class="mt-10px mb-15px">
-        <el-checkbox-group
-          v-model="paths" aria-label="待更正原句" :disabled="saving"
-          :aria-invalid="validated && !paths.length" :aria-describedby="validated && !paths.length ? 'report-claims-error' : undefined"
-          ><el-checkbox v-for="item in claims" :key="item.path" :value="item.path" class="claim"
-            >{{ item.label }}：{{ item.text }}</el-checkbox
-          ></el-checkbox-group
-        >
-      </el-scrollbar>
-      <p v-if="validated && !paths.length" id="report-claims-error" role="alert" class="form-error">请至少选择一句原文。</p>
-      <el-form v-hasPermi="['caiyi:ops:update']" label-position="top">
-        <el-form-item label="更正说明（必填，最多 1000 字）" required>
-          <el-input
-            v-model="explanation" type="textarea" :rows="4" maxlength="1000" show-word-limit
-            :disabled="saving" :aria-invalid="validated && !explanation.trim()"
-            aria-describedby="report-explanation-help"
-            placeholder="说明原句的问题、依据和更正后的理解"
-          />
-          <span id="report-explanation-help" aria-live="polite" class="form-error">
-            {{ validated && !explanation.trim() ? '请填写更正说明。' : '' }}
+    </div>
+  </section>
+
+  <Dialog v-model="visible" title="固定报告原文与更正" width="900" :before-close="closeReport">
+    <div class="dialog-body">
+      <div class="version-bar">
+        <div class="version-meta">
+          <span class="break-all">报告 <code class="mono">{{ reportId }}</code> · 第 {{ version }} 版</span>
+          <span v-if="currentDetail && detail" class="sub-meta">
+            比赛 <code>{{ detail.fixtureId }}</code> · 会员 {{ detail.ownerId }}
           </span>
-        </el-form-item>
-      </el-form>
-      <el-divider>已保存的更正</el-divider>
-      <section v-for="item in shownCorrections" :key="item.id" class="mb-15px">
-        <p>更正 {{ item.id }} · {{ beijingTime(item.createdAt) }}（北京时间） · 管理员 {{ item.operatorId }}</p>
-        <p v-for="claim in item.originalClaims" :key="claim.path">原句：{{ claim.text }}</p>
-        <p style="white-space: pre-wrap">{{ item.explanation }}</p
-        ><small>原引用：{{ item.citationIds.join('、') || '原句未单列引用' }}</small>
+        </div>
+        <div class="version-controls">
+          <el-select
+            :model-value="version"
+            aria-label="报告版本"
+            :disabled="saving"
+            class="version-picker"
+            @change="selectVersion"
+          >
+            <el-option v-for="item in versions" :key="item" :label="'第 ' + item + ' 版'" :value="item" />
+          </el-select>
+          <el-select
+            v-if="currentDetail && detail"
+            v-model="questionId"
+            aria-label="更正对象"
+            :disabled="saving"
+            class="target-picker"
+            @change="resetSelection"
+          >
+            <el-option label="报告正文" value="" />
+            <el-option
+              v-for="item in detail.questions"
+              :key="item.businessRequestId"
+              :label="'追问：' + item.question"
+              :value="item.businessRequestId"
+            />
+          </el-select>
+        </div>
+      </div>
+
+      <el-alert v-if="receipt" type="success" class="mt-10px" :closable="false" :title="receipt" />
+      <p v-if="detailLoading" role="status" class="loading-status">正在读取第 {{ version }} 版…</p>
+      <el-alert v-if="detailError" class="mt-10px" type="error" :closable="false" :title="detailError">
+        <el-button link type="primary" @click="readVersion">重新读取</el-button>
+      </el-alert>
+
+      <section v-if="currentDetail && detail" class="report-body">
+        <div v-if="selectedQuestion" class="question-callout">
+          <strong>追问：</strong>{{ selectedQuestion.question }}
+        </div>
+        <div v-if="detail.payload.summary" class="summary-card">
+          <div class="summary-label">摘要</div>
+          <p class="summary-text">{{ detail.payload.summary }}</p>
+        </div>
+
+        <el-alert
+          title="选择需要更正的原句。更正单独留存，原模型正文与引用保持不变。"
+          type="info"
+          :closable="false"
+          class="mt-12px"
+        />
+
+        <div class="claims-panel">
+          <el-scrollbar max-height="320px">
+            <el-checkbox-group
+              v-model="paths"
+              aria-label="待更正原句"
+              :disabled="saving"
+              :aria-invalid="validated && !paths.length"
+              :aria-describedby="validated && !paths.length ? 'report-claims-error' : undefined"
+            >
+              <el-checkbox v-for="item in claims" :key="item.path" :value="item.path" class="claim">
+                <span class="claim-tag">{{ item.label }}</span>
+                <span class="claim-text">{{ item.text }}</span>
+              </el-checkbox>
+            </el-checkbox-group>
+          </el-scrollbar>
+        </div>
+        <p v-if="validated && !paths.length" id="report-claims-error" role="alert" class="form-error">
+          请至少选择一句原文。
+        </p>
+
+        <el-form v-hasPermi="['caiyi:ops:update']" label-position="top" class="correction-form">
+          <el-form-item label="更正说明（必填，最多 1000 字）" required>
+            <el-input
+              v-model="explanation"
+              type="textarea"
+              :rows="4"
+              maxlength="1000"
+              show-word-limit
+              :disabled="saving"
+              :aria-invalid="validated && !explanation.trim()"
+              aria-describedby="report-explanation-help"
+              placeholder="说明原句的问题、依据和更正后的理解"
+            />
+            <span id="report-explanation-help" aria-live="polite" class="form-error">
+              {{ validated && !explanation.trim() ? '请填写更正说明。' : '' }}
+            </span>
+          </el-form-item>
+        </el-form>
+
+        <h4 class="section-heading mt-16px">已保存的更正（{{ shownCorrections.length }}）</h4>
+        <p v-if="!shownCorrections.length" class="empty-note">当前对象暂无已保存的更正记录。</p>
+        <section v-for="item in shownCorrections" :key="item.id" class="correction-card">
+          <div class="correction-card-head">
+            <span>更正 <code class="mono">{{ item.id }}</code></span>
+            <span class="sub-meta">
+              {{ beijingTime(item.createdAt) }}（北京时间） · 管理员 {{ item.operatorId }}
+            </span>
+          </div>
+          <div class="correction-claims">
+            <p v-for="claim in item.originalClaims" :key="claim.path" class="orig-claim">
+              原句：{{ claim.text }}
+            </p>
+          </div>
+          <p class="correction-explanation">{{ item.explanation }}</p>
+          <small class="correction-citations">
+            原引用：{{ item.citationIds.join('、') || '原句未单列引用' }}
+          </small>
+        </section>
       </section>
-    </section>
-    <template #footer
-      ><el-button :disabled="saving" @click="visible = false">关闭</el-button
-      ><el-button v-hasPermi="['caiyi:ops:update']" type="primary" :loading="saving" :disabled="!currentDetail" @click="save"
-        >保存更正说明</el-button
-      ></template
-    >
+    </div>
+    <template #footer>
+      <el-button :disabled="saving" @click="visible = false">关闭</el-button>
+      <el-button
+        v-hasPermi="['caiyi:ops:update']"
+        type="primary"
+        :loading="saving"
+        :disabled="!currentDetail"
+        @click="save"
+      >
+        保存更正说明
+      </el-button>
+    </template>
   </Dialog>
 </template>
 
 <style scoped>
-.version-picker { max-width: 200px; }
-.report-body { overflow-wrap: anywhere; }
-.form-error { color: var(--el-color-danger); }
+.report-mgmt {
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.filter-bar :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.filter-bar :deep(.el-form-item__label) {
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+}
+
+.filter-input {
+  width: 220px;
+}
+
+.report-mgmt :deep(.el-table) {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-mgmt :deep(.el-table th.el-table__cell) {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.dialog-body {
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.version-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.version-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+
+.version-meta code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 12px;
+}
+
+.sub-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.version-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.version-picker {
+  width: 140px;
+}
+
+.target-picker {
+  width: 240px;
+}
+
+.loading-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.report-body {
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+}
+
+.question-callout {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--el-text-color-primary);
+}
+
+.summary-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.summary-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 4px;
+}
+
+.summary-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+}
+
+.claims-panel {
+  margin: 10px 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+}
+
 .claim {
   display: flex;
   height: auto;
-  margin: 10px 0;
+  margin: 0;
+  padding: 8px 6px;
   align-items: flex-start;
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
+
+.claim:last-child {
+  border-bottom: none;
+}
+
 .claim :deep(.el-checkbox__label) {
   white-space: normal;
+  line-height: 1.55;
+}
+
+.claim-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.claim-text {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+}
+
+.correction-form {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.correction-form :deep(.el-form-item:last-of-type) {
+  margin-bottom: 0;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.section-heading::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.correction-card {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.correction-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.correction-claims {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--el-bg-color);
+  border-left: 3px solid var(--el-border-color);
+}
+
+.orig-claim {
+  margin: 2px 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
+}
+
+.correction-explanation {
+  margin: 8px 0 6px;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+}
+
+.correction-citations {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.form-error {
+  color: var(--el-color-danger);
+  font-size: 12.5px;
+  margin: 4px 0 0;
+}
+
+.mt-10px {
+  margin-top: 10px;
+}
+
+.mt-12px {
+  margin-top: 12px;
+}
+
+.mt-16px {
+  margin-top: 16px;
+}
+
+.mb-12px {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 768px) {
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .filter-bar :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .filter-bar :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    padding-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .filter-input,
+  .version-picker,
+  .target-picker {
+    width: 100%;
+  }
 }
 </style>

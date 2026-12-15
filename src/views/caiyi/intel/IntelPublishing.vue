@@ -762,23 +762,379 @@ async function withdrawMatch() {
 </template>
 
 <style scoped>
-.publishing { margin-block-end: 24px; }
-.match-option { width: 188px; }
-.proof-lines { white-space: pre-line; overflow-wrap: anywhere; }
-.moves { margin-block-end: 12px; }
-.moves .mt-6px { margin-block-start: 6px; }
-.section-title { margin-block: 0 6px; font-weight: 600; }
-.preview-head { margin-block: 12px; }
-.preview-head p { margin-block: 4px; overflow-wrap: anywhere; }
-.detail { padding: 0 20px 8px; }
-.detail h5 { margin-block: 8px 4px; }
-.detail ul { margin: 0; padding-inline-start: 18px; }
-.observations { margin: 0; padding-inline-start: 18px; }
-.lineups { margin-block: 8px 10px; }
-.lineups h5 { margin-block: 0 4px; }
-.lineup-row { margin-block-end: 4px; overflow-wrap: anywhere; }
-.lineup-row div { margin-block: 2px 0; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 10px; }
-.hint { color: var(--el-text-color-secondary); font-size: 12px; }
-h4 { margin-block: 14px 6px; }
+.publishing {
+  margin-block-end: 24px;
+  color: var(--el-text-color-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.publishing :deep(.el-tabs__header) {
+  margin-bottom: 16px;
+}
+
+.publishing :deep(.el-tabs__item) {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.publishing :deep(.el-tabs__item.is-active) {
+  font-weight: 600;
+}
+
+.publishing :deep(.el-alert) {
+  border-radius: 6px;
+}
+
+.publishing :deep(.el-alert + .el-alert) {
+  margin-top: 8px;
+}
+
+.publishing :deep(.el-form--inline) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.publishing :deep(.el-form--inline .el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.publishing :deep(.el-form--inline .el-form-item__label) {
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+}
+
+.publishing :deep(.el-form--label-top) {
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.publishing :deep(.el-form--label-top .el-form-item:last-of-type) {
+  margin-bottom: 0;
+}
+
+.publishing :deep(.el-form--label-top .el-form-item__label) {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+  padding-bottom: 4px;
+}
+
+.publishing :deep(.el-table) {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  font-variant-numeric: tabular-nums;
+}
+
+.publishing :deep(.el-table th.el-table__cell) {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+.publishing :deep(.el-table .cell) {
+  line-height: 1.5;
+}
+
+.publishing :deep(.el-table__empty-block) {
+  min-height: 52px;
+  height: auto !important;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.publishing :deep(.el-table__empty-text) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  line-height: 1.6;
+  white-space: normal;
+  text-align: center;
+}
+
+.publishing :deep(.el-descriptions) {
+  font-variant-numeric: tabular-nums;
+}
+
+.publishing :deep(.el-descriptions__body) {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.publishing :deep(.el-descriptions__label) {
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+}
+
+.publishing :deep(.el-descriptions__content) {
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
+}
+
+.mb-10px {
+  margin-bottom: 10px;
+}
+
+.mt-6px {
+  margin-top: 6px;
+}
+
+.mt-10px {
+  margin-top: 12px;
+}
+
+.match-option {
+  width: 188px;
+}
+
+.proof-lines {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: 12.5px;
+  color: var(--el-text-color-regular);
+}
+
+.moves {
+  margin-block: 12px 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.moves .mt-6px {
+  margin-block-start: 10px;
+}
+
+.section-title {
+  margin-block: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
+}
+
+.preview-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.preview-head p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+
+.preview-head code {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  color: var(--el-text-color-primary);
+  font-size: 12px;
+}
+
+h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 18px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+
+h4::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.detail {
+  margin: 4px 12px 8px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.detail h5 {
+  margin-block: 12px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+
+.detail h5:first-child {
+  margin-block-start: 0;
+}
+
+.detail ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+
+.detail li + li {
+  margin-top: 4px;
+}
+
+.observations {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+
+.observations li + li {
+  margin-top: 4px;
+}
+
+.lineups {
+  margin-block: 8px 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.lineups h5 {
+  margin-block: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+
+.lineup-row {
+  padding: 8px 10px;
+  margin-block-end: 8px;
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+
+.lineup-row div {
+  margin-block: 3px 0;
+}
+
+.lineup-row div:first-child {
+  margin-block-start: 0;
+}
+
+.lineups .hint {
+  margin: 4px 0 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-block-start: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.hint {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+p.hint {
+  margin-block: 6px 10px;
+}
+
+@media (max-width: 768px) {
+  .publishing :deep(.el-form--inline) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .publishing :deep(.el-form--inline .el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .publishing :deep(.el-form--inline .el-form-item__label) {
+    justify-content: flex-start;
+    padding-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .publishing :deep(.el-form--inline .el-form-item__content) {
+    width: 100%;
+  }
+
+  .publishing :deep(.el-form--inline .el-input),
+  .publishing :deep(.el-form--inline .el-select),
+  .publishing :deep(.el-form--inline .el-date-editor) {
+    width: 100%;
+  }
+
+  .match-option {
+    width: 100%;
+  }
+
+  .moves,
+  .preview-head,
+  .lineups,
+  .publishing :deep(.el-form--label-top) {
+    padding: 10px 12px;
+  }
+
+  .detail {
+    margin: 4px 6px 6px;
+    padding: 10px 12px;
+  }
+
+  .publishing :deep(.el-descriptions__body) {
+    overflow-x: auto;
+  }
+
+  .actions .hint {
+    flex-basis: 100%;
+  }
+}
 </style>

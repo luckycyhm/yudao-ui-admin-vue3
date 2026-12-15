@@ -33,6 +33,17 @@ const eventLabel = (row: IntelApi.ReportNotice) => noticeNames[row.eventKind]
 const canRetry = checkPermi(['caiyi:ops:update'])
 const states: Record<number, string> = { 0: '运行中', 1: '成功', 2: '失败' }
 const jobStates: Record<number, string> = { 0: '初始化', 1: '启用', 2: '暂停' }
+const runStateTagType = (status?: number): 'primary' | 'success' | 'danger' | 'info' => {
+  if (status === 1) return 'success'
+  if (status === 2) return 'danger'
+  if (status === 0) return 'primary'
+  return 'info'
+}
+const jobStateTagType = (status?: number): 'success' | 'warning' | 'info' => {
+  if (status === 1) return 'success'
+  if (status === 2) return 'warning'
+  return 'info'
+}
 const fmt = (value: string | null) =>
   value
     ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
@@ -112,152 +123,372 @@ const openNotice = async (row: IntelApi.ReportNotice) => {
 onMounted(refresh)
 </script>
 <template>
-  <div v-loading="loading">
-    <el-button class="mb-12px" @click="refresh">刷新</el-button>
-    <el-alert v-if="error" :title="error" type="error" :closable="false" />
-    <el-table :data="jobs.jobs" empty-text="未登记报告资料更新任务">
-      <el-table-column label="任务ID" prop="id" width="100" /><el-table-column
-        label="任务"
-        prop="name"
-      />
-      <el-table-column label="状态" width="100"
-        ><template #default="{ row }">{{
-          jobStates[row.status] || row.status
-        }}</template></el-table-column
-      ><el-table-column label="运行计划" prop="cron" />
+  <div v-loading="loading" class="report-notifications">
+    <div class="toolbar">
+      <h4 class="section-heading">定时检查任务</h4>
+      <el-button :loading="loading" @click="refresh">刷新</el-button>
+    </div>
+
+    <el-alert v-if="error" :title="error" type="error" :closable="false" class="mb-12px" />
+
+    <el-table :data="jobs.jobs" size="small" border stripe empty-text="未登记报告资料更新任务">
+      <el-table-column label="任务ID" prop="id" width="100" align="center" />
+      <el-table-column label="任务" prop="name" min-width="200" />
+      <el-table-column label="状态" width="100" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" :type="jobStateTagType(row.status)">
+            {{ jobStates[row.status] || row.status }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="运行计划" prop="cron" min-width="180">
+        <template #default="{ row }">
+          <span class="mono">{{ row.cron }}</span>
+        </template>
+      </el-table-column>
     </el-table>
-    <el-divider content-position="left">实际运行</el-divider>
-    <el-form :inline="true"
-      ><el-form-item label="状态"
-        ><el-select v-model="runQuery.state" clearable style="width: 140px"
-          ><el-option
+
+    <h4 class="section-heading mt-18px">实际运行</h4>
+    <el-form :inline="true" class="filter-bar" @submit.prevent="searchRuns">
+      <el-form-item label="状态">
+        <el-select v-model="runQuery.state" clearable placeholder="全部状态" class="select-state">
+          <el-option
             v-for="(label, state) in states"
             :key="state"
             :label="label"
-            :value="Number(state)" /></el-select></el-form-item
-      ><el-form-item><el-button @click="searchRuns">查询</el-button></el-form-item></el-form
-    >
-    <el-table :data="runs"
-      ><el-table-column label="运行ID" prop="id" width="110" /><el-table-column
-        label="任务ID"
-        prop="jobId"
-        width="100"
-      /><el-table-column label="状态" width="100"
-        ><template #default="{ row }">{{
-          states[row.status] || row.status
-        }}</template></el-table-column
-      ><el-table-column label="实际耗时" width="130"
-        ><template #default="{ row }">{{
+            :value="Number(state)"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" native-type="submit" :loading="loading">查询</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-table :data="runs" size="small" border stripe>
+      <el-table-column label="运行ID" prop="id" width="110" align="center" />
+      <el-table-column label="任务ID" prop="jobId" width="100" align="center" />
+      <el-table-column label="状态" width="96" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" :type="runStateTagType(row.status)">
+            {{ states[row.status] || row.status }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="实际耗时" width="128" align="right">
+        <template #default="{ row }">{{
           row.elapsedMs == null ? '未记录' : `${row.elapsedMs} 毫秒`
-        }}</template></el-table-column
-      ><el-table-column label="开始时间" width="190"
-        ><template #default="{ row }">{{ fmt(row.startedAt) }}</template></el-table-column
-      ><el-table-column label="结果/原错误" prop="result" show-overflow-tooltip /><el-table-column
-        label="操作"
-        width="90"
-        ><template #default="{ row }"
-          ><el-button link type="primary" @click="openRun(row)">详情</el-button></template
-        ></el-table-column
-      ></el-table
-    >
-    <Pagination
-      v-model:page="runQuery.pageNo"
-      v-model:limit="runQuery.pageSize"
-      :total="runTotal"
-      @pagination="refresh"
-    />
-    <el-collapse
-      ><el-collapse-item title="报告订阅与当前检查错误"
-        ><el-table :data="jobs.subscriptions"
-          ><el-table-column label="报告" prop="reportId" /><el-table-column
-            label="会员"
-            prop="ownerId"
-            width="150" /><el-table-column label="订阅" width="100"
-            ><template #default="{ row }">{{
-              row.enabled ? '已订阅' : '已取消'
-            }}</template></el-table-column
-          ><el-table-column label="最近检查" width="190"
-            ><template #default="{ row }">{{ fmt(row.checkedAt) }}</template></el-table-column
-          ><el-table-column
-            label="原错误"
-            prop="error"
-            show-overflow-tooltip /></el-table></el-collapse-item
-    ></el-collapse>
-    <el-divider content-position="left">站内通知</el-divider>
-    <el-form :inline="true" @submit.prevent="searchNotices"
-      ><el-form-item label="会员"><el-input v-model="noticeQuery.ownerId" clearable /></el-form-item
-      ><el-form-item label="报告"
-        ><el-input v-model="noticeQuery.reportId" clearable /></el-form-item
-      ><el-form-item label="事件"
-        ><el-select v-model="noticeQuery.eventKind" style="width: 180px"
-          ><el-option label="全部事件" value="" /><el-option
+        }}</template>
+      </el-table-column>
+      <el-table-column label="开始时间" width="184">
+        <template #default="{ row }">{{ fmt(row.startedAt) }}</template>
+      </el-table-column>
+      <el-table-column label="结果/原错误" prop="result" min-width="200" show-overflow-tooltip />
+      <el-table-column label="操作" width="84" fixed="right" align="center">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="openRun(row)">详情</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="pager-row">
+      <Pagination
+        v-model:page="runQuery.pageNo"
+        v-model:limit="runQuery.pageSize"
+        :total="runTotal"
+        @pagination="refresh"
+      />
+    </div>
+
+    <el-collapse class="mt-14px sub-collapse">
+      <el-collapse-item :title="`报告订阅与当前检查错误（${jobs.subscriptions.length}）`">
+        <el-table :data="jobs.subscriptions" size="small" border stripe>
+          <el-table-column label="报告" prop="reportId" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="mono">{{ row.reportId }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="会员" prop="ownerId" width="145" />
+          <el-table-column label="订阅" width="96" align="center">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
+                {{ row.enabled ? '已订阅' : '已取消' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="最近检查" width="184">
+            <template #default="{ row }">{{ fmt(row.checkedAt) }}</template>
+          </el-table-column>
+          <el-table-column label="原错误" prop="error" min-width="200" show-overflow-tooltip />
+        </el-table>
+      </el-collapse-item>
+    </el-collapse>
+
+    <h4 class="section-heading mt-18px">站内通知</h4>
+    <el-form :inline="true" class="filter-bar" @submit.prevent="searchNotices">
+      <el-form-item label="会员">
+        <el-input v-model="noticeQuery.ownerId" clearable placeholder="输入会员 ID" class="filter-input" />
+      </el-form-item>
+      <el-form-item label="报告">
+        <el-input v-model="noticeQuery.reportId" clearable placeholder="输入报告 ID" class="filter-input" />
+      </el-form-item>
+      <el-form-item label="事件">
+        <el-select v-model="noticeQuery.eventKind" class="select-event">
+          <el-option label="全部事件" value="" />
+          <el-option
             v-for="option in noticeEvents"
             :key="option.value"
             :label="option.label"
-            :value="option.value" /></el-select></el-form-item
-      ><el-form-item><el-button native-type="submit">查询</el-button></el-form-item></el-form
-    >
-    <el-table :data="notices"
-      ><el-table-column
-        label="通知ID"
-        prop="id"
-        min-width="200"
-        show-overflow-tooltip
-      /><el-table-column label="会员" prop="ownerId" width="150" /><el-table-column
-        label="报告版本"
-        prop="reportVersion"
-        width="100"
-      /><el-table-column label="事件" width="130"><template #default="{ row }">{{ eventLabel(row) }}</template></el-table-column>
-      <el-table-column label="变化项" width="100">
+            :value="option.value"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" native-type="submit" :loading="loading">查询</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-table :data="notices" size="small" border stripe>
+      <el-table-column label="通知ID" prop="id" min-width="200" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span class="mono">{{ row.id }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="会员" prop="ownerId" width="145" />
+      <el-table-column label="报告版本" prop="reportVersion" width="96" align="center" />
+      <el-table-column label="事件" width="136">
+        <template #default="{ row }">{{ eventLabel(row) }}</template>
+      </el-table-column>
+      <el-table-column label="变化项" width="96" align="right">
         <template #default="{ row }">{{ row.changes ?? '—' }}</template>
-      </el-table-column><el-table-column
-        label="状态"
-        width="140"
-        ><template #default="{ row }">{{
-          row.readAt ? '已读' : '已入收件箱'
-        }}</template></el-table-column
-      ><el-table-column label="入箱时间" width="190"
-        ><template #default="{ row }">{{ fmt(row.createdAt) }}</template></el-table-column
-      ><el-table-column label="操作" width="90"
-        ><template #default="{ row }"
-          ><el-button link type="primary" @click="openNotice(row)">详情</el-button></template
-        ></el-table-column
-      ></el-table
-    >
-    <Pagination
-      v-model:page="noticeQuery.pageNo"
-      v-model:limit="noticeQuery.pageSize"
-      :total="noticeTotal"
-      @pagination="refresh"
-    />
+      </el-table-column>
+      <el-table-column label="状态" width="120" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" :type="row.readAt ? 'info' : 'primary'">
+            {{ row.readAt ? '已读' : '已入收件箱' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="入箱时间" width="184">
+        <template #default="{ row }">{{ fmt(row.createdAt) }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="84" fixed="right" align="center">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="openNotice(row)">详情</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="pager-row">
+      <Pagination
+        v-model:page="noticeQuery.pageNo"
+        v-model:limit="noticeQuery.pageSize"
+        :total="noticeTotal"
+        @pagination="refresh"
+      />
+    </div>
   </div>
-  <el-dialog v-model="runVisible" title="报告资料检查运行" width="75%" append-to-body>
+
+  <el-dialog v-model="runVisible" title="报告资料检查运行" width="min(880px, 92vw)" append-to-body>
     <pre class="notice-json">{{ pretty(selectedRun) }}</pre>
-    <el-alert v-if="retryError" :title="retryError" type="error" :closable="false" />
-    <div v-if="canRetry && selectedRun?.status === 2"
-      ><el-input v-model="reason" type="textarea" placeholder="重跑原因" /><el-button
-        class="mt-12px"
+    <el-alert v-if="retryError" :title="retryError" type="error" :closable="false" class="mt-12px" />
+    <div v-if="canRetry && selectedRun?.status === 2" class="retry-box">
+      <el-input
+        v-model="reason"
+        type="textarea"
+        :rows="3"
+        placeholder="填写重跑原因（必填）"
+        :disabled="retrying || !!accepted"
+      />
+      <el-button
+        class="mt-10px"
         type="primary"
         :loading="retrying"
         :disabled="!!accepted"
         @click="retry"
-        >按原任务输入重跑</el-button
-      ></div
-    >
+      >
+        按原任务输入重跑
+      </el-button>
+    </div>
     <el-alert v-if="accepted" class="mt-12px" :title="accepted" type="info" :closable="false" />
   </el-dialog>
-  <el-dialog v-model="noticeVisible" title="站内通知详情" width="85%" append-to-body
-    ><el-alert v-if="detailError" :title="detailError" type="error" :closable="false" /><pre
-      class="notice-json"
-      >{{ pretty(notice) }}</pre
-    >
+
+  <el-dialog v-model="noticeVisible" title="站内通知详情" width="min(960px, 92vw)" append-to-body>
+    <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" class="mb-12px" />
+    <pre class="notice-json">{{ pretty(notice) }}</pre>
   </el-dialog>
 </template>
+
 <style scoped>
+.report-notifications {
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.toolbar .section-heading {
+  margin-bottom: 0;
+}
+
+.section-heading::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.filter-bar :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.filter-bar :deep(.el-form-item__label) {
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+}
+
+.select-state {
+  width: 140px;
+}
+
+.select-event {
+  width: 180px;
+}
+
+.filter-input {
+  width: 200px;
+}
+
+.report-notifications :deep(.el-table) {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-notifications :deep(.el-table th.el-table__cell) {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.sub-collapse {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
 .notice-json {
-  max-height: 600px;
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 560px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.retry-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.mt-10px {
+  margin-top: 10px;
+}
+
+.mt-12px {
+  margin-top: 12px;
+}
+
+.mt-14px {
+  margin-top: 14px;
+}
+
+.mt-18px {
+  margin-top: 18px;
+}
+
+.mb-12px {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 768px) {
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .filter-bar :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .filter-bar :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    padding-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .select-state,
+  .select-event,
+  .filter-input {
+    width: 100%;
+  }
 }
 </style>

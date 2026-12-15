@@ -33,47 +33,148 @@ const fee = (row: TransferRow) =>
       : '来源口径待确认'
 </script>
 <template>
-  <el-table :data="rows" row-key="id" size="small" max-height="520">
-    <el-table-column type="expand">
-      <template #default="{ row }">
-        <pre class="source-json">{{ JSON.stringify(row, null, 2) }}</pre>
-      </template>
-    </el-table-column>
-    <el-table-column label="序号" width="65">
-      <template #default="{ row }">{{ row.sourceRowIndex + 1 }}</template>
-    </el-table-column>
-    <el-table-column prop="playerName" label="球员" min-width="120" />
-    <el-table-column prop="season" label="转会窗口" min-width="125" />
-    <el-table-column prop="directionLabel" label="方向" width="65" />
-    <el-table-column prop="counterpartTeamName" label="对方球队" min-width="125" />
-    <el-table-column label="来源日期" width="115">
-      <template #default="{ row }">{{
-        row.transferDate || row.transferTimeText || '未提供'
-      }}</template>
-    </el-table-column>
-    <el-table-column prop="feeText" label="来源费用说明" min-width="130" />
-    <el-table-column label="金额" min-width="140">
-      <template #default="{ row }">{{ fee(row) }}</template>
-    </el-table-column>
-  </el-table>
-  <el-pagination
-    v-model:current-page="page"
-    :page-size="size"
-    :total="snapshot.payload.rows.length"
-    layout="total, prev, pager, next, jumper"
-    class="mt-12px"
-  />
-  <details class="mt-12px">
-    <summary>版本信息</summary>
-    <pre class="source-json">{{ metadata }}</pre>
-  </details>
+  <div class="transfer-panel">
+    <div class="transfer-head">
+      <strong class="transfer-title">来源转会明细</strong>
+      <span class="transfer-count">共 {{ snapshot.payload.rows.length }} 条</span>
+    </div>
+    <el-table :data="rows" row-key="id" size="small" border stripe max-height="520">
+      <el-table-column type="expand">
+        <template #default="{ row }">
+          <div class="transfer-expand">
+            <pre class="source-json">{{ JSON.stringify(row, null, 2) }}</pre>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="序号" width="65" align="right">
+        <template #default="{ row }">
+          <span class="tabular">{{ row.sourceRowIndex + 1 }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="playerName" label="球员" min-width="120" />
+      <el-table-column prop="season" label="转会窗口" min-width="125" />
+      <el-table-column label="方向" width="76">
+        <template #default="{ row }">
+          <el-tag size="small" effect="plain">{{ row.directionLabel }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="counterpartTeamName" label="对方球队" min-width="125" />
+      <el-table-column label="来源日期" width="115">
+        <template #default="{ row }">
+          <span class="tabular">{{ row.transferDate || row.transferTimeText || '未提供' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="feeText" label="来源费用说明" min-width="130" />
+      <el-table-column label="金额" min-width="140" align="right">
+        <template #default="{ row }">
+          <span class="tabular">{{ fee(row) }}</span>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div class="transfer-pager">
+      <el-pagination
+        v-model:current-page="page"
+        :page-size="size"
+        :total="snapshot.payload.rows.length"
+        layout="total, prev, pager, next, jumper"
+        size="small"
+      />
+    </div>
+    <details class="transfer-fold">
+      <summary class="transfer-fold-summary">版本信息</summary>
+      <div class="transfer-fold-body">
+        <pre class="source-json">{{ metadata }}</pre>
+      </div>
+    </details>
+  </div>
 </template>
 <style scoped>
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.transfer-panel {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.transfer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.transfer-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.transfer-count {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-regular);
+}
+.transfer-expand {
+  padding: 8px 12px;
+}
+.transfer-pager {
+  display: flex;
+  justify-content: flex-end;
+}
+.transfer-fold {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 5px;
+  background: var(--el-bg-color);
+  overflow: hidden;
+}
+.transfer-fold-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  background: var(--el-fill-color-lighter);
+  list-style: none;
+}
+.transfer-fold-summary::-webkit-details-marker {
+  display: none;
+}
+.transfer-fold-summary::before {
+  content: '▸';
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  transition: transform 0.15s ease;
+}
+.transfer-fold[open] > .transfer-fold-summary::before {
+  transform: rotate(90deg);
+}
+.transfer-fold-summary:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
+}
+.transfer-fold-body {
+  padding: 10px 12px;
+}
 .source-json {
+  margin: 0;
   max-height: 320px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  padding: 12px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
 }
 </style>

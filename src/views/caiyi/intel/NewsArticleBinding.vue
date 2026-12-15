@@ -85,78 +85,171 @@ function submit() {
 </script>
 
 <template>
-  <el-form inline label-width="auto" class="mt-10px" :disabled="disabled" @submit.prevent="submit">
-    <el-form-item label="新闻地址">
-      <el-input
-        v-model="url"
-        placeholder="新华网、信网或维拉官网报道"
-        class="!w-320px"
-        @input="resetPlayer"
-      />
-    </el-form-item>
-    <el-form-item label="阵容版本">
-      <LineupPicker
-        purpose="news"
-        :fixture-id="fixtureId"
-        :lineups="lineups"
-        :disabled="disabled"
-        @players="selectLineup"
-      />
-    </el-form-item>
-    <el-form-item label="关联球员">
-      <el-select
-        v-model="sourcePlayerId"
-        class="!w-240px"
-        filterable
-        :disabled="!players.length"
-        :placeholder="lineup && !players.length ? '该版本没有已关联球员' : '按姓名或来源编号选择'"
-        @change="resetPlayer"
-      >
-        <el-option
-          v-for="player in players"
-          :key="player.sourcePlayerId"
-          :value="player.sourcePlayerId"
-          :label="`${player.sourceName} · ${player.sourcePlayerId}`"
+  <section class="news-binding" aria-label="球员新闻报道关联">
+    <p class="binding-title">球员新闻报道关联（先选本场阵容版本与已关联球员，再提交公开 HTTPS 报道）</p>
+    <el-form
+      inline
+      label-width="auto"
+      class="binding-form"
+      :disabled="disabled"
+      @submit.prevent="submit"
+    >
+      <el-form-item label="新闻地址">
+        <el-input
+          v-model="url"
+          placeholder="新华网、信网或维拉官网报道"
+          class="field-wide"
+          @input="resetPlayer"
         />
-      </el-select>
-    </el-form-item>
-    <el-form-item label="报道中的姓名">
-      <el-input
-        v-model="alias"
-        :disabled="!selected"
-        maxlength="120"
-        placeholder="与报道原文一致"
-      />
-    </el-form-item>
-    <el-form-item v-if="reprint" label="新华网原文">
-      <el-select
-        v-model="originalRevision"
-        class="!w-320px"
-        filterable
-        :disabled="!selected"
-        placeholder="本场同一球员的原文版本"
-        no-data-text="请先关联本场原文"
-      >
-        <el-option
-          v-for="item in originals"
-          :key="item.revision"
-          :value="item.revision"
-          :label="`${item.sourceTitle} · 第 ${item.revision} 版`"
+      </el-form-item>
+      <el-form-item label="阵容版本">
+        <LineupPicker
+          purpose="news"
+          :fixture-id="fixtureId"
+          :lineups="lineups"
+          :disabled="disabled"
+          @players="selectLineup"
         />
-      </el-select>
-    </el-form-item>
-    <el-form-item label="关联依据">
-      <el-input
-        v-model="reason"
-        :disabled="!selected"
-        maxlength="500"
-        placeholder="报道与本场球员的对应依据"
-      />
-    </el-form-item>
-    <el-form-item>
-      <el-button native-type="submit" :disabled="!selected || !lineups.length"
-        >取得并关联新闻</el-button
-      >
-    </el-form-item>
-  </el-form>
+      </el-form-item>
+      <el-form-item label="关联球员">
+        <el-select
+          v-model="sourcePlayerId"
+          class="field-medium"
+          filterable
+          :disabled="!players.length"
+          :placeholder="lineup && !players.length ? '该版本没有已关联球员' : '按姓名或来源编号选择'"
+          @change="resetPlayer"
+        >
+          <el-option
+            v-for="player in players"
+            :key="player.sourcePlayerId"
+            :value="player.sourcePlayerId"
+            :label="`${player.sourceName} · ${player.sourcePlayerId}`"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="报道中的姓名">
+        <el-input
+          v-model="alias"
+          class="field-short"
+          :disabled="!selected"
+          maxlength="120"
+          placeholder="与报道原文一致"
+        />
+      </el-form-item>
+      <el-form-item v-if="reprint" label="新华网原文">
+        <el-select
+          v-model="originalRevision"
+          class="field-wide"
+          filterable
+          :disabled="!selected"
+          placeholder="本场同一球员的原文版本"
+          no-data-text="请先关联本场原文"
+        >
+          <el-option
+            v-for="item in originals"
+            :key="item.revision"
+            :value="item.revision"
+            :label="`${item.sourceTitle} · 第 ${item.revision} 版`"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="关联依据">
+        <el-input
+          v-model="reason"
+          class="field-medium"
+          :disabled="!selected"
+          maxlength="500"
+          placeholder="报道与本场球员的对应依据"
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" plain native-type="submit" :disabled="!selected || !lineups.length">
+          取得并关联新闻
+        </el-button>
+      </el-form-item>
+    </el-form>
+  </section>
 </template>
+
+<style scoped>
+.news-binding {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-light);
+}
+
+.binding-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
+}
+
+.binding-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+}
+
+.binding-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.binding-form :deep(.el-form-item__label) {
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+}
+
+.field-wide {
+  width: 300px;
+  max-width: 100%;
+}
+
+.field-medium {
+  width: 230px;
+  max-width: 100%;
+}
+
+.field-short {
+  width: 180px;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .news-binding {
+    padding: 10px 12px;
+  }
+
+  .binding-form {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .binding-form :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .binding-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    padding-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .binding-form :deep(.el-form-item__content),
+  .field-wide,
+  .field-medium,
+  .field-short {
+    width: 100%;
+  }
+}
+</style>
