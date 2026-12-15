@@ -29,7 +29,7 @@ import { beijingTime } from '../beijingTime'
 import ResearchClueReview from './ResearchClueReview.vue'
 
 const PATH_LABELS: Record<string, string> = {
-  PLATFORM_PUBLICATION: '公开报告发布',
+  PLATFORM_PUBLICATION: '平台出版',
   PERSONAL_RESEARCH: '个人研究回答',
   RETRIEVAL: '数据检索'
 }
@@ -154,17 +154,16 @@ const statusTags = (row: StatusSource) => {
 }
 
 const answerCostText = (row: AnswerCostRow) => {
-  if (!row.coveredDeliveredAnswers) return '无增量'
-  if (row.costPerDeliveredAnswer != null) return fmtMoney(row.costPerDeliveredAnswer)
-  if (row.unknownCount > 0 || row.reservedCount > 0) return '未核'
-  return '—'
+  if (!row.coveredDeliveredAnswers) return '无关联回答'
+  if (row.unknownCount > 0 || row.reservedCount > 0) return '未结清'
+  if (!row.settledCount) return '暂无结算'
+  return fmtMoney(row.costPerDeliveredAnswer)
 }
 const readCostText = (row: ReadCostRow, reads: number) => {
-  if (!reads) return '无分母'
-  if (row.noIncrement && !row.settledCount) return '无增量'
-  if (row.costPerThousandReads != null) return fmtMoney(row.costPerThousandReads)
-  if (row.unknownCount > 0 || row.reservedCount > 0) return '未核'
-  return '—'
+  if (!reads) return '无有效阅读'
+  if (row.unknownCount > 0 || row.reservedCount > 0) return '未结清'
+  if (!row.settledCount) return '暂无结算'
+  return fmtMoney(row.costPerThousandReads)
 }
 const activityTokens = (value: number | null) =>
   value == null ? '未回报' : value.toLocaleString('zh-CN')
@@ -1132,26 +1131,34 @@ onMounted(() => {
             <h5>个人研究回答 · 每次成功交付成本</h5>
             <dl class="metric-grid compact">
               <div>
-                <dt>成功交付回答</dt>
+                <dt>已交付回答</dt>
                 <dd>{{ fmtCount(summary.personalAnswerCost.denominator.deliveredAnswers) }}</dd>
-                <span>答案与引用均非空的已完成个人回答</span>
+                <span>答案与引用均非空，同一请求只计一次</span>
               </div>
               <div>
-                <dt>复用交付回答</dt>
+                <dt>其中复用已有回答</dt>
                 <dd>{{ fmtCount(summary.personalAnswerCost.denominator.reusedDeliveredAnswers) }}</dd>
-                <span>复用已有响应，不重复计费</span>
+                <span>复用原响应不重复计费</span>
               </div>
               <div>
-                <dt>已关联费用回答</dt>
+                <dt>有未释放的费用记录</dt>
                 <dd>{{ fmtCount(summary.personalAnswerCost.denominator.ledgerLinkedAnswers) }}</dd>
-                <span>可覆盖到新费用台账的执行</span>
+                <span>按币种结清后计算平均成本</span>
               </div>
               <div>
-                <dt>未覆盖回答</dt>
+                <dt>仅有已释放预留</dt>
+                <dd>{{ fmtCount(summary.personalAnswerCost.denominator.releasedOnlyAnswers) }}</dd>
+                <span>保留原执行记录，不计入均价</span>
+              </div>
+              <div>
+                <dt>未关联费用台账</dt>
                 <dd>{{ fmtCount(summary.personalAnswerCost.denominator.uncoveredDeliveredAnswers) }}</dd>
-                <span>未关联新费用台账，不按零成本计</span>
+                <span>成本未知，不按零元计入均价</span>
               </div>
             </dl>
+            <p class="cost-note">
+              按回答交付日期筛选。每个请求汇总历次执行的费用，包括查询区间开始前的执行。
+            </p>
             <el-table
               v-if="summary.personalAnswerCost.currencies.length"
               :data="summary.personalAnswerCost.currencies"
@@ -1162,8 +1169,11 @@ onMounted(() => {
               <el-table-column label="币种" min-width="76">
                 <template #default="{ row }">{{ row.currency || '未记录' }}</template>
               </el-table-column>
-              <el-table-column label="覆盖交付回答" min-width="112" align="right">
+              <el-table-column label="关联回答数" min-width="100" align="right">
                 <template #default="{ row }">{{ fmtCount(row.coveredDeliveredAnswers) }}</template>
+              </el-table-column>
+              <el-table-column label="执行次数" min-width="90" align="right">
+                <template #default="{ row }">{{ fmtCount(row.executionCount) }}</template>
               </el-table-column>
               <el-table-column label="预留" min-width="110" align="right">
                 <template #default="{ row }">
@@ -1199,7 +1209,7 @@ onMounted(() => {
                 </template>
               </el-table-column>
             </el-table>
-            <p v-else class="cost-empty">暂无个人信息回答费用分母或无增量记录。</p>
+            <p v-else class="cost-empty">暂无可用于计算个人回答平均成本的费用记录。</p>
             <ul v-if="summary.personalAnswerCost.gaps.length" class="gap-list">
               <li v-for="(gap, index) in summary.personalAnswerCost.gaps" :key="index">
                 {{ cleanGap(gap) }}
@@ -1208,29 +1218,35 @@ onMounted(() => {
           </div>
 
           <div class="denominator-block">
-            <h5>公开报告 · 每千次阅读成本</h5>
+            <h5>平台出版 · 每千次有效阅读成本</h5>
             <dl class="metric-grid compact">
               <div>
-                <dt>公开报告阅读</dt>
+                <dt>平台有效阅读</dt>
                 <dd>{{ fmtCount(summary.perThousandReads.reportReads) }}</dd>
-                <span>统计区间内的阅读事件数</span>
+                <span>单场报告与每日情报合计</span>
               </div>
               <div>
-                <dt>阅读会话</dt>
+                <dt>单场报告阅读</dt>
+                <dd>{{ fmtCount(summary.perThousandReads.matchReads) }}</dd>
+                <span>含赛后复盘</span>
+              </div>
+              <div>
+                <dt>每日情报阅读</dt>
+                <dd>{{ fmtCount(summary.perThousandReads.editionReads) }}</dd>
+                <span>仅统计有可见入选场次的已刊期次</span>
+              </div>
+              <div>
+                <dt>平台阅读会话</dt>
                 <dd>{{ fmtCount(summary.perThousandReads.readSessions) }}</dd>
-                <span>按会话去重</span>
+                <span>按北京时间每天去重后相加</span>
               </div>
               <div>
-                <dt>状态</dt>
-                <dd>
-                  <el-tag :type="summary.perThousandReads.noIncrement ? 'info' : 'success'" size="small">
-                    {{ summary.perThousandReads.noIncrement ? '无增量' : '已有统计口径' }}
-                  </el-tag>
-                </dd>
-                <span>仅公开报告页阅读，会员私有阅读不计入</span>
+                <dt>分享页阅读</dt>
+                <dd>{{ fmtCount(summary.perThousandReads.sharedReportReads) }}</dd>
+                <span>单独统计，不计入平台有效阅读</span>
               </div>
             </dl>
-            <p class="cost-note">阅读记录覆盖公开报告页，不等同全部阅读量。</p>
+            <p class="cost-note">{{ cleanGap(summary.perThousandReads.coverageNote) }}</p>
             <el-table
               v-if="summary.perThousandReads.currencies.length"
               :data="summary.perThousandReads.currencies"
@@ -1256,7 +1272,7 @@ onMounted(() => {
                   {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
                 </template>
               </el-table-column>
-              <el-table-column label="每千次阅读成本" min-width="135" align="right">
+              <el-table-column label="每千次有效阅读成本" min-width="155" align="right">
                 <template #default="{ row }">
                   <span class="cell-amount">{{ readCostText(row, summary.perThousandReads.reportReads) }}</span>
                 </template>
@@ -1275,7 +1291,7 @@ onMounted(() => {
                 </template>
               </el-table-column>
             </el-table>
-            <p v-else class="cost-empty">暂无公开报告费用记录（无增量）。</p>
+            <p v-else class="cost-empty">暂无平台出版费用记录，无法计算每千次有效阅读成本。</p>
             <ul v-if="summary.perThousandReads.gaps.length" class="gap-list">
               <li v-for="(gap, index) in summary.perThousandReads.gaps" :key="index">
                 {{ cleanGap(gap) }}
@@ -2037,7 +2053,7 @@ onMounted(() => {
           <ul class="note-list">
             <li>日、月与个人回答交付时间均按北京时间统计；统计区间为闭区间，最多 366 天。</li>
             <li>待核金额表示结果不明时保留的原预留占用，不代表已确认成本；已释放记录不计入成本。</li>
-            <li>账单价差按账单金额减已结算金额单列；每次成本与每千阅读成本仅按已结算金额计算。</li>
+            <li>账单价差为账单金额减去已结算金额。个人回答和平台阅读按币种计算均价，有待核或预留费用时暂不显示均价。</li>
             <li>复用响应不重复计费；模型调用技术指标与费用台账分开统计，费用仅按研究费用台账查看，未决不按零计。</li>
           </ul>
         </section>

@@ -163,6 +163,7 @@ export interface ResearchCostSummary {
       deliveredAnswers: number
       reusedDeliveredAnswers: number
       ledgerLinkedAnswers: number
+      releasedOnlyAnswers: number
       uncoveredDeliveredAnswers: number
       source: string
       basis: string
@@ -174,6 +175,9 @@ export interface ResearchCostSummary {
     path: string
     source: string
     reportReads: number
+    matchReads: number
+    editionReads: number
+    sharedReportReads: number
     readSessions: number
     coverageNote: string
     noIncrement: boolean
