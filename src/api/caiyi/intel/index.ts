@@ -121,6 +121,7 @@ export interface SaleItem extends SaleKey {
   drawCoverage: Array<{ market: string; draw: string; prize: string; revision: string | null
     historyCount: number; historyRevision: number | null; historyState: string }>
   saleState: 'ON_SALE' | 'UNCONFIRMED'
+  sellStatus: string | null
   fixtureId: string | null
   bindingRevision: number | null
   bindingState: string
@@ -134,12 +135,84 @@ export interface SaleItem extends SaleKey {
   assessments: SaleAssessment[]
   requirements: SaleRequirement[]
 }
+export interface SaleAuditObservation {
+  observationId: string
+  observedAt: string
+  snapshotId: number
+  count: number
+  onSale: number
+  archiveOnly: boolean
+}
+export interface SaleAuditMatch {
+  saleId: string
+  number: string
+  home: string
+  away: string
+  firstSeen: string
+  lastSeen: string
+  firstOnSale: string | null
+  lastOnSale: string | null
+}
+export interface SaleAuditHistory {
+  saleId: string
+  number: string
+  home: string
+  away: string
+  matchDate: string
+  comparison: 'MATCHED' | 'ONLY_RESULT' | 'CONFLICT' | 'DATE_CANDIDATE'
+  snapshotId: number
+  observedAt: string
+}
+export interface SaleOnSaleCheck {
+  state: 'ALIGNED' | 'DIFFERENT' | 'NO_OPEN_ROWS' | 'INCOMPLETE'
+  observedAt: string
+  sourceUpdatedAt: string
+  scheduleCount: number
+  calculatorCount: number
+  matched: number
+  scheduleOnly: string[]
+  calculatorOnly: string[]
+  conflicts: string[]
+  unverified: string[]
+}
+export interface SaleReconciliation {
+  matched: string[]
+  onlySchedule: string[]
+  onlyResults: string[]
+  conflicts: string[]
+  unverified: string[]
+}
+export interface SaleAudit {
+  state: 'VERIFIED_SNAPSHOT' | 'INCOMPLETE_EVIDENCE' | 'NO_OBSERVATION'
+  sourceUpdatedAt: string | null
+  totalCount: number | null
+  receivedCount: number | null
+  dateCount: number | null
+  observationCount: number
+  versionCount: number
+  everSeen: number
+  everOnSale: number
+  previousObservationId: string | null
+  added: string[]
+  removed: string[]
+  changed: string[]
+  latestScheduleAt: string | null
+  inLatestSchedule: boolean
+  reconciliation: SaleReconciliation
+  onSaleCheck: SaleOnSaleCheck | null
+  observations: SaleAuditObservation[]
+  matches: SaleAuditMatch[]
+  history: SaleAuditHistory[]
+}
 export interface SaleCoverage {
   businessDate: string
   state: 'OBSERVED' | 'NO_OBSERVATION' | 'OBSERVED_EMPTY'
   paused: boolean
+  archiveOnly: boolean
   observationId?: string
   observedAt?: string
+  publishedAt?: string | null
+  parserVersion?: string | null
   snapshotId?: number
   groupCount?: number | null
   observedCount?: number
@@ -149,6 +222,7 @@ export interface SaleCoverage {
   scope: string
   denominator: number | null
   review?: { evidenceRef: string; verdict: string; total: number; comparedAt: string }
+  audit: SaleAudit
   list: SaleItem[]
 }
 export const getSaleCoverage = (businessDate: string, observationId?: string): Promise<SaleCoverage> =>
