@@ -49,14 +49,35 @@ const validReviewDomain = (value?: string | null) => {
   )
 }
 const validReviewDigest = (value?: string | null) => /^[0-9a-f]{64}$/i.test(value?.trim() || '')
+const validReviewTime = (value?: string | null) => {
+  if (!value?.trim()) return null
+  const time = Date.parse(value)
+  return Number.isNaN(time) ? null : time
+}
 function reviewClueBlockedReason(row?: ResearchReview | null) {
   if (!row) return '请选择要核实的待核线索。'
   if (row.status !== 'PENDING') return '该线索已有核实结论，不能重复提交或改判。'
-  if (!validReviewDomain(row.originalDomain)) return '来源域缺失或无效，暂不能提交核实。'
+  if (!validReviewDomain(row.originalDomain)) return '定位域缺失或无效，暂不能提交核实。'
   if (!validReviewDigest(row.locatorDigest)) return '定位摘要缺失或无效，暂不能提交核实。'
-  if (!row.sourceGroup?.trim() || !row.publishedAt || !row.availableAt)
-    return '来源组、发布时间或采集时间不完整，暂不能提交核实。'
+  if (!row.frozenAt || !row.cutoffAt || !row.publishedAt || !row.availableAt)
+    return '研究开始、实际可核截止、发布时间或采集时间不完整，暂不能提交核实。'
+  const frozenAt = validReviewTime(row.frozenAt)
+  const cutoffAt = validReviewTime(row.cutoffAt)
+  const publishedAt = validReviewTime(row.publishedAt)
+  const availableAt = validReviewTime(row.availableAt)
+  if (frozenAt == null || cutoffAt == null || publishedAt == null || availableAt == null)
+    return '线索时间格式无效，暂不能提交核实。'
+  if (frozenAt > cutoffAt) return '研究开始晚于实际可核截止，暂不能提交核实。'
+  if (publishedAt > availableAt) return '发布时间晚于采集时间，暂不能提交核实。'
+  if (availableAt > cutoffAt) return '采集时间晚于实际可核截止，暂不能提交核实。'
   return ''
+}
+const reviewSourceGroupText = (row?: ResearchReview | null) => {
+  if (!row) return '未记录'
+  if (row.sourceGroup) return row.sourceGroup
+  if (row.status === 'PENDING') return '待核（采纳后显示）'
+  if (row.status === 'ADOPTED') return '未记录'
+  return '未采纳'
 }
 
 const canReadReviews = checkPermi(['caiyi:ops:query'])
@@ -250,10 +271,10 @@ defineExpose({ refreshIfLoaded })
       <div>
         <h4>待核单页线索与运营核实</h4>
         <p class="cost-note">
-          按需加载已有单页线索的预留及事后核实状态，待核在前；仅展示来源域、定位摘要、来源组、时间与核实结论等安全元数据，不展示网页标题、正文或外部链接，不提供引流入口。
+          按需加载已有单页线索的预留及事后核实状态，待核在前；仅展示定位域、定位摘要、研究开始与实际可核截止、发布与采集时间及核实结论等安全元数据，不展示网页标题、正文或外部链接，不提供引流入口。定位域来自线索主机，仅用于定位线索，不代表原发布方。
         </p>
         <p class="cost-note">
-          仅“待核”且来源域、定位摘要、来源组、发布时间与采集时间完整的线索可提交；核实原因必填 1~400 字；采纳仅可填写已在授权公告表独立核实的真实公告编号，不得填写网址、标题或正文；误报与不采纳不得带公告编号；已核实结论保留原记录，不能改判。
+          仅“待核”且定位域、定位摘要、研究开始、实际可核截止、发布时间与采集时间完整且时序有效的线索可提交：研究开始不晚于可核截止，发布不晚于采集且均不晚于可核截止，不要求发布时间晚于研究开始。来源组未经采纳时为空属正常，仅采纳后由已核公告给出。核实原因必填 1~400 字；采纳仅可填写已在授权公告表中独立核实的真实公告编号，不得填写网址、标题或正文；误报与不采纳不得带公告编号；已核实结论保留原记录，不能改判。
         </p>
       </div>
       <el-button
@@ -289,13 +310,16 @@ defineExpose({ refreshIfLoaded })
             <span class="mono">{{ row.subjectKey }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="截止时间" min-width="160">
+        <el-table-column label="研究开始" min-width="160">
+          <template #default="{ row }">{{ beijingTime(row.frozenAt) }}</template>
+        </el-table-column>
+        <el-table-column label="实际可核截止" min-width="160">
           <template #default="{ row }">{{ beijingTime(row.cutoffAt) }}</template>
         </el-table-column>
-        <el-table-column label="来源域 / 来源组" min-width="160">
+        <el-table-column label="定位域 / 来源组" min-width="160">
           <template #default="{ row }">
             {{ row.originalDomain || '未记录' }}
-            <span class="cell-sub">来源组：{{ row.sourceGroup || '未记录' }}</span>
+            <span class="cell-sub">来源组：{{ reviewSourceGroupText(row) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="定位摘要" min-width="170">
@@ -364,7 +388,7 @@ defineExpose({ refreshIfLoaded })
       >
         <h5>运营核实</h5>
         <p class="cost-note">
-          仅已有研究结果登记的待核线索可提交；服务端会核验授权公告未撤销且与线索的主体、问题、来源域、来源组、定位摘要及时间一致，并通过现有计划核验。
+          仅已有研究结果登记的待核线索可提交；来源组仅采纳后由已核公告给出。服务端会核验授权公告未撤销且与线索的主体、问题、定位域、定位摘要及时间一致，并通过现有计划核验。
         </p>
         <dl class="detail-grid" aria-label="已选待核线索">
           <div>
@@ -383,7 +407,7 @@ defineExpose({ refreshIfLoaded })
             <dd class="mono">{{ selectedReviewClue.subjectKey }}</dd>
           </div>
           <div>
-            <dt>来源域</dt>
+            <dt>定位域</dt>
             <dd>{{ selectedReviewClue.originalDomain || '未记录' }}</dd>
           </div>
           <div>
@@ -391,8 +415,8 @@ defineExpose({ refreshIfLoaded })
             <dd class="mono digest">{{ selectedReviewClue.locatorDigest || '未记录' }}</dd>
           </div>
           <div>
-            <dt>来源组</dt>
-            <dd>{{ selectedReviewClue.sourceGroup || '未记录' }}</dd>
+            <dt>来源组（仅采纳后）</dt>
+            <dd>{{ reviewSourceGroupText(selectedReviewClue) }}</dd>
           </div>
           <div>
             <dt>发布时间 / 采集时间</dt>
@@ -402,7 +426,11 @@ defineExpose({ refreshIfLoaded })
             </dd>
           </div>
           <div>
-            <dt>截止时间</dt>
+            <dt>研究开始</dt>
+            <dd>{{ beijingTime(selectedReviewClue.frozenAt) }}</dd>
+          </div>
+          <div>
+            <dt>实际可核截止</dt>
             <dd>{{ beijingTime(selectedReviewClue.cutoffAt) }}</dd>
           </div>
         </dl>
@@ -485,7 +513,9 @@ defineExpose({ refreshIfLoaded })
     @closed="onReviewConfirmClosed"
   >
     <template v-if="reviewConfirmPayload">
-      <p class="confirm-warn">请再次核对执行号、核实决定、公告编号与原因。</p>
+      <p class="confirm-warn">
+        请再次核对执行号、核实决定、公告编号与原因。仅待核且元数据完整、时序有效的线索可提交；定位域不代表原发布方，来源组仅在采纳后由已核公告给出。
+      </p>
       <dl class="confirm-grid">
         <div>
           <dt>执行号</dt>
@@ -505,15 +535,29 @@ defineExpose({ refreshIfLoaded })
         </div>
         <template v-if="reviewConfirmClue">
           <div>
-            <dt>来源域 / 来源组</dt>
+            <dt>定位域 / 来源组</dt>
             <dd>
               {{ reviewConfirmClue.originalDomain || '未记录' }} /
-              {{ reviewConfirmClue.sourceGroup || '未记录' }}
+              {{ reviewSourceGroupText(reviewConfirmClue) }}
             </dd>
           </div>
           <div>
             <dt>定位摘要</dt>
             <dd class="mono digest">{{ reviewConfirmClue.locatorDigest || '未记录' }}</dd>
+          </div>
+          <div>
+            <dt>研究开始 / 实际可核截止</dt>
+            <dd>
+              {{ beijingTime(reviewConfirmClue.frozenAt) }} /
+              {{ beijingTime(reviewConfirmClue.cutoffAt) }}
+            </dd>
+          </div>
+          <div>
+            <dt>发布 / 采集时间</dt>
+            <dd>
+              {{ beijingTime(reviewConfirmClue.publishedAt) }} /
+              {{ beijingTime(reviewConfirmClue.availableAt) }}
+            </dd>
           </div>
         </template>
       </dl>

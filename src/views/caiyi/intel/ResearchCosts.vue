@@ -16,6 +16,7 @@ import {
   type ResearchCostReconciliationState,
   type ResearchCostState,
   type ResearchCostSummary,
+  type ResearchAdoptionReason,
   type ResearchOutcome,
   type ResearchOutcomeSummary,
   type ResearchQuestion,
@@ -120,7 +121,9 @@ const fmtCount = (value?: number | null) =>
   value == null ? '—' : value.toLocaleString('zh-CN')
 const toNumber = (value: CostNumber) => {
   if (value == null) return null
-  const parsed = typeof value === 'number' ? value : Number(value)
+  const raw = typeof value === 'string' ? value.trim() : value
+  if (raw === '') return null
+  const parsed = typeof raw === 'number' ? raw : Number(raw)
   return Number.isFinite(parsed) ? parsed : null
 }
 const fmtMoney = (value: CostNumber) => {
@@ -476,11 +479,8 @@ const VERIFICATION_OUTCOME_LABELS: Record<string, string> = {
   INSUFFICIENT: '证据不足',
   REJECTED: '核验被拒'
 }
-const ADOPTION_REASON_LABELS: Record<string, string> = {
-  NEW_VERIFIED_FACT: '新增已核事实',
-  CONFIRMS_IN_SITE: '印证站内结论',
-  RESOLVES_CONFLICT: '解决冲突',
-  OFFICIAL_ANNOUNCEMENT: '登记官方公告',
+const ADOPTION_REASON_LABELS: Record<ResearchAdoptionReason, string> = {
+  OFFICIAL_ANNOUNCEMENT: '已采纳（官方公告）',
   NOT_ADOPTED: '未采纳'
 }
 const LINEUP_STATE_LABELS: Record<string, string> = {
@@ -497,8 +497,8 @@ const planOutcomeLabel = (value?: string | null) =>
   value ? PLAN_OUTCOME_LABELS[value] || '未登记' : '未登记'
 const verificationOutcomeLabel = (value?: string | null) =>
   value ? VERIFICATION_OUTCOME_LABELS[value] || '未登记' : '未登记'
-const adoptionReasonLabel = (value?: string | null) =>
-  value ? ADOPTION_REASON_LABELS[value] || '未登记' : '未登记'
+const adoptionReasonLabel = (value?: ResearchAdoptionReason | null) =>
+  value ? ADOPTION_REASON_LABELS[value] || '未登记' : '尚未核实'
 const lineupStateLabel = (value?: string | null) =>
   value ? LINEUP_STATE_LABELS[value] || '未登记' : '未登记'
 
@@ -520,6 +520,16 @@ const researchStateTag = (result: ResearchRunResult): { label: string; type: Tag
   if (effective === 'DUPLICATE_NO_RESEND') return { label: '重复请求：未重发', type: 'info' }
   return { label: '未确认状态', type: 'info' }
 }
+const outcomeAddedState = (outcome: ResearchOutcome): { label: string; type: TagType } => {
+  if (!outcome.adoptionReason) return { label: '待核：尚未核实', type: 'warning' }
+  if (outcome.adoptionReason === 'NOT_ADOPTED')
+    return { label: '未采纳，不计新增', type: 'info' }
+  return outcome.addedFacts > 0
+    ? { label: '有效新增', type: 'success' }
+    : { label: '已采纳，无新增', type: 'info' }
+}
+const outcomeAddedText = (outcome: ResearchOutcome) =>
+  outcome.adoptionReason ? fmtCount(outcome.addedFacts) : '待核'
 const researchResultTags = (result: ResearchRunResult) => {
   const tags: Array<{ label: string; type: TagType }> = []
   if (result.state === 'DUPLICATE_NO_RESEND' && result.dispatchState)
@@ -527,11 +537,7 @@ const researchResultTags = (result: ResearchRunResult) => {
   tags.push(researchStateTag(result))
   const outcome = result.outcome
   if (outcome) {
-    tags.push(
-      outcome.addedFacts > 0
-        ? { label: '有效新增', type: 'success' }
-        : { label: '无新增', type: 'info' }
-    )
+    tags.push(outcomeAddedState(outcome))
     if (outcome.costPending) tags.push({ label: '待核：增量成本未知', type: 'warning' })
     if (outcome.pendingVerification > 0)
       tags.push({ label: `待核：证据 ${outcome.pendingVerification}`, type: 'warning' })
@@ -1726,7 +1732,7 @@ onMounted(() => {
             <div>
               <h4>公开研究增量</h4>
               <p class="cost-note">
-                按预置问题与币种汇总评估台账；有效新增、无新增、成本待核分开显示，未知成本不按零计。
+                按预置问题与币种汇总评估台账；仅已核采纳记录计入新增，未核实或未采纳不计增量，未知成本不按零计。
               </p>
             </div>
             <el-button :loading="researchSummaryLoading" @click="loadResearchSummary">刷新增量</el-button>
@@ -1978,7 +1984,7 @@ onMounted(() => {
             <dl v-if="researchOutcome" class="metric-grid compact" aria-label="增量评估结果">
               <div>
                 <dt>新增事实</dt>
-                <dd>{{ fmtCount(researchOutcome.addedFacts) }}</dd>
+                <dd>{{ outcomeAddedText(researchOutcome) }}</dd>
                 <span>
                   检索前 {{ fmtCount(researchOutcome.beforeFacts) }} / 检索后
                   {{ fmtCount(researchOutcome.afterFacts) }}
@@ -1987,11 +1993,8 @@ onMounted(() => {
               <div>
                 <dt>有无新增</dt>
                 <dd>
-                  <el-tag
-                    :type="researchOutcome.addedFacts > 0 ? 'success' : 'info'"
-                    size="small"
-                  >
-                    {{ researchOutcome.addedFacts > 0 ? '有效新增' : '无新增' }}
+                  <el-tag :type="outcomeAddedState(researchOutcome).type" size="small">
+                    {{ outcomeAddedState(researchOutcome).label }}
                   </el-tag>
                 </dd>
                 <span>采纳原因：{{ adoptionReasonLabel(researchOutcome.adoptionReason) }}</span>

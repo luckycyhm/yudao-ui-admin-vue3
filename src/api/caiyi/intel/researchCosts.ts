@@ -280,6 +280,8 @@ export type ResearchQuestion =
   | 'TRANSFER_ELIGIBILITY'
   | 'OFFICIAL_ANNOUNCEMENT'
 
+export type ResearchAdoptionReason = 'OFFICIAL_ANNOUNCEMENT' | 'NOT_ADOPTED'
+
 export interface ResearchOutcomeSummary {
   question: ResearchQuestion
   currency: string | null
@@ -306,7 +308,7 @@ export interface ResearchOutcome {
   evidenceGroups: number
   falsePositives: number
   pendingVerification: number
-  adoptionReason?: string | null
+  adoptionReason: ResearchAdoptionReason | null
   elapsedMillis: number
   costAmount: CostNumber
   currency: string | null
@@ -375,6 +377,7 @@ export interface ResearchReview {
   side: ResearchSide
   subjectKey: string
   question: ResearchQuestion
+  frozenAt: string | null
   cutoffAt: string
   originalDomain: string | null
   locatorDigest: string | null
