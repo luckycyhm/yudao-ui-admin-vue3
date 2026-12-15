@@ -1,22 +1,44 @@
 <template>
-  <ContentWrap>
-    <div class="toolbar">
-      <h2>采集监控</h2>
-      <span class="stat-sub">北京时间 · {{ overview ? '概览更新于 ' + fmt(overview.generatedAt) : '概览未取得' }}</span>
-      <el-checkbox v-model="autoRefresh">每分钟更新概览</el-checkbox>
-      <el-button type="primary" :loading="loading" :disabled="scanning" @click="refresh" v-hasPermi="['caiyi:monitor:query']">刷新</el-button>
-      <el-button :loading="scanning" :disabled="loading" @click="runScan" v-hasPermi="['caiyi:monitor:query']">综合扫描</el-button>
-    </div>
+  <ContentWrap class="caiyi-monitor-page">
+    <header class="page-header">
+      <div class="page-title-area">
+        <h2 class="page-title">采集监控</h2>
+        <span class="page-subtitle">
+          北京时间 · {{ overview ? '概览更新于 ' + fmt(overview.generatedAt) : '概览未取得' }}
+        </span>
+      </div>
+      <div class="header-actions">
+        <el-checkbox v-model="autoRefresh">每分钟更新概览</el-checkbox>
+        <el-button
+          type="primary"
+          :loading="loading"
+          :disabled="scanning"
+          @click="refresh"
+          v-hasPermi="['caiyi:monitor:query']"
+          >刷新</el-button
+        >
+        <el-button
+          :loading="scanning"
+          :disabled="loading"
+          @click="runScan"
+          v-hasPermi="['caiyi:monitor:query']"
+          >综合扫描</el-button
+        >
+      </div>
+    </header>
+
     <div aria-live="polite">
       <el-alert v-if="unavailable" :title="unavailable" type="error" show-icon :closable="false" class="mb-12px" />
       <el-alert
         v-if="problemCount && !failures['概览']"
         :type="channelCount.FAILING ? 'error' : 'warning'"
-        show-icon :closable="false" class="mb-12px"
+        show-icon
+        :closable="false"
+        class="mb-12px"
       >
         <template #title>
           近 24 小时有 {{ problemCount }} 个渠道出现失败
-          <button class="stat-link" @click="filterProblems('ISSUES')">查看异常渠道</button>
+          <button type="button" class="stat-link ml-6px" @click="filterProblems('ISSUES')">查看异常渠道</button>
         </template>
       </el-alert>
       <el-alert v-if="overview?.gate.error" title="入库状态不可用，请刷新重试" type="error" show-icon :closable="false" class="mb-12px" />
@@ -31,58 +53,92 @@
       />
       <el-alert v-if="scanError" :title="scanError" type="error" show-icon :closable="false" class="mb-12px" />
     </div>
+
     <div class="summary">
-      <section>
+      <section class="summary-card" :class="{ 'summary-card-warn': problemCount > 0 }">
         <div class="stat-label">已登记渠道 · 近 24 小时</div>
         <div class="stat-value">{{ overview?.channels.totalChannels ?? '—' }}</div>
         <div v-if="overview" class="stat-sub">
-          <button class="stat-link text-danger" @click="filterProblems('FAILING')">失败 {{ channelCount.FAILING ?? 0 }}</button>
-          · <button class="stat-link" @click="filterProblems('DEGRADED')">部分异常 {{ channelCount.DEGRADED ?? 0 }}</button>
-          · 有成功且无失败 {{ channelCount.HEALTHY ?? 0 }}
-          <div>仅往期成功 {{ channelCount.STALE ?? 0 }} · 无成功记录 {{ channelCount.NOT_COLLECTED ?? 0 }}</div>
-          <button class="stat-link" @click="filterProblems('PARTIAL')">有部分完成记录 {{ partialChannels.length }}</button>
+          <div class="stat-sub-line">
+            <button type="button" class="stat-link text-danger" @click="filterProblems('FAILING')">失败 {{ channelCount.FAILING ?? 0 }}</button>
+            · <button type="button" class="stat-link" @click="filterProblems('DEGRADED')">部分异常 {{ channelCount.DEGRADED ?? 0 }}</button>
+            · 有成功且无失败 {{ channelCount.HEALTHY ?? 0 }}
+          </div>
+          <div class="stat-sub-line">仅往期成功 {{ channelCount.STALE ?? 0 }} · 无成功记录 {{ channelCount.NOT_COLLECTED ?? 0 }}</div>
+          <div class="stat-sub-line">
+            <button type="button" class="stat-link" @click="filterProblems('PARTIAL')">有部分完成记录 {{ partialChannels.length }}</button>
+          </div>
         </div>
       </section>
-      <section>
+      <section class="summary-card">
         <div class="stat-label">累计写入次数</div>
         <div class="stat-value">{{ gateCommitted }}</div>
         <div class="stat-sub">已有值跳过 {{ outcomes ? outcomes.DISCARD_FWW ?? 0 : '—' }} · 隔离诊断（需重新采集） {{ outcomes ? outcomes.QUARANTINED ?? 0 : '—' }}</div>
       </section>
-      <section>
+      <section
+        class="summary-card"
+        :class="{
+          'summary-card-ok': overview?.database.reachable,
+          'summary-card-danger': overview && !overview.database.reachable
+        }"
+      >
         <div class="stat-label">数据库</div>
-        <div class="stat-value" :class="{ 'text-danger': overview && !overview.database.reachable }">
+        <div
+          class="stat-value"
+          :class="{
+            'text-ok': overview?.database.reachable,
+            'text-danger': overview && !overview.database.reachable
+          }"
+        >
           {{ !overview ? '—' : overview.database.reachable ? '可达' : '不可达' }}
         </div>
         <div class="stat-sub">入库核心表 {{ overview?.database.canonicalTables ?? '—' }} / 3</div>
       </section>
-      <section>
+      <section class="summary-card">
         <div class="stat-label">历史失败运行</div>
         <div class="stat-value">{{ overview?.channels.failedRuns ?? '—' }}</div>
-        <div class="stat-sub">含已恢复的渠道 · <button class="stat-link" @click="tab = 'errors'">排查历史错误</button></div>
+        <div class="stat-sub">
+          含已恢复的渠道 · <button type="button" class="stat-link" @click="tab = 'errors'">排查历史错误</button>
+        </div>
       </section>
     </div>
+
     <el-tabs v-model="tab">
       <el-tab-pane label="渠道健康" name="channels" lazy>
-        <div class="toolbar">
-          <el-select v-model="channelFilter" style="width: 190px" aria-label="筛选渠道状态">
-            <el-option label="全部渠道" value="ALL" />
-            <el-option label="失败和部分异常" value="ISSUES" />
-            <el-option label="有部分完成记录" value="PARTIAL" />
-            <el-option v-for="status in statuses" :key="status" :value="status" :label="statusLabel(status)" />
-          </el-select>
-          <span class="stat-sub" aria-live="polite">{{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }} · 部分完成单独计数，可与成功、失败并存。最近运行和最近成功可追溯到更早时间。</span>
+        <div class="filter-toolbar">
+          <div class="toolbar-controls">
+            <el-select v-model="channelFilter" style="width: 190px" aria-label="筛选渠道状态">
+              <el-option label="全部渠道" value="ALL" />
+              <el-option label="失败和部分异常" value="ISSUES" />
+              <el-option label="有部分完成记录" value="PARTIAL" />
+              <el-option v-for="status in statuses" :key="status" :value="status" :label="statusLabel(status)" />
+            </el-select>
+            <span class="count-pill">{{ overview ? filteredChannels.length + ' 个渠道' : '未取得' }}</span>
+          </div>
+          <span class="stat-sub" aria-live="polite">
+            {{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }} · 部分完成单独计数，可与成功、失败并存。最近运行和最近成功可追溯到更早时间。
+          </span>
         </div>
-        <el-table :data="filteredChannels" v-loading="pending.has('概览') && !overview" :empty-text="overview ? '没有符合条件的渠道' : '尚无渠道数据'" border size="small" max-height="560">
+        <el-table
+          :data="filteredChannels"
+          v-loading="pending.has('概览') && !overview"
+          :empty-text="overview ? '没有符合条件的渠道' : '尚无渠道数据'"
+          border
+          stripe
+          size="small"
+          max-height="560"
+        >
           <el-table-column label="渠道" min-width="200">
             <template #default="{ row }">
               <button
-                type="button" class="stat-link channel-link"
+                type="button"
+                class="stat-link channel-link"
                 :aria-label="'查看渠道详情 ' + row.source"
                 @click="selectedChannel = row"
               >{{ row.source }}</button>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="118">
             <template #default="{ row }">
               <el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
             </template>
@@ -113,7 +169,9 @@
           <el-table-column label="历史最近错误" width="180">
             <template #default="{ row }">
               <button
-                v-if="row.lastErrorCode || row.lastErrorMessage" type="button" class="stat-link channel-link"
+                v-if="row.lastErrorCode || row.lastErrorMessage"
+                type="button"
+                class="stat-link channel-link"
                 :aria-label="'查看 ' + row.source + ' 的历史最近错误'"
                 @click="selectedChannel = row"
               >
@@ -128,106 +186,147 @@
       </el-tab-pane>
 
       <el-tab-pane label="字段入库" name="fields" lazy>
-        <p class="stat-sub" aria-live="polite">{{ pending.has('字段入库') ? '正在读取字段统计…' : readAt['字段入库'] ? '字段统计更新于 ' + fmt(readAt['字段入库']) : '尚无字段统计' }}</p>
-        <el-divider content-position="left">统一关口规范属性覆盖</el-divider>
-        <el-table :data="fields?.canonicalCoverage ?? []" border size="small" max-height="320">
-          <el-table-column label="实体类型" prop="entityType" width="120" />
-          <el-table-column label="属性" prop="attribute" min-width="160" />
-          <el-table-column label="槽位数" prop="rows" width="100" align="right" />
-          <el-table-column label="实体数" prop="entities" width="100" align="right" />
-          <el-table-column label="来源数" prop="sources" width="90" align="right" />
-          <el-table-column label="平均置信" width="100" align="right">
-            <template #default="{ row }">{{ row.avgConfidence ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="最近写入" width="170">
-            <template #default="{ row }">{{ fmt(row.lastWrittenAt) }}</template>
-          </el-table-column>
-        </el-table>
+        <div class="tab-status-bar" aria-live="polite">
+          <span>{{ pending.has('字段入库') ? '正在读取字段统计…' : readAt['字段入库'] ? '字段统计更新于 ' + fmt(readAt['字段入库']) : '尚无字段统计' }}</span>
+        </div>
 
-        <el-divider content-position="left">来源表字段填充率</el-divider>
-        <el-table :data="fields?.tableFieldStats ?? []" border size="small" max-height="320">
-          <el-table-column label="表" prop="table" min-width="180" />
-          <el-table-column label="字段" prop="field" min-width="160" />
-          <el-table-column label="总数" prop="total" width="120" align="right" />
-          <el-table-column label="已填" prop="filled" width="120" align="right" />
-          <el-table-column label="填充率" width="120" align="right">
-            <template #default="{ row }">{{ pct(row.fillRate) }}</template>
-          </el-table-column>
-        </el-table>
+        <section class="panel-card" aria-label="统一关口规范属性覆盖">
+          <div class="section-heading">
+            <h3 class="section-title">统一关口规范属性覆盖</h3>
+            <span class="count-pill">{{ (fields?.canonicalCoverage ?? []).length }} 项</span>
+          </div>
+          <el-table :data="fields?.canonicalCoverage ?? []" border stripe size="small" max-height="320">
+            <el-table-column label="实体类型" prop="entityType" width="120" />
+            <el-table-column label="属性" prop="attribute" min-width="160" />
+            <el-table-column label="槽位数" prop="rows" width="100" align="right" />
+            <el-table-column label="实体数" prop="entities" width="100" align="right" />
+            <el-table-column label="来源数" prop="sources" width="90" align="right" />
+            <el-table-column label="平均置信" width="100" align="right">
+              <template #default="{ row }">{{ row.avgConfidence ?? '—' }}</template>
+            </el-table-column>
+            <el-table-column label="最近写入" width="170">
+              <template #default="{ row }">{{ fmt(row.lastWrittenAt) }}</template>
+            </el-table-column>
+          </el-table>
+        </section>
+
+        <section class="panel-card" aria-label="来源表字段填充率">
+          <div class="section-heading">
+            <h3 class="section-title">来源表字段填充率</h3>
+            <span class="count-pill">{{ (fields?.tableFieldStats ?? []).length }} 项</span>
+          </div>
+          <el-table :data="fields?.tableFieldStats ?? []" border stripe size="small" max-height="320">
+            <el-table-column label="表" prop="table" min-width="180" />
+            <el-table-column label="字段" prop="field" min-width="160" />
+            <el-table-column label="总数" prop="total" width="120" align="right" />
+            <el-table-column label="已填" prop="filled" width="120" align="right" />
+            <el-table-column label="填充率" width="120" align="right">
+              <template #default="{ row }">{{ pct(row.fillRate) }}</template>
+            </el-table-column>
+          </el-table>
+        </section>
 
         <el-row :gutter="12" class="mt-12px">
           <el-col :xs="24" :sm="24" :md="12" class="field-table">
-            <el-divider content-position="left">关口按来源贡献</el-divider>
-            <el-table :data="fields?.canonicalBySource ?? []" border size="small">
-              <el-table-column label="来源" prop="source" min-width="140" />
-              <el-table-column label="槽位" prop="rows" width="90" align="right" />
-              <el-table-column label="实体" prop="entities" width="90" align="right" />
-              <el-table-column label="属性" prop="attributes" width="90" align="right" />
-            </el-table>
+            <section class="panel-card mb-0" aria-label="关口按来源贡献">
+              <div class="section-heading">
+                <h3 class="section-title">关口按来源贡献</h3>
+                <span class="count-pill">{{ (fields?.canonicalBySource ?? []).length }} 项</span>
+              </div>
+              <el-table :data="fields?.canonicalBySource ?? []" border stripe size="small">
+                <el-table-column label="来源" prop="source" min-width="140" />
+                <el-table-column label="槽位" prop="rows" width="90" align="right" />
+                <el-table-column label="实体" prop="entities" width="90" align="right" />
+                <el-table-column label="属性" prop="attributes" width="90" align="right" />
+              </el-table>
+            </section>
           </el-col>
           <el-col :xs="24" :sm="24" :md="12" class="field-table">
-            <el-divider content-position="left">当前报价按市场</el-divider>
-            <el-table :data="fields?.quoteCurrentByMarket ?? []" border size="small">
-              <el-table-column label="市场" prop="market" min-width="160" />
-              <el-table-column label="数量" prop="count" width="120" align="right" />
-            </el-table>
+            <section class="panel-card mb-0" aria-label="当前报价按市场">
+              <div class="section-heading">
+                <h3 class="section-title">当前报价按市场</h3>
+                <span class="count-pill">{{ (fields?.quoteCurrentByMarket ?? []).length }} 项</span>
+              </div>
+              <el-table :data="fields?.quoteCurrentByMarket ?? []" border stripe size="small">
+                <el-table-column label="市场" prop="market" min-width="160" />
+                <el-table-column label="数量" prop="count" width="120" align="right" />
+              </el-table>
+            </section>
           </el-col>
         </el-row>
       </el-tab-pane>
 
       <el-tab-pane label="错误排查" name="errors" lazy>
-        <p class="stat-sub" aria-live="polite">{{ pending.has('错误明细') ? '正在读取错误记录…' : readAt['错误明细'] ? '错误记录更新于 ' + fmt(readAt['错误明细']) : '尚无错误记录' }}</p>
-        <el-divider content-position="left">错误码计数</el-divider>
-        <div class="mb-12px">
-          <el-tag
-            v-for="(count, code) in errors?.runErrorCodeCounts ?? {}"
-            :key="code"
-            :type="severityType(codeSeverity(code))"
-            class="mr-8px mb-4px"
-          >
-            {{ code }} · {{ count }}
-          </el-tag>
+        <div class="tab-status-bar" aria-live="polite">
+          <span>{{ pending.has('错误明细') ? '正在读取错误记录…' : readAt['错误明细'] ? '错误记录更新于 ' + fmt(readAt['错误明细']) : '尚无错误记录' }}</span>
         </div>
-        <el-divider content-position="left">最近错误（采集与入库各取最近 50 条）</el-divider>
-        <el-table :data="errorRows" border size="small" max-height="480">
-          <el-table-column label="类型" width="74">
-            <template #default="{ row }">
-              <el-tag size="small" :type="row.kind === 'INGEST_RUN' ? 'info' : 'warning'">
-                {{ row.kind === 'INGEST_RUN' ? '采集' : '关口' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="错误码" width="200">
-            <template #default="{ row }">
-              <el-tag :type="severityType(row.severity)" size="small">{{ row.errorCode }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="来源" prop="source" min-width="175" show-overflow-tooltip />
-          <el-table-column label="说明" prop="title" min-width="142" show-overflow-tooltip />
-          <el-table-column label="详情" prop="message" min-width="148" show-overflow-tooltip />
-          <el-table-column label="时间" width="158">
-            <template #default="{ row }">{{ fmt(row.at) }}</template>
-          </el-table-column>
-          <el-table-column label="排查" width="98" align="center">
-            <template #default="{ row }">
-              <el-button link type="primary" :aria-label="'查看处理建议 ' + row.errorCode + ' ' + fmt(row.at)" @click="selectedError = row">
-                处理建议
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
 
-        <el-divider content-position="left">错误状态码目录</el-divider>
-        <el-table :data="errorCodes" border size="small" max-height="320">
-          <el-table-column label="码" prop="code" width="220" />
-          <el-table-column label="级别" width="100">
-            <template #default="{ row }">
-              <el-tag :type="severityType(row.severity)" size="small">{{ row.severity }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="含义" prop="title" min-width="180" />
-          <el-table-column label="修复建议" prop="remediation" min-width="320" />
-        </el-table>
+        <section class="panel-card" aria-label="错误码计数">
+          <div class="section-heading">
+            <h3 class="section-title">错误码计数</h3>
+          </div>
+          <div class="code-tag-list">
+            <el-tag
+              v-for="(count, code) in errors?.runErrorCodeCounts ?? {}"
+              :key="code"
+              :type="severityType(codeSeverity(code))"
+              size="small"
+            >
+              {{ code }} · {{ count }}
+            </el-tag>
+          </div>
+        </section>
+
+        <section class="panel-card" aria-label="最近错误">
+          <div class="section-heading">
+            <h3 class="section-title">最近错误（采集与入库各取最近 50 条）</h3>
+            <span class="count-pill">{{ errorRows.length }} 条</span>
+          </div>
+          <el-table :data="errorRows" border stripe size="small" max-height="480">
+            <el-table-column label="类型" width="74">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.kind === 'INGEST_RUN' ? 'info' : 'warning'">
+                  {{ row.kind === 'INGEST_RUN' ? '采集' : '关口' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="错误码" width="200">
+              <template #default="{ row }">
+                <el-tag :type="severityType(row.severity)" size="small">{{ row.errorCode }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="来源" prop="source" min-width="175" show-overflow-tooltip />
+            <el-table-column label="说明" prop="title" min-width="142" show-overflow-tooltip />
+            <el-table-column label="详情" prop="message" min-width="148" show-overflow-tooltip />
+            <el-table-column label="时间" width="158">
+              <template #default="{ row }">{{ fmt(row.at) }}</template>
+            </el-table-column>
+            <el-table-column label="排查" width="98" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" :aria-label="'查看处理建议 ' + row.errorCode + ' ' + fmt(row.at)" @click="selectedError = row">
+                  处理建议
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+
+        <section class="panel-card mb-0" aria-label="错误状态码目录">
+          <div class="section-heading">
+            <h3 class="section-title">错误状态码目录</h3>
+            <span class="count-pill">{{ errorCodes.length }} 项</span>
+          </div>
+          <el-table :data="errorCodes" border stripe size="small" max-height="320">
+            <el-table-column label="码" prop="code" width="220" />
+            <el-table-column label="级别" width="100">
+              <template #default="{ row }">
+                <el-tag :type="severityType(row.severity)" size="small">{{ row.severity }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="含义" prop="title" min-width="180" />
+            <el-table-column label="修复建议" prop="remediation" min-width="320" />
+          </el-table>
+        </section>
       </el-tab-pane>
 
       <el-tab-pane label="扫描报告" name="scan" lazy>
@@ -237,27 +336,41 @@
             :type="scanFailures ? 'error' : scanWarnings ? 'warning' : scanSkipped ? 'info' : 'success'"
             :title="`扫描结果 · ${scanFailures} 项失败，${scanWarnings} 项提醒，${scanSkipped} 项未运行`"
             :description="`${fmt(scan.generatedAt)} · 渠道 ${scan.channelSummary.totalChannels} 个 · 隔离诊断（需重新采集） ${scan.gate.outcomeCounts?.QUARANTINED ?? '—'} 条。刷新概览不会重新扫描。`"
-            show-icon :closable="false" class="mb-12px"
+            show-icon
+            :closable="false"
+            class="mb-12px"
           />
-          <el-table :data="scan.expectations ?? []" border size="small" class="mb-12px">
-            <el-table-column label="检查项" prop="check" min-width="200" />
-            <el-table-column label="结果" width="100">
-              <template #default="{ row }">
-                <el-tag :type="checkType(row.status)" size="small">{{ checkLabel(row.status) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="详情" prop="detail" min-width="320" />
-          </el-table>
+          <section class="panel-card" aria-label="扫描检查项">
+            <div class="section-heading">
+              <h3 class="section-title">检查项明细</h3>
+              <span class="count-pill">{{ (scan.expectations ?? []).length }} 项</span>
+            </div>
+            <el-table :data="scan.expectations ?? []" border stripe size="small">
+              <el-table-column label="检查项" prop="check" min-width="200" />
+              <el-table-column label="结果" width="100">
+                <template #default="{ row }">
+                  <el-tag :type="checkType(row.status)" size="small">{{ checkLabel(row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="详情" prop="detail" min-width="320" />
+            </el-table>
+          </section>
 
-          <el-divider content-position="left">关口决策分布</el-divider>
-          <el-table :data="scan.canonicalOutcomes ?? []" border size="small" max-height="320">
-            <el-table-column label="属性" prop="attribute" min-width="160" />
-            <el-table-column label="决策" prop="outcome" width="180" />
-            <el-table-column label="数量" prop="count" width="120" align="right" />
-          </el-table>
+          <section class="panel-card mb-0" aria-label="关口决策分布">
+            <div class="section-heading">
+              <h3 class="section-title">关口决策分布</h3>
+              <span class="count-pill">{{ (scan.canonicalOutcomes ?? []).length }} 项</span>
+            </div>
+            <el-table :data="scan.canonicalOutcomes ?? []" border stripe size="small" max-height="320">
+              <el-table-column label="属性" prop="attribute" min-width="160" />
+              <el-table-column label="决策" prop="outcome" width="180" />
+              <el-table-column label="数量" prop="count" width="120" align="right" />
+            </el-table>
+          </section>
         </template>
       </el-tab-pane>
     </el-tabs>
+
     <el-dialog
       title="渠道详情与历史最近错误"
       width="min(580px, 94vw)"
@@ -457,24 +570,212 @@ const runScan = async () => {
 </script>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.toolbar h2 { font-size: 18px; margin: 0 auto 0 0; }
-.toolbar .el-button { margin-left: 0; }
-.error-facts { display: grid; grid-template-columns: 5em 1fr; gap: 12px; margin: 0; line-height: 1.65; }
-.error-facts dt { color: var(--el-text-color-regular); }
-.error-facts dd { overflow-wrap: anywhere; margin: 0; color: var(--el-text-color-primary); }
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 12px; margin-bottom: 12px; }
-.summary section { border: 1px solid var(--el-border-color); border-radius: 6px; padding: 12px 14px; }
-.stat-label, .stat-sub { font-size: 13px; line-height: 1.6; color: var(--el-text-color-regular); }
-.stat-value { font-size: 24px; font-weight: 650; margin: 4px 0; font-variant-numeric: tabular-nums; }
-.stat-link { appearance: none; color: var(--el-color-primary-dark-2); background: transparent; padding: 0; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.stat-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.channel-link { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
-.field-table { min-width: 0; }
-.error-facts dd { white-space: pre-wrap; }
-@media (max-width: 480px) {
-  .error-facts { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .error-facts dd { margin-bottom: 10px; }
+.caiyi-monitor-page {
+  font-variant-numeric: tabular-nums;
 }
-.text-danger { color: var(--el-color-danger-dark-2); font-weight: 600; }
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.page-title-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.page-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.header-actions .el-button {
+  margin-left: 0;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  min-width: 0;
+}
+.summary-card-ok {
+  border-color: var(--el-color-success-light-5);
+  background: var(--el-color-success-light-9);
+}
+.summary-card-warn {
+  border-color: var(--el-color-warning-light-5);
+  background: var(--el-color-warning-light-9);
+}
+.summary-card-danger {
+  border-color: var(--el-color-danger-light-5);
+  background: var(--el-color-danger-light-9);
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+.stat-sub {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+}
+.stat-sub-line {
+  line-height: 1.55;
+}
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tab-status-bar {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.panel-card {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-blank, var(--el-bg-color));
+}
+.mb-0 {
+  margin-bottom: 0;
+}
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.count-pill {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-regular);
+}
+.code-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.error-facts {
+  display: grid;
+  grid-template-columns: 5.5em 1fr;
+  gap: 10px 12px;
+  margin: 0;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.error-facts dt {
+  color: var(--el-text-color-secondary);
+}
+.error-facts dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 0;
+  color: var(--el-text-color-primary);
+}
+.stat-link {
+  appearance: none;
+  color: var(--el-color-primary-dark-2);
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.stat-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.channel-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.field-table {
+  min-width: 0;
+}
+.text-ok {
+  color: var(--el-color-success);
+}
+.text-danger {
+  color: var(--el-color-danger-dark-2);
+  font-weight: 600;
+}
+@media (max-width: 1080px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .summary {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .error-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .error-facts dd {
+    margin-bottom: 10px;
+  }
+}
 </style>

@@ -25,6 +25,8 @@ const stateLabel = (state: string) =>
   (({ PUBLISHED: '公开中', HIDDEN: '已下架', WITHDRAWN: '本人已撤回' }) as Record<string, string>)[
     state
   ] || state
+const stateTagType = (state: string): 'success' | 'danger' | 'info' =>
+  state === 'PUBLISHED' ? 'success' : state === 'HIDDEN' ? 'danger' : 'info'
 const moderationVisible = shallowRef(false),
   restore = shallowRef(false),
   reason = shallowRef(''),
@@ -92,54 +94,71 @@ onMounted(() => {
 </script>
 
 <template>
-  <el-tabs v-model="contentTab"
-    ><el-tab-pane label="讨论" name="discussion">
-      <ContentWrap>
-        <el-form :inline="true" :model="queryParams" class="-mb-15px">
-          <el-form-item label="比赛编号" prop="fixtureId">
-            <el-input
-              v-model="queryParams.fixtureId"
-              placeholder="请输入比赛编号"
-              clearable
-              class="!w-200px"
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item label="发布人" prop="author">
-            <el-input
-              v-model="queryParams.author"
-              placeholder="请输入发布人"
-              clearable
-              class="!w-200px"
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" />搜索</el-button>
-            <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" />重置</el-button>
-          </el-form-item>
-        </el-form>
-      </ContentWrap>
+  <ContentWrap class="caiyi-discussion-page">
+    <header class="page-header">
+      <div class="page-title-area">
+        <h2 class="page-title">讨论与用户反馈</h2>
+        <span class="page-subtitle">保留原文、状态变更与会员反馈处理记录</span>
+      </div>
+    </header>
 
-      <ContentWrap>
-        <el-alert v-if="readError" type="error" :closable="false" :title="readError">
+    <el-tabs v-model="contentTab" class="workspace-tabs">
+      <el-tab-pane label="讨论" name="discussion">
+        <div class="filter-toolbar">
+          <el-form :inline="true" :model="queryParams" class="query-form" @submit.prevent="handleQuery">
+            <el-form-item label="比赛编号" prop="fixtureId">
+              <el-input
+                v-model="queryParams.fixtureId"
+                placeholder="请输入比赛编号"
+                clearable
+                class="!w-200px"
+                @keyup.enter="handleQuery"
+              />
+            </el-form-item>
+            <el-form-item label="发布人" prop="author">
+              <el-input
+                v-model="queryParams.author"
+                placeholder="请输入发布人"
+                clearable
+                class="!w-200px"
+                @keyup.enter="handleQuery"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" native-type="submit"><Icon icon="ep:search" class="mr-5px" />搜索</el-button>
+              <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" />重置</el-button>
+            </el-form-item>
+          </el-form>
+          <span class="toolbar-meta">共 {{ total }} 条讨论</span>
+        </div>
+
+        <el-alert v-if="readError" class="mb-12px" type="error" show-icon :closable="false" :title="readError">
           <el-button link type="primary" @click="getList">重新读取</el-button>
         </el-alert>
-        <el-alert v-else-if="previousResults" type="warning" :closable="false" :title="previousResults">
+        <el-alert v-else-if="previousResults" class="mb-12px" type="warning" show-icon :closable="false" :title="previousResults">
           <el-button link type="primary" @click="handleQuery">按当前条件查询</el-button>
         </el-alert>
-        <el-table v-if="!readError" v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true">
+
+        <el-table
+          v-if="!readError"
+          v-loading="loading"
+          :data="list"
+          border
+          :stripe="true"
+          :show-overflow-tooltip="true"
+          class="discussion-table"
+        >
           <el-table-column label="比赛编号" prop="fixtureId" min-width="150" />
           <el-table-column label="发布人" prop="author" width="140" />
           <el-table-column label="内容" prop="body" min-width="320" />
-          <el-table-column
-            label="发布时间（北京时间）" width="200"
-          >
+          <el-table-column label="发布时间（北京时间）" width="200">
             <template #default="{ row }">{{ beijingTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="120"
-            ><template #default="{ row }">{{ stateLabel(row.state) }}</template></el-table-column
-          >
+          <el-table-column label="状态" width="120">
+            <template #default="{ row }">
+              <el-tag size="small" :type="stateTagType(row.state)">{{ stateLabel(row.state) }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column label="原因" prop="reason" min-width="180" />
           <el-table-column label="操作" width="200" fixed="right">
             <template #default="{ row }">
@@ -158,68 +177,237 @@ onMounted(() => {
                 link
                 type="success"
                 @click="openModeration(row, true)"
-                >恢复公开</el-button
               >
+                恢复公开
+              </el-button>
               <el-button link @click="openHistory(row)">历史</el-button>
             </template>
           </el-table-column>
         </el-table>
-        <Pagination v-if="total"
-          :total="total"
-          v-model:page="queryParams.pageNo"
-          v-model:limit="queryParams.pageSize"
-          @pagination="getList"
-        />
-      </ContentWrap>
-      <Dialog v-model="moderationVisible" :title="restore ? '恢复讨论' : '下架讨论'" width="600">
-        <p class="break-all">{{ target?.body }}</p>
-        <label for="moderation-reason">操作原因（必填，最多 1000 字）</label>
-        <el-input
-          id="moderation-reason"
-          v-model="reason"
-          type="textarea"
-          :rows="3"
-          maxlength="1000"
-          :disabled="saving"
-          :aria-invalid="reasonRequired && !reason.trim()"
-          aria-describedby="moderation-reason-help"
-          show-word-limit
-        />
-        <div id="moderation-reason-help" aria-live="polite">
-          发布人可以看到这条说明。
-          <span v-if="reasonRequired && !reason.trim()" class="form-error">请填写操作原因。</span>
+
+        <div v-if="total" class="pager-row">
+          <Pagination
+            :total="total"
+            v-model:page="queryParams.pageNo"
+            v-model:limit="queryParams.pageSize"
+            @pagination="getList"
+          />
         </div>
-        <template #footer
-          ><el-button @click="moderationVisible = false">取消</el-button
-          ><el-button type="primary" :loading="saving" @click="submitModeration"
-            >保存</el-button
-          ></template
-        >
-      </Dialog>
-      <Dialog v-model="historyVisible" title="讨论原文与操作记录" width="720">
-        <section v-for="item in history" :key="item.revision" class="mb-15px break-all">
-          <p
-            >第 {{ item.revision }} 次记录 · {{ stateLabel(item.snapshot.state) }} ·
-            {{ beijingTime(item.createdAt) }}（北京时间）</p
-          >
-          <p style="white-space: pre-wrap">{{ item.snapshot.body }}</p
-          ><p>{{ item.reason }}</p>
-          <small
-            >{{
-              item.actorType === 'BASELINE'
-                ? '原记录迁移'
-                : (item.actorType === 'ADMIN' ? '管理员 ' : '会员 ') + (item.actorId || '')
-            }}
-            · {{ item.ref }}</small
-          >
-        </section>
-        <template #footer><el-button @click="historyVisible = false">关闭</el-button></template>
-      </Dialog> </el-tab-pane
-    ><el-tab-pane v-if="canReadFeedback" label="用户反馈" name="feedback" lazy
-      ><FeedbackPanel /></el-tab-pane
-  ></el-tabs>
+
+        <Dialog v-model="moderationVisible" :title="restore ? '恢复讨论' : '下架讨论'" width="600">
+          <div class="dialog-context-card">
+            <div class="context-card-label">讨论原文</div>
+            <p class="context-card-body break-all">{{ target?.body }}</p>
+          </div>
+          <div class="moderation-field">
+            <label class="field-label" for="moderation-reason">操作原因（必填，最多 1000 字）</label>
+            <el-input
+              id="moderation-reason"
+              v-model="reason"
+              type="textarea"
+              :rows="3"
+              maxlength="1000"
+              :disabled="saving"
+              :aria-invalid="reasonRequired && !reason.trim()"
+              aria-describedby="moderation-reason-help"
+              show-word-limit
+            />
+            <div id="moderation-reason-help" class="field-help" aria-live="polite">
+              发布人可以看到这条说明。
+              <span v-if="reasonRequired && !reason.trim()" class="form-error">请填写操作原因。</span>
+            </div>
+          </div>
+          <template #footer>
+            <el-button @click="moderationVisible = false">取消</el-button>
+            <el-button type="primary" :loading="saving" @click="submitModeration">保存</el-button>
+          </template>
+        </Dialog>
+
+        <Dialog v-model="historyVisible" title="讨论原文与操作记录" width="720">
+          <div class="history-list">
+            <section v-for="item in history" :key="item.revision" class="history-card break-all">
+              <div class="history-card-head">
+                <div class="history-card-title">
+                  <strong>第 {{ item.revision }} 次记录</strong>
+                  <el-tag size="small" :type="stateTagType(item.snapshot.state)">
+                    {{ stateLabel(item.snapshot.state) }}
+                  </el-tag>
+                </div>
+                <span class="history-card-time">{{ beijingTime(item.createdAt) }}（北京时间）</span>
+              </div>
+              <p class="history-body">{{ item.snapshot.body }}</p>
+              <p v-if="item.reason" class="history-reason">原因：{{ item.reason }}</p>
+              <small class="history-meta">
+                {{
+                  item.actorType === 'BASELINE'
+                    ? '原记录迁移'
+                    : (item.actorType === 'ADMIN' ? '管理员 ' : '会员 ') + (item.actorId || '')
+                }}
+                · {{ item.ref }}
+              </small>
+            </section>
+          </div>
+          <template #footer>
+            <el-button @click="historyVisible = false">关闭</el-button>
+          </template>
+        </Dialog>
+      </el-tab-pane>
+
+      <el-tab-pane v-if="canReadFeedback" label="用户反馈" name="feedback" lazy>
+        <FeedbackPanel />
+      </el-tab-pane>
+    </el-tabs>
+  </ContentWrap>
 </template>
 
 <style scoped>
-.form-error { color: var(--el-color-danger); }
+.caiyi-discussion-page {
+  font-variant-numeric: tabular-nums;
+}
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.page-title-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.page-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.workspace-tabs :deep(.el-tabs__header) {
+  margin-bottom: 14px;
+}
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+.toolbar-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.discussion-table {
+  font-variant-numeric: tabular-nums;
+}
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.dialog-context-card {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.context-card-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.context-card-body {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--el-text-color-primary);
+  line-height: 1.55;
+}
+.moderation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+.field-help {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.form-error {
+  color: var(--el-color-danger);
+}
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.history-card {
+  padding: 12px 14px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.history-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+.history-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+.history-card-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.history-body {
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+  color: var(--el-text-color-primary);
+  line-height: 1.55;
+}
+.history-reason {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+.history-meta {
+  display: block;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
 </style>

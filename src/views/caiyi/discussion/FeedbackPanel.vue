@@ -51,52 +51,82 @@ onMounted(load)
 </script>
 
 <template>
-  <ContentWrap>
-    <el-form inline @submit.prevent="search">
-      <el-form-item label="反馈编号">
-        <el-input v-model="filters.id" clearable placeholder="输入完整反馈编号" class="!w-300px" />
-      </el-form-item>
-      <el-form-item label="处理状态">
-        <el-select v-model="filters.state" clearable class="!w-130px" placeholder="全部状态">
-          <el-option v-for="(label, value) in labels" :key="value" :label="label" :value="value" />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" native-type="submit">查询反馈</el-button>
-        <el-button @click="reset">重置</el-button>
-      </el-form-item>
-    </el-form>
-    <el-alert v-if="failed" type="warning" :closable="false" title="未能刷新反馈，原有结果可能已变更">
+  <section class="feedback-panel" aria-label="用户反馈">
+    <div class="filter-toolbar">
+      <el-form inline class="query-form" @submit.prevent="search">
+        <el-form-item label="反馈编号">
+          <el-input v-model="filters.id" clearable placeholder="输入完整反馈编号" class="!w-280px" />
+        </el-form-item>
+        <el-form-item label="处理状态">
+          <el-select v-model="filters.state" clearable class="!w-130px" placeholder="全部状态">
+            <el-option v-for="(label, value) in labels" :key="value" :label="label" :value="value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" native-type="submit">查询反馈</el-button>
+          <el-button @click="reset">重置</el-button>
+        </el-form-item>
+      </el-form>
+      <span class="toolbar-meta">共 {{ total }} 条记录</span>
+    </div>
+
+    <el-alert
+      v-if="failed"
+      class="mb-12px"
+      type="warning"
+      show-icon
+      :closable="false"
+      title="未能刷新反馈，原有结果可能已变更"
+    >
       <el-button link type="primary" @click="load">重新加载</el-button>
     </el-alert>
-    <el-table v-loading="loading" :data="rows" row-key="id" :empty-text="failed ? '加载失败' : '没有符合条件的反馈'">
-      <el-table-column label="状态" width="100">
+
+    <el-table
+      v-loading="loading"
+      :data="rows"
+      row-key="id"
+      border
+      stripe
+      class="feedback-table"
+      :empty-text="failed ? '加载失败' : '没有符合条件的反馈'"
+    >
+      <el-table-column label="状态" width="104">
         <template #default="{ row }">
-          <el-tag :type="row.state === 'PENDING' ? 'warning' : row.state === 'RESOLVED' ? 'success' : 'primary'">
+          <el-tag
+            size="small"
+            :type="row.state === 'PENDING' ? 'warning' : row.state === 'RESOLVED' ? 'success' : 'primary'"
+          >
             {{ labels[row.state] }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="分类" width="120">
-        <template #default="{ row }">{{ row.category || '未分类' }}</template>
+      <el-table-column label="分类" width="124">
+        <template #default="{ row }">
+          <span class="category-chip">{{ row.category || '未分类' }}</span>
+        </template>
       </el-table-column>
-      <el-table-column label="反馈内容" min-width="265">
+      <el-table-column label="反馈内容" min-width="280">
         <template #default="{ row }">
           <div class="feedback-summary">{{ row.body.split('\n联系方式：')[0] }}</div>
           <div class="feedback-meta">
-            {{ row.ownerId }} · {{ beijingTime(row.createdAt).slice(0, 16) }}
-            <span v-if="row.attachment"> · 附链接</span>
-            <span v-if="row.reportVersion"> · 报告第 {{ row.reportVersion }} 版</span>
+            <span>{{ row.ownerId }}</span>
+            <span>· {{ beijingTime(row.createdAt).slice(0, 16) }}</span>
+            <span v-if="row.attachment" class="meta-pill">附链接</span>
+            <span v-if="row.reportVersion" class="meta-pill">报告第 {{ row.reportVersion }} 版</span>
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="最近回复" min-width="180">
-        <template #default="{ row }"><div class="feedback-summary">{{ row.reply || '尚未回复' }}</div></template>
+      <el-table-column label="最近回复" min-width="190">
+        <template #default="{ row }">
+          <div class="feedback-summary" :class="{ 'is-empty': !row.reply }">
+            {{ row.reply || '尚未回复' }}
+          </div>
+        </template>
       </el-table-column>
       <el-table-column label="更新于（北京时间）" width="176">
         <template #default="{ row }">{{ beijingTime(row.updatedAt).slice(0, 16) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="108" fixed="right">
+      <el-table-column label="操作" width="116" fixed="right">
         <template #default="{ row }">
           <el-button type="primary" link @click="selected = row.id">
             {{ checkPermi(['caiyi:ops:update']) ? '查看与处理' : '查看记录' }}
@@ -104,8 +134,11 @@ onMounted(load)
         </template>
       </el-table-column>
     </el-table>
-    <Pagination v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
-  </ContentWrap>
+
+    <div class="pager-row">
+      <Pagination v-model:page="pageNo" v-model:limit="pageSize" :total="total" @pagination="load" />
+    </div>
+  </section>
   <FeedbackReplyDialog
     v-if="selected" :feedback-id="selected" :labels="labels"
     @saved="load" @close="selected = undefined"
@@ -113,12 +146,78 @@ onMounted(load)
 </template>
 
 <style scoped>
+.feedback-panel {
+  font-variant-numeric: tabular-nums;
+}
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+.toolbar-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.feedback-table {
+  font-variant-numeric: tabular-nums;
+}
+.category-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
 .feedback-summary {
   display: -webkit-box;
   overflow: hidden;
   word-break: break-word;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  color: var(--el-text-color-primary);
+  line-height: 1.5;
 }
-.feedback-meta { margin-top: 4px; font-size: 12px; color: var(--el-text-color-secondary); }
+.feedback-summary.is-empty {
+  color: var(--el-text-color-secondary);
+}
+.feedback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.meta-pill {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 11px;
+  line-height: 18px;
+}
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
 </style>

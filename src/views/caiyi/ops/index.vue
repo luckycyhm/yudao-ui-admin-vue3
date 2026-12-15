@@ -351,47 +351,65 @@ onMounted(() => {
 </script>
 
 <template>
-  <ContentWrap>
-    <el-form :inline="true" :model="queryParams" class="-mb-15px">
-      <el-form-item label="类型">
-        <el-select v-model="queryParams.type" clearable placeholder="全部" class="!w-160px">
-          <el-option
-            v-for="item in TYPE_OPTIONS"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="queryParams.status" clearable placeholder="全部" class="!w-140px">
-          <el-option label="草稿" value="DRAFT" />
-          <el-option label="已发布" value="PUBLISHED" />
-          <el-option label="已停用" value="DISABLED" /><el-option label="已归档" value="DELETED" />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" />搜索</el-button>
-        <el-button type="primary" v-hasPermi="['caiyi:ops:update']" @click="openForm()"
-          >新增内容</el-button
-        >
-      </el-form-item>
-    </el-form>
+  <ContentWrap class="caiyi-ops-page">
+    <header class="page-header">
+      <div class="page-title-area">
+        <h2 class="page-title">运营内容与配置</h2>
+        <span class="page-subtitle">公告、活动、工具入口与帮助内容的草稿编辑、只读预览、发布停用及历史回退</span>
+      </div>
+      <el-button type="primary" v-hasPermi="['caiyi:ops:update']" @click="openForm()">
+        新增内容
+      </el-button>
+    </header>
 
-    <el-alert v-if="readError" type="error" :closable="false" :title="readError">
+    <div class="filter-toolbar">
+      <el-form :inline="true" :model="queryParams" class="query-form" @submit.prevent="handleQuery">
+        <el-form-item label="类型">
+          <el-select v-model="queryParams.type" clearable placeholder="全部" class="!w-160px">
+            <el-option
+              v-for="item in TYPE_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="queryParams.status" clearable placeholder="全部" class="!w-140px">
+            <el-option label="草稿" value="DRAFT" />
+            <el-option label="已发布" value="PUBLISHED" />
+            <el-option label="已停用" value="DISABLED" /><el-option label="已归档" value="DELETED" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" native-type="submit" @click="handleQuery">
+            <Icon icon="ep:search" class="mr-5px" />搜索
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </div>
+
+    <el-alert v-if="readError" type="error" :closable="false" :title="readError" class="mb-12px">
       <el-button link type="primary" @click="getList">重新读取</el-button>
     </el-alert>
-    <el-alert v-else-if="previousResults" type="warning" :closable="false" :title="previousResults">
+    <el-alert
+      v-else-if="previousResults"
+      type="warning"
+      :closable="false"
+      :title="previousResults"
+      class="mb-12px"
+    >
       <el-button link type="primary" @click="handleQuery">按当前条件查询</el-button>
     </el-alert>
-    <el-table v-if="!readError" v-loading="loading" :data="list" :stripe="true">
-      <el-table-column label="类型" width="90">
+    <el-table v-if="!readError" v-loading="loading" :data="list" :stripe="true" border>
+      <el-table-column label="类型" width="96">
         <template #default="{ row }">{{ typeLabel(row.type) }}</template>
       </el-table-column>
       <el-table-column label="标题" prop="title" min-width="180" />
-      <el-table-column label="状态" width="90">
+      <el-table-column label="状态" width="92">
         <template #default="{ row }">
           <el-tag
+            size="small"
             :type="
               row.status === 'PUBLISHED' ? 'success' : row.status === 'DRAFT' ? 'info' : 'danger'
             "
@@ -400,26 +418,33 @@ onMounted(() => {
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="内容版本" width="144"
-        ><template #default="{ row }"
-          >当前草稿第 {{ row.draftVersion }} 版<br />{{
-            row.publicEnabled
-              ? '公开第 ' + row.publishedVersion + ' 版（按有效期展示）'
-              : '未对外展示'
-          }}</template
-        ></el-table-column
-      >
-      <el-table-column label="排序" prop="sort" width="64" />
+      <el-table-column label="内容版本" min-width="168">
+        <template #default="{ row }">
+          <div class="version-cell">
+            <span>当前草稿第 {{ row.draftVersion }} 版</span>
+            <span class="version-sub">
+              {{
+                row.publicEnabled
+                  ? '公开第 ' + row.publishedVersion + ' 版（按有效期展示）'
+                  : '未对外展示'
+              }}
+            </span>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="排序" prop="sort" width="68" />
       <el-table-column label="有效期（北京时间）" min-width="212">
         <template #default="{ row }">
-          <div>起 {{ row.startAt ? beijingTime(row.startAt) : '不限' }}</div>
-          <div>止 {{ row.endAt ? beijingTime(row.endAt) : '不限' }}</div>
+          <div class="time-cell">
+            <div>起 {{ row.startAt ? beijingTime(row.startAt) : '不限' }}</div>
+            <div>止 {{ row.endAt ? beijingTime(row.endAt) : '不限' }}</div>
+          </div>
         </template>
       </el-table-column>
       <el-table-column label="发布时间（北京时间）" min-width="192">
         <template #default="{ row }">{{ beijingTime(row.publishedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="190" fixed="right" class-name="content-actions">
+      <el-table-column label="操作" width="196" fixed="right" class-name="content-actions">
         <template #default="{ row }">
           <el-button link type="primary" @click="openPreview(row)">预览</el-button>
           <el-button
@@ -483,6 +508,7 @@ onMounted(() => {
         v-if="formData.publicEnabled"
         type="info"
         :closable="false"
+        class="mb-14px"
         :title="
           '正在编辑新草稿；公开第' + formData.publishedVersion + '版保持原内容，发布后才切换。'
         "
@@ -508,27 +534,31 @@ onMounted(() => {
           />
         </el-select>
       </el-form-item>
-      <p v-if="formData.type === 'TOOL_ENTRY'">{{ toolVisibility }}</p>
+      <p v-if="formData.type === 'TOOL_ENTRY'" class="ops-callout">{{ toolVisibility }}</p>
       <el-form-item label="排序"><el-input-number v-model="formData.sort" :min="0" /></el-form-item>
-      <el-form-item label="开始时间"
-        ><span>北京时间</span>
-        <el-date-picker
-          v-model="formData.startAt"
-          type="datetime"
-          format="YYYY-MM-DD HH:mm:ss"
-          value-format="YYYY-MM-DDTHH:mm:ss"
-          placeholder="不填表示立即"
-        />
+      <el-form-item label="开始时间">
+        <div class="time-input-row">
+          <span class="time-zone-tag">北京时间</span>
+          <el-date-picker
+            v-model="formData.startAt"
+            type="datetime"
+            format="YYYY-MM-DD HH:mm:ss"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="不填表示立即"
+          />
+        </div>
       </el-form-item>
-      <el-form-item label="结束时间"
-        ><span>北京时间</span>
-        <el-date-picker
-          v-model="formData.endAt"
-          type="datetime"
-          format="YYYY-MM-DD HH:mm:ss"
-          value-format="YYYY-MM-DDTHH:mm:ss"
-          placeholder="不填表示长期"
-        />
+      <el-form-item label="结束时间">
+        <div class="time-input-row">
+          <span class="time-zone-tag">北京时间</span>
+          <el-date-picker
+            v-model="formData.endAt"
+            type="datetime"
+            format="YYYY-MM-DD HH:mm:ss"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="不填表示长期"
+          />
+        </div>
       </el-form-item>
       <el-form-item label="操作原因"
         ><el-input v-model="formData.reason" type="textarea" maxlength="1000" show-word-limit
@@ -541,60 +571,64 @@ onMounted(() => {
   </Dialog>
 
   <Dialog v-model="previewVisible" title="内容预览" width="600">
-    <el-alert
-      type="info"
-      :closable="false"
-      class="mb-10px"
-      :title="
-        '预览第' +
-        previewData.version +
-        '版 · ' +
-        statusLabel(previewData.status) +
-        '；本版当前对外展示：' +
-        (previewData.visible ? '是' : '否') +
-        '；已发布版本：' +
-        (previewData.publishedVersion || '无')
-      "
-    />
-    <OpsClientPreview :item="previewData" />
+    <div class="ops-dialog-stack">
+      <el-alert
+        type="info"
+        :closable="false"
+        :title="
+          '预览第' +
+          previewData.version +
+          '版 · ' +
+          statusLabel(previewData.status) +
+          '；本版当前对外展示：' +
+          (previewData.visible ? '是' : '否') +
+          '；已发布版本：' +
+          (previewData.publishedVersion || '无')
+        "
+      />
+      <OpsClientPreview :item="previewData" />
+    </div>
     <template #footer><el-button @click="previewVisible = false">关闭</el-button></template>
   </Dialog>
   <Dialog v-model="operationVisible" :title="operationTitle" width="600">
-    <div v-if="operationRow" class="mb-12px flex flex-wrap items-center gap-8px">
-      <strong class="break-all">{{ operationRow.title }}</strong>
-      <el-tag :type="operationRow.status === 'DISABLED' ? 'warning' : 'info'">
-        {{ operationNotice ? '上次读取 · ' : '' }}{{ statusLabel(operationRow.status) }}
-      </el-tag>
-      <span>第 {{ operationRow.draftVersion }} 版</span>
-      <span v-if="operationRow.publicEnabled">
-        {{ operationNotice ? '上次公开' : '当前公开' }}第 {{ operationRow.publishedVersion }} 版
-      </span>
+    <div class="ops-dialog-stack">
+      <div v-if="operationRow" class="ops-meta-strip">
+        <strong class="break-all">{{ operationRow.title }}</strong>
+        <el-tag size="small" :type="operationRow.status === 'DISABLED' ? 'warning' : 'info'">
+          {{ operationNotice ? '上次读取 · ' : '' }}{{ statusLabel(operationRow.status) }}
+        </el-tag>
+        <span class="ops-meta-chip">第 {{ operationRow.draftVersion }} 版</span>
+        <span v-if="operationRow.publicEnabled" class="ops-meta-chip">
+          {{ operationNotice ? '上次公开' : '当前公开' }}第 {{ operationRow.publishedVersion }} 版
+        </span>
+      </div>
+      <section v-if="operation === 'publish'" class="ops-dialog-stack">
+        <OpsClientPreview :item="previewData" />
+        <p class="ops-note">
+          {{ previewData.withinTime ? '在有效期内，确认发布后对外展示。' : '不在有效期内，发布后仅在设定时段展示。' }}
+        </p>
+      </section>
+      <p v-if="operation !== 'publish'" class="ops-callout">
+        {{ operation === 'disable'
+          ? '停用后停止展示，历史内容和操作记录仍保留。'
+          : '归档后只能查看历史，不能再编辑或发布。' }}
+      </p>
+      <p v-if="operationRow?.type === 'TOOL_ENTRY'" class="ops-callout">{{ toolVisibility }}</p>
+      <div class="reason-field">
+        <label for="ops-operation-reason" class="reason-label">操作原因（必填，最多 1000 字）</label>
+        <el-input
+          id="ops-operation-reason"
+          v-model="operationReason"
+          aria-label="操作原因"
+          type="textarea"
+          :rows="3"
+          maxlength="1000"
+          show-word-limit
+          placeholder="填写操作原因"
+        />
+      </div>
+      <el-alert v-if="operationNotice" type="warning" :closable="false" :title="operationNotice" />
     </div>
-    <section
-      v-if="operation === 'publish'"
-      class="mb-12px"
-    >
-      <OpsClientPreview :item="previewData" />
-      <p class="mt-8px">{{ previewData.withinTime ? '在有效期内，确认发布后对外展示。' : '不在有效期内，发布后仅在设定时段展示。' }}</p>
-    </section>
-    <p v-if="operation !== 'publish'" class="mb-12px">
-      {{ operation === 'disable'
-        ? '停用后停止展示，历史内容和操作记录仍保留。'
-        : '归档后只能查看历史，不能再编辑或发布。' }}
-    </p>
-    <p v-if="operationRow?.type === 'TOOL_ENTRY'">{{ toolVisibility }}</p>
-    <label for="ops-operation-reason">操作原因（必填，最多 1000 字）</label>
-    <el-input
-      id="ops-operation-reason"
-      v-model="operationReason"
-      aria-label="操作原因"
-      type="textarea"
-      :rows="3"
-      maxlength="1000"
-      show-word-limit
-      placeholder="填写操作原因"
-    />
-    <el-alert v-if="operationNotice" class="mt-12px" type="warning" :closable="false" :title="operationNotice" />
     <template #footer>
       <el-button :disabled="saving" @click="operationVisible = false">取消</el-button>
       <el-button v-if="operationNotice" type="primary" :loading="saving" @click="reloadOperation">
@@ -610,23 +644,28 @@ onMounted(() => {
     width="min(820px, 94vw)" :before-close="closeHistory"
   >
     <div :key="restoreNotice || comparison?.source.version || 'history'" v-loading="historyLoading" class="ops-history">
-      <el-alert v-if="restoreNotice" type="warning" :closable="false" :title="restoreNotice">
+      <el-alert v-if="restoreNotice" type="warning" :closable="false" :title="restoreNotice" class="mb-12px">
         <el-button link type="primary" @click="readHistory(comparison?.source.version)">
           重新核对最新版本
         </el-button>
       </el-alert>
       <template v-if="comparison">
-        <p>
+        <p class="ops-meta-strip">
           预览第 {{ comparison.source.version }} 版 · {{ statusLabel(comparison.source.status) }}
           · {{ comparison.source.visible ? '本版正在展示' : '本版未展示' }}
           · 最新修订第 {{ comparison.latest.version }} 版
           · {{ comparison.latest.publicEnabled ? '公开第 ' + comparison.latest.publishedVersion + ' 版（按有效期展示）' : '未对外展示' }}
         </p>
         <OpsClientPreview :item="comparison.source" />
-        <p v-if="comparison.source.type === 'TOOL_ENTRY' || comparison.latest.type === 'TOOL_ENTRY'">
+        <p
+          v-if="comparison.source.type === 'TOOL_ENTRY' || comparison.latest.type === 'TOOL_ENTRY'"
+          class="ops-callout"
+        >
           {{ toolVisibility }}
         </p>
-        <p v-if="!comparison.source.withinTime">所选版本目前不在有效期内，发布后仍按原有效期展示。</p>
+        <p v-if="!comparison.source.withinTime" class="ops-callout">
+          所选版本目前不在有效期内，发布后仍按原有效期展示。
+        </p>
         <div v-if="differences.length" class="diff-scroll" role="region" aria-label="版本差异" tabindex="0">
         <table class="ops-diff">
           <caption>仅列出变化的内容，时间为北京时间</caption>
@@ -646,8 +685,8 @@ onMounted(() => {
           </tbody>
         </table>
         </div>
-        <p v-if="restoreBlocked">{{ restoreBlocked }}</p>
-        <el-form v-if="canRestore" label-position="top">
+        <p v-if="restoreBlocked" class="ops-callout">{{ restoreBlocked }}</p>
+        <el-form v-if="canRestore" label-position="top" class="restore-form">
           <el-form-item label="回退原因" required>
             <el-input
               v-model="restoreReason" type="textarea" :rows="2" :disabled="saving"
@@ -659,14 +698,23 @@ onMounted(() => {
       </template>
       <template v-else>
         <el-empty v-if="!history.length && !historyLoading && !restoreNotice" description="暂无历史版本" />
-        <section v-for="item in history" :key="item.version" class="mb-15px">
-          <p>第 {{ item.version }} 版 · {{ statusLabel(item.snapshot.status) }} · {{ beijingTime(item.createdAt) }}（北京时间）</p>
-          <strong>{{ item.snapshot.title }}</strong>
-          <p style="white-space: pre-wrap">{{ item.snapshot.body }}</p>
-          <p>{{ item.reason }}</p>
-          <small>操作者 {{ item.operator || '原记录未提供' }} · {{ item.ref }}</small>
-          <el-button link type="primary" @click="readHistory(item.version)">预览此版并比较</el-button>
-        </section>
+        <div v-else class="history-list">
+          <section v-for="item in history" :key="item.version" class="history-item">
+            <div class="history-item-head">
+              <div class="history-item-meta">
+                <el-tag size="small" :type="item.snapshot.status === 'PUBLISHED' ? 'success' : item.snapshot.status === 'DRAFT' ? 'info' : 'danger'">
+                  第 {{ item.version }} 版 · {{ statusLabel(item.snapshot.status) }}
+                </el-tag>
+                <span class="history-time">{{ beijingTime(item.createdAt) }}（北京时间）</span>
+              </div>
+              <el-button link type="primary" @click="readHistory(item.version)">预览此版并比较</el-button>
+            </div>
+            <strong class="history-title">{{ item.snapshot.title }}</strong>
+            <p v-if="item.snapshot.body" class="history-body">{{ item.snapshot.body }}</p>
+            <p v-if="item.reason" class="history-reason">{{ item.reason }}</p>
+            <small class="history-operator">操作者 {{ item.operator || '原记录未提供' }} · {{ item.ref }}</small>
+          </section>
+        </div>
       </template>
     </div>
     <template #footer>
@@ -682,44 +730,246 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.caiyi-ops-page {
+  font-variant-numeric: tabular-nums;
+}
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.page-title-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.page-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+.version-cell,
+.time-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.version-sub {
+  color: var(--el-text-color-secondary);
+}
 :deep(td.content-actions .cell) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 4px 8px;
 }
 :deep(td.content-actions .el-button + .el-button) { margin-left: 0; }
 .content-form :deep(.el-date-editor),
 .content-form :deep(.el-input-number) { max-width: 100%; }
+.time-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.time-zone-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  white-space: nowrap;
+}
 @media (max-width: 520px) {
   .content-form :deep(.el-form-item) { display: block; }
   .content-form :deep(.el-form-item__label) { justify-content: flex-start; }
 }
+.ops-dialog-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ops-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+.ops-meta-chip {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+.ops-callout {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-7);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ops-dialog-stack .ops-callout,
+.ops-history .ops-callout {
+  margin-bottom: 0;
+}
+.ops-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
+}
+.reason-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.reason-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
 .diff-scroll { max-width: 100%; overflow-x: auto; }
+.diff-scroll:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .diff-scroll .ops-diff { min-width: 460px; }
 .ops-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-height: 110px;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 .ops-diff {
   width: 100%;
-  margin: 16px 0;
+  margin: 4px 0;
   table-layout: fixed;
   border-collapse: collapse;
+  font-size: 13px;
 }
 .ops-diff caption {
   margin-bottom: 8px;
   text-align: left;
+  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 .ops-diff th,
 .ops-diff td {
   padding: 8px 12px;
-  border: 1px solid var(--el-border-color);
+  border: 1px solid var(--el-border-color-light);
   text-align: left;
   vertical-align: top;
   white-space: pre-wrap;
 }
-.ops-diff th { background: var(--el-fill-color-light); }
-.ops-diff th:first-child { width: 84px; }
+.ops-diff th {
+  background: var(--el-fill-color-lighter);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.ops-diff th:first-child { width: 88px; }
+.restore-form :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+}
+.history-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.history-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.history-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.history-title {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+.history-body {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+}
+.history-reason {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-extra-light);
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+.history-operator {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
 </style>

@@ -133,26 +133,35 @@ async function submit() {
     destroy-on-close
   >
     <div class="refund-sheet" :aria-busy="loading || submitting">
-      <el-alert v-if="notice" :title="notice" type="info" :closable="false" role="status" />
-      <p v-if="loading" role="status">正在核对订单、退款与权益…</p>
-      <p v-else-if="failure" role="alert" class="attention">{{ failure }}</p>
+      <el-alert v-if="notice" :title="notice" type="info" show-icon :closable="false" role="status" />
+      <p v-if="loading" class="loading-note" role="status">正在核对订单、退款与权益…</p>
+      <el-alert v-else-if="failure" type="error" show-icon :closable="false" :title="failure" role="alert" />
       <template v-else-if="review">
-        <div class="summary">
+        <div class="dialog-context-card summary">
           <b>会员 {{ review.memberId }} · {{ review.memberNickname || '未设置昵称' }}</b>
           <span>权益 {{ review.entitlementId }} · 第 {{ review.entitlementRevision }} 版 · {{ statusText(review.entitlementStatus) }}</span>
           <span>已用 {{ review.quotaUsed }} / {{ review.quotaTotal }} 次</span>
           <span>到期时间（北京）{{ beijingTime(review.expireAt) }}</span>
         </div>
-        <div class="totals">
-          <div>实付合计 · {{ review.orders.length }} 笔<strong>{{ review.totalAmount }} {{ review.currency }}</strong></div>
-          <div>渠道已确认退款<strong>{{ review.confirmedAmount }} {{ review.currency }}</strong></div>
-          <div :class="{ attention: review.refundAction === 'REQUEST' }">渠道未确认退款<strong>{{ review.unconfirmedAmount }} {{ review.currency }}</strong></div>
+        <div class="totals-grid">
+          <div class="total-card">
+            <span class="total-label">实付合计 · {{ review.orders.length }} 笔</span>
+            <strong class="total-value">{{ review.totalAmount }} {{ review.currency }}</strong>
+          </div>
+          <div class="total-card">
+            <span class="total-label">渠道已确认退款</span>
+            <strong class="total-value">{{ review.confirmedAmount }} {{ review.currency }}</strong>
+          </div>
+          <div class="total-card" :class="{ 'is-attention': review.refundAction === 'REQUEST' }">
+            <span class="total-label">渠道未确认退款</span>
+            <strong class="total-value">{{ review.unconfirmedAmount }} {{ review.currency }}</strong>
+          </div>
         </div>
-        <p v-if="complete" role="status">整组退款已完成，全部软件订单已退款，权益已终止。</p>
-        <p v-else-if="reconcile" class="attention">
+        <p v-if="complete" class="status-banner is-complete" role="status">整组退款已完成，全部软件订单已退款，权益已终止。</p>
+        <p v-else-if="reconcile" class="status-banner is-attention">
           渠道已全额退款，仍有 {{ pendingCount }} 笔软件订单待补记。补记不会再次向渠道申请退款。补记后，权益终止，剩余次数失效。
         </p>
-        <p v-else class="attention">整组退款覆盖该权益的全部实付订单，已确认的款项不会重复申请。未确认金额包含处理中款项。全部确认后，权益终止，剩余次数失效。</p>
+        <p v-else class="status-banner is-attention">整组退款覆盖该权益的全部实付订单，已确认的款项不会重复申请。未确认金额包含处理中款项。全部确认后，权益终止，剩余次数失效。</p>
         <div class="orders" tabindex="0" role="region" aria-label="整组退款明细">
           <table>
             <thead><tr><th>订单与套餐</th><th>支付单与渠道</th><th>实付金额</th><th>渠道退款状态</th></tr></thead>
@@ -174,9 +183,9 @@ async function submit() {
             </tbody>
           </table>
         </div>
-        <template v-if="actionable">
-          <p v-if="processing">已有退款在处理中，请先刷新结果。继续提交会沿用原退款单核对渠道状态。</p>
-          <label for="refund-reason">{{ reconcile ? '补记原因' : '退款原因' }}</label>
+        <div v-if="actionable" class="action-box">
+          <p v-if="processing" class="processing-note">已有退款在处理中，请先刷新结果。继续提交会沿用原退款单核对渠道状态。</p>
+          <label class="field-label" for="refund-reason">{{ reconcile ? '补记原因' : '退款原因' }}</label>
           <el-input v-model="reason" id="refund-reason" maxlength="128" show-word-limit type="textarea"
             :rows="2" :placeholder="reconcile ? '请说明补记原因，勿填写联系方式或支付凭证' : '请说明本次退款原因，勿填写联系方式或支付凭证'"
             :disabled="submitting" />
@@ -188,7 +197,7 @@ async function submit() {
               已核对全部 {{ review.orders.length }} 笔订单和未确认金额 {{ review.unconfirmedAmount }} {{ review.currency }}，同意整组全额退款
             </template>
           </el-checkbox>
-        </template>
+        </div>
       </template>
     </div>
     <template #footer>
@@ -202,26 +211,183 @@ async function submit() {
 </template>
 
 <style scoped>
-.refund-sheet { display: grid; gap: 12px; max-height: 68vh; overflow-y: auto; color: var(--el-text-color-primary); line-height: 1.55; }
-.refund-sheet > * { min-width: 0; margin: 0; }
-.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; overflow-wrap: anywhere; }
-.totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 14px; background: var(--el-fill-color-light); border-radius: 6px; }
-strong { display: block; margin-top: 4px; font-size: 19px; }
-.attention { color: #ae351c; }
-.confirm-refund:not(:disabled) { --el-button-bg-color: #b52c23; --el-button-border-color: #b52c23; --el-button-hover-bg-color: #962119; }
-.orders { max-height: 32vh; overflow: auto; }
-table { width: 100%; border-collapse: collapse; text-align: left; }
-td, th { padding: 9px; border-bottom: 1px solid var(--el-border-color-lighter); vertical-align: top; }
-th { position: sticky; top: 0; background: var(--el-fill-color-light); }
-td:first-child { max-width: 310px; overflow-wrap: anywhere; }
-td:not(:first-child) { white-space: nowrap; }
-small { display: block; margin-top: 2px; font-size: 13px; color: var(--el-text-color-regular); }
-.selected { margin-left: 6px; font-size: 12px; color: var(--el-color-primary-dark-2); }
-.ack { height: auto; white-space: normal; }
-.ack :deep(.el-checkbox__label) { color: var(--el-text-color-primary); white-space: normal; line-height: 1.6; }
+.refund-sheet {
+  display: grid;
+  gap: 12px;
+  max-height: 68vh;
+  overflow-y: auto;
+  color: var(--el-text-color-primary);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.refund-sheet > * {
+  min-width: 0;
+  margin: 0;
+}
+.loading-note {
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+.dialog-context-card {
+  padding: 10px 14px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 18px;
+  overflow-wrap: anywhere;
+}
+.totals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--el-border-color-light);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.total-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--el-bg-color);
+  min-width: 0;
+}
+.total-card.is-attention {
+  background: var(--el-color-danger-light-9);
+}
+.total-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.total-value {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.total-card.is-attention .total-value {
+  color: #ae351c;
+}
+.status-banner {
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.status-banner.is-complete {
+  background: var(--el-color-success-light-9);
+  border: 1px solid var(--el-color-success-light-7);
+  color: var(--el-color-success-dark-2);
+}
+.status-banner.is-attention {
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-7);
+  color: #ae351c;
+}
+.attention {
+  color: #ae351c;
+}
+.confirm-refund:not(:disabled) {
+  --el-button-bg-color: #b52c23;
+  --el-button-border-color: #b52c23;
+  --el-button-hover-bg-color: #962119;
+}
+.orders {
+  max-height: 32vh;
+  overflow: auto;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+td, th {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  vertical-align: top;
+}
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--el-fill-color-light);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+td:first-child {
+  max-width: 310px;
+  overflow-wrap: anywhere;
+}
+td:not(:first-child) {
+  white-space: nowrap;
+}
+small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.selected {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--el-color-primary-light-9);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--el-color-primary-dark-2);
+}
+.action-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.processing-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--el-color-warning-dark-2);
+}
+.field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+.ack {
+  height: auto;
+  white-space: normal;
+}
+.ack :deep(.el-checkbox__label) {
+  color: var(--el-text-color-primary);
+  white-space: normal;
+  line-height: 1.6;
+}
 @media (max-width: 580px) {
-  .summary { grid-template-columns: 1fr; }
-  .totals { padding: 9px; }
-  strong { font-size: 15px; }
+  .summary {
+    grid-template-columns: 1fr;
+  }
+  .totals-grid {
+    grid-template-columns: 1fr;
+  }
+  .total-value {
+    font-size: 16px;
+  }
 }
 </style>

@@ -161,150 +161,216 @@ onMounted(async () => {
 })
 </script>
 <template>
-  <ContentWrap title="计算、优化与缩水记录">
-    <el-form v-hasPermi="['caiyi:collector:update']" label-width="100px" @submit.prevent="publishRule">
-      <el-form-item label="待发布版本">
-        <el-input v-model="ruleDraft.version" :disabled="rulePublishing" />
-      </el-form-item>
-      <el-form-item label="规则">
-        <el-input v-model="ruleDraft.rule" type="textarea" :disabled="rulePublishing" />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" native-type="submit" :loading="rulePublishing"
-          :disabled="!ruleDraft.version.trim() || !ruleDraft.rule.trim()">发布规则版本</el-button>
-      </el-form-item>
-      <el-alert v-if="ruleReceipt" type="success" :closable="false"
-        :title="'已登记：' + ruleReceipt.previousVersion + ' → ' + ruleReceipt.version" />
-      <el-alert v-if="rulePublishError" type="error" :closable="false" :title="rulePublishError" />
-    </el-form>
-    <el-button v-hasPermi="['caiyi:collector:query']" :loading="ruleCatalogLoading"
-      @click="loadRuleCatalog">读取规则发布目录</el-button>
-    <el-alert v-if="ruleCatalogError" type="error" :closable="false" :title="ruleCatalogError" />
-    <el-table v-if="ruleCatalog" :data="ruleCatalog" row-key="version" empty-text="尚无登记版本">
-      <el-table-column prop="version" label="登记版本" />
-      <el-table-column label="登记状态">
-        <template #default="{ row }">{{ row.status === 'PUBLISHED' ? '当前发布' : '已退役' }}</template>
-      </el-table-column>
-      <el-table-column prop="effectiveAt" label="登记生效时刻" />
-    </el-table>
-    <el-descriptions v-if="rules" :column="1" border>
-      <el-descriptions-item label="计算引擎当前规则">{{
-        rules.currentCalculationRule
-      }}</el-descriptions-item>
-      <el-descriptions-item label="客户端优化版本">{{
-        optimizationVersionLabel(rules.currentOptimizationRule) || '未登记'
-      }}</el-descriptions-item>
-      <el-descriptions-item label="服务端优化版本">{{
-        optimizationVersionLabel(rules.currentServerOptimizationRule) || '未登记'
-      }}</el-descriptions-item>
-      <el-descriptions-item label="当前情景规则">{{
-        rules.currentComparisonRule
-      }}</el-descriptions-item>
-      <el-descriptions-item label="当前缩水求解版本">{{
-        rules.currentReductionRule
-      }}</el-descriptions-item>
-    </el-descriptions>
-    <el-collapse class="my-12px">
-      <el-collapse-item title="全部已保存记录的版本分布">
-        <el-tabs>
-          <el-tab-pane
-            v-for="report in versionReports"
-            :key="report.key"
-            :name="report.key"
-            :label="report.label"
-          >
-            <el-table :data="report.rows" empty-text="暂无已保存记录">
-              <el-table-column label="原记录版本" min-width="260"
-                ><template #default="{ row }">{{
-                  row.version || '未保存'
-                }}</template></el-table-column
-              >
-              <el-table-column label="记录数" prop="records" width="100" />
-              <el-table-column label="最早保存（北京）" width="180"
-                ><template #default="{ row }">{{
-                  fmt(row.first_record)
-                }}</template></el-table-column
-              >
-              <el-table-column label="最近保存（北京）" width="180"
-                ><template #default="{ row }">{{ fmt(row.last_record) }}</template></el-table-column
-              >
-            </el-table>
-          </el-tab-pane>
-        </el-tabs>
-      </el-collapse-item>
-    </el-collapse>
-    <el-form :inline="true" @submit.prevent="search">
-      <el-form-item label="类型"
-        ><el-select v-model="query.kind" style="width: 160px" @change="search"
-          ><el-option
-            v-for="(label, value) in kinds"
-            :key="value"
-            :value="value"
-            :label="label" /></el-select
-      ></el-form-item>
-      <el-form-item label="会员归属"><el-input v-model="query.ownerId" clearable /></el-form-item>
-      <el-form-item><el-button type="primary" native-type="submit">查询</el-button></el-form-item>
-    </el-form>
-    <el-alert v-if="rulesError" type="error" :title="rulesError" :closable="false" />
-    <el-alert v-if="error" type="error" :title="error" :closable="false" />
-    <el-table :data="rows" v-loading="loading">
-      <el-table-column
-        label="记录ID"
-        prop="id"
-        min-width="210"
-        show-overflow-tooltip
-      /><el-table-column label="会员" prop="ownerId" width="155" />
-      <el-table-column label="金额规则" prop="ruleVersion" min-width="240" show-overflow-tooltip />
-      <el-table-column
-        v-if="query.kind === 'OPTIMIZATION'"
-        label="优化算法"
-        min-width="240"
-        show-overflow-tooltip
+  <ContentWrap class="caiyi-ops-calc">
+    <div class="section-header">
+      <div class="section-title-area">
+        <h3 class="section-title">计算、优化与缩水记录</h3>
+        <span class="section-subtitle">规则版本登记、当前规则快照、版本分布与历史执行记录核对</span>
+      </div>
+      <el-button
+        v-hasPermi="['caiyi:collector:query']"
+        :loading="ruleCatalogLoading"
+        @click="loadRuleCatalog"
       >
-              <template #default="{ row }">{{
-                optimizationVersionLabel(row.optimizationVersion) || '未保存'
-              }}</template>
-      </el-table-column>
-      <el-table-column
-        v-if="query.kind === 'OPTIMIZATION'"
-        label="情景规则"
-        min-width="230"
-        show-overflow-tooltip
-      >
-        <template #default="{ row }">{{ row.comparisonVersion || '未保存' }}</template>
-      </el-table-column>
-      <el-table-column
-        v-if="query.kind === 'REDUCTION'"
-        label="求解版本"
-        prop="solverVersion"
-        min-width="180"
-        show-overflow-tooltip
+        读取规则发布目录
+      </el-button>
+    </div>
+
+    <div class="calc-stack">
+      <section v-hasPermi="['caiyi:collector:update']" class="calc-card" aria-label="规则版本发布">
+        <div class="calc-card-head">
+          <h4 class="calc-card-title">登记并发布新规则版本</h4>
+          <span class="calc-card-hint">提交前核对版本号与规则正文</span>
+        </div>
+        <el-form label-width="96px" class="rule-publish-form" @submit.prevent="publishRule">
+          <el-form-item label="待发布版本">
+            <el-input v-model="ruleDraft.version" :disabled="rulePublishing" />
+          </el-form-item>
+          <el-form-item label="规则">
+            <el-input v-model="ruleDraft.rule" type="textarea" :rows="3" :disabled="rulePublishing" />
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              native-type="submit"
+              :loading="rulePublishing"
+              :disabled="!ruleDraft.version.trim() || !ruleDraft.rule.trim()"
+            >
+              发布规则版本
+            </el-button>
+          </el-form-item>
+          <el-alert
+            v-if="ruleReceipt"
+            type="success"
+            :closable="false"
+            class="calc-alert"
+            :title="'已登记：' + ruleReceipt.previousVersion + ' → ' + ruleReceipt.version"
+          />
+          <el-alert
+            v-if="rulePublishError"
+            type="error"
+            :closable="false"
+            class="calc-alert"
+            :title="rulePublishError"
+          />
+        </el-form>
+      </section>
+
+      <el-alert
+        v-if="ruleCatalogError"
+        type="error"
+        :closable="false"
+        class="calc-alert"
+        :title="ruleCatalogError"
       />
-      <el-table-column label="状态" width="110"
-        ><template #default="{ row }">{{ row.state || '已保存结果' }}</template></el-table-column
-      >
-      <el-table-column label="已记录耗时" width="135"
-        ><template #default="{ row }">{{ duration(row.elapsedMs) }}</template></el-table-column
-      >
-      <el-table-column label="保存时间" width="190"
-        ><template #default="{ row }">{{ fmt(row.createdAt) }}</template></el-table-column
-      >
-      <el-table-column label="操作" width="80"
-        ><template #default="{ row }"
-          ><el-button type="primary" link @click="open(row)">详情</el-button></template
-        ></el-table-column
-      >
-    </el-table>
-    <Pagination
-      v-model:page="query.pageNo"
-      v-model:limit="query.pageSize"
-      :total="total"
-      @pagination="load"
-    />
+      <section v-if="ruleCatalog" class="calc-card" aria-label="规则发布目录">
+        <div class="calc-card-head">
+          <h4 class="calc-card-title">规则发布目录</h4>
+          <span class="calc-card-hint">共 {{ ruleCatalog.length }} 条登记记录</span>
+        </div>
+        <el-table :data="ruleCatalog" row-key="version" empty-text="尚无登记版本" border stripe>
+          <el-table-column prop="version" label="登记版本" min-width="220" />
+          <el-table-column label="登记状态" width="120">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'PUBLISHED' ? 'success' : 'info'" size="small">
+                {{ row.status === 'PUBLISHED' ? '当前发布' : '已退役' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="effectiveAt" label="登记生效时刻" min-width="200" />
+        </el-table>
+      </section>
+
+      <el-alert v-if="rulesError" type="error" :title="rulesError" :closable="false" />
+      <section v-if="rules" class="calc-card" aria-label="当前生效规则">
+        <div class="calc-card-head">
+          <h4 class="calc-card-title">当前生效规则</h4>
+          <span class="calc-card-hint">实时读取服务端与求解器当前登记版本</span>
+        </div>
+        <el-descriptions :column="2" border class="calc-descriptions">
+          <el-descriptions-item label="计算引擎当前规则">{{
+            rules.currentCalculationRule
+          }}</el-descriptions-item>
+          <el-descriptions-item label="客户端优化版本">{{
+            optimizationVersionLabel(rules.currentOptimizationRule) || '未登记'
+          }}</el-descriptions-item>
+          <el-descriptions-item label="服务端优化版本">{{
+            optimizationVersionLabel(rules.currentServerOptimizationRule) || '未登记'
+          }}</el-descriptions-item>
+          <el-descriptions-item label="当前情景规则">{{
+            rules.currentComparisonRule
+          }}</el-descriptions-item>
+          <el-descriptions-item label="当前缩水求解版本">{{
+            rules.currentReductionRule
+          }}</el-descriptions-item>
+        </el-descriptions>
+      </section>
+
+      <el-collapse class="calc-collapse">
+        <el-collapse-item title="全部已保存记录的版本分布">
+          <el-tabs>
+            <el-tab-pane
+              v-for="report in versionReports"
+              :key="report.key"
+              :name="report.key"
+              :label="report.label"
+            >
+              <el-table :data="report.rows" empty-text="暂无已保存记录" border stripe>
+                <el-table-column label="原记录版本" min-width="260"
+                  ><template #default="{ row }">{{
+                    row.version || '未保存'
+                  }}</template></el-table-column
+                >
+                <el-table-column label="记录数" prop="records" width="100" />
+                <el-table-column label="最早保存（北京）" width="180"
+                  ><template #default="{ row }">{{
+                    fmt(row.first_record)
+                  }}</template></el-table-column
+                >
+                <el-table-column label="最近保存（北京）" width="180"
+                  ><template #default="{ row }">{{ fmt(row.last_record) }}</template></el-table-column
+                >
+              </el-table>
+            </el-tab-pane>
+          </el-tabs>
+        </el-collapse-item>
+      </el-collapse>
+
+      <div class="filter-toolbar">
+        <el-form :inline="true" class="query-form" @submit.prevent="search">
+          <el-form-item label="类型"
+            ><el-select v-model="query.kind" style="width: 160px" @change="search"
+              ><el-option
+                v-for="(label, value) in kinds"
+                :key="value"
+                :value="value"
+                :label="label" /></el-select
+          ></el-form-item>
+          <el-form-item label="会员归属"><el-input v-model="query.ownerId" clearable /></el-form-item>
+          <el-form-item><el-button type="primary" native-type="submit">查询</el-button></el-form-item>
+        </el-form>
+      </div>
+
+      <el-alert v-if="error" type="error" :title="error" :closable="false" />
+      <el-table :data="rows" v-loading="loading" border stripe>
+        <el-table-column
+          label="记录ID"
+          prop="id"
+          min-width="210"
+          show-overflow-tooltip
+        /><el-table-column label="会员" prop="ownerId" width="155" />
+        <el-table-column label="金额规则" prop="ruleVersion" min-width="240" show-overflow-tooltip />
+        <el-table-column
+          v-if="query.kind === 'OPTIMIZATION'"
+          label="优化算法"
+          min-width="240"
+          show-overflow-tooltip
+        >
+                <template #default="{ row }">{{
+                  optimizationVersionLabel(row.optimizationVersion) || '未保存'
+                }}</template>
+        </el-table-column>
+        <el-table-column
+          v-if="query.kind === 'OPTIMIZATION'"
+          label="情景规则"
+          min-width="230"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">{{ row.comparisonVersion || '未保存' }}</template>
+        </el-table-column>
+        <el-table-column
+          v-if="query.kind === 'REDUCTION'"
+          label="求解版本"
+          prop="solverVersion"
+          min-width="180"
+          show-overflow-tooltip
+        />
+        <el-table-column label="状态" width="110"
+          ><template #default="{ row }">{{ row.state || '已保存结果' }}</template></el-table-column
+        >
+        <el-table-column label="已记录耗时" width="135"
+          ><template #default="{ row }">{{ duration(row.elapsedMs) }}</template></el-table-column
+        >
+        <el-table-column label="保存时间" width="190"
+          ><template #default="{ row }">{{ fmt(row.createdAt) }}</template></el-table-column
+        >
+        <el-table-column label="操作" width="80" fixed="right"
+          ><template #default="{ row }"
+            ><el-button type="primary" link @click="open(row)">详情</el-button></template
+          ></el-table-column
+        >
+      </el-table>
+      <Pagination
+        v-model:page="query.pageNo"
+        v-model:limit="query.pageSize"
+        :total="total"
+        @pagination="load"
+      />
+    </div>
   </ContentWrap>
   <el-dialog v-model="visible" title="计算记录" width="85%" append-to-body>
-    <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" />
-    <div v-loading="detailLoading" v-if="detail">
+    <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" class="mb-12px" />
+    <div v-loading="detailLoading" v-if="detail" class="record-detail">
       <el-descriptions :column="2" border>
         <el-descriptions-item label="记录ID">{{ detail.id }}</el-descriptions-item
         ><el-descriptions-item label="类型">{{ kinds[detail.kind] }}</el-descriptions-item>
@@ -361,11 +427,131 @@ onMounted(async () => {
   </el-dialog>
 </template>
 <style scoped>
+.caiyi-ops-calc {
+  font-variant-numeric: tabular-nums;
+}
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.section-title-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.section-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.calc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.calc-card {
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+}
+.calc-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+.calc-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.calc-card-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.rule-publish-form :deep(.el-form-item:last-of-type) {
+  margin-bottom: 0;
+}
+.calc-alert {
+  margin-top: 10px;
+}
+.calc-descriptions :deep(.el-descriptions__body) {
+  background: var(--el-bg-color);
+}
+.calc-collapse {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.calc-collapse :deep(.el-collapse-item__header) {
+  padding: 0 14px;
+  background: var(--el-fill-color-lighter);
+  font-size: 13px;
+  font-weight: 600;
+}
+.calc-collapse :deep(.el-collapse-item__wrap) {
+  border-bottom: none;
+}
+.calc-collapse :deep(.el-collapse-item__content) {
+  padding: 12px 14px;
+}
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.query-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+.record-detail {
+  font-variant-numeric: tabular-nums;
+}
 .record-json {
   max-height: 460px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 12px;
+  line-height: 1.55;
+}
+@media (max-width: 768px) {
+  .rule-publish-form :deep(.el-form-item) {
+    display: block;
+  }
+  .rule-publish-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+  }
 }
 </style>
