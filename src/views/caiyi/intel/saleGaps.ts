@@ -10,11 +10,15 @@ const labels: Record<string, string> = {
   NOT_RELEASED: '已有原件，未核准发布', PENDING_RESULT: '待开奖', INITIAL_KNOWN: '已核初始',
   INITIAL_UNKNOWN: '初始待核',
   UNKNOWN: '清单范围未知', GROUPS_UNAVAILABLE: '缺少官方分组，无法确认清单范围',
-  INDEPENDENT_CHECK_REQUIRED: '等待独立清单核对', MATCHED: '清单一致', MISMATCH: '清单不一致',
+  AUTO_VERIFIED: '自动核对范围',
+  INDEPENDENT_CHECK_REQUIRED: '需人工独立核对', MATCHED: '独立全日核准', MISMATCH: '独立核对不一致（已阻断）',
+  DIFFERENT: '官方赛程与计算器在售清单存在差异', NO_OPEN_ROWS: '本次观察无明确在售行',
+  INCOMPLETE: '官方双源在售比对凭据不完整', INCOMPLETE_EVIDENCE: '本次快照证据不完整',
+  NO_OBSERVATION: '尚无可用观察',
   VERIFIED: '已核准', NOT_ASSESSED: '尚未核对', NOT_REOBSERVED: '后续清单未出现',
   PENDING: '待处理', BLOCKED: '受阻', PUBLISHED: '已发布', LATE: '超期',
   PARTIAL: '部分取得', WAITING: '等待后续执行', PAUSED: '已暂停',
-  SUPERSEDED: '已失效', UNCONFIRMED: '在售状态未确认', NEWS_APPROVAL_REQUIRED: '需授权报道',
+  SUPERSEDED: '已失效', ON_SALE: '在售', SUSPENDED: '明确暂停', NOT_LISTED: '本次未列为在售', UNCONFIRMED: '在售状态未确认', NEWS_APPROVAL_REQUIRED: '需授权报道',
   NOT_GENERATED: '未生成', SALE_NOT_PROVEN: '开售状态未证实', DISCOVERED_AFTER_CLOSE: '发现时已过售止时间',
   NO_SHARED_TABLE: '没有共同积分榜', SALE_CLOSE_UNKNOWN: '售止时间未核准',
   PREMATCH: '赛前', LAST_6: '近 6 场',
@@ -31,6 +35,23 @@ const labels: Record<string, string> = {
 
 export function saleLabel(key?: string | null) {
   return key ? labels[key] || contextReasonLabel(key) : '—'
+}
+
+export function saleScopeLabel(scope?: string | null) {
+  if (scope === 'AUTO_VERIFIED') return '自动核对范围'
+  if (scope === 'MATCHED') return '独立全日核准'
+  if (scope === 'MISMATCH') return '独立核对不一致（已阻断）'
+  if (scope === 'INDEPENDENT_CHECK_REQUIRED') return '需人工独立核对'
+  if (scope === 'GROUPS_UNAVAILABLE') return '缺少官方分组，无法确认范围'
+  if (scope === 'UNKNOWN') return '清单范围未知'
+  return saleLabel(scope)
+}
+
+export function saleAutoCheckLabel(state?: string | null) {
+  if (state === 'PASSED') return '自动核对通过'
+  if (state === 'REVIEW_REQUIRED') return '自动核对异常，需人工复核'
+  if (state === 'PENDING') return '自动核对等待中'
+  return '暂无自动核对'
 }
 
 const guidance: Record<string, string> = {
@@ -99,15 +120,19 @@ function rank(state: string) {
 
 export function describeSaleGap(row: SaleItem) {
   const historical = !!row.supersededAt || !row.currentObservation
+  const suspended = !historical && row.saleState === 'SUSPENDED'
+  const notListed = !historical && row.saleState === 'NOT_LISTED'
+  const nonOnSale = suspended || notListed
   const active = row.requirements.filter(req => req.state !== 'SUPERSEDED')
   const statuses = columns.map(def => columnStatus(def, active))
   const missing = statuses.filter(col => col.gap)
   const pendingDraw = row.drawCoverage.some(draw =>
     [draw.draw, draw.prize, draw.historyState].includes('IDENTITY_PENDING'))
-  const identityPending = row.saleState === 'UNCONFIRMED' || row.bindingState !== 'VERIFIED' || pendingDraw
-  const incomplete = !historical && !statuses.every(col => col.allPublished)
-  const late = !historical && active.some(entry => entry.state === 'LATE')
-  const hasGap = !historical && (identityPending || missing.length > 0)
+  const identityPending =
+    !historical && !nonOnSale && (row.saleState === 'UNCONFIRMED' || row.bindingState !== 'VERIFIED' || pendingDraw)
+  const incomplete = !historical && !nonOnSale && !statuses.every(col => col.allPublished)
+  const late = !historical && !nonOnSale && active.some(entry => entry.state === 'LATE')
+  const hasGap = !historical && !nonOnSale && (identityPending || missing.length > 0)
 
   function firstGap() {
     if (!hasGap) return null
@@ -132,7 +157,7 @@ export function describeSaleGap(row: SaleItem) {
     }
   }
   return {
-    historical, identityPending, late, incomplete, hasGap, missing, columns: statuses,
-    allPublished: !historical && !identityPending && !incomplete, primary: firstGap()
+    historical, suspended, notListed, identityPending, late, incomplete, hasGap, missing, columns: statuses,
+    allPublished: !historical && !nonOnSale && !identityPending && !incomplete, primary: firstGap()
   }
 }

@@ -133,6 +133,12 @@ export interface DailySalesProof {
   observedOnSale?: number | null
   boundOnSale?: number | null
   inventoryCount?: number | null
+  autoCheck?: {
+    state: 'PASSED' | 'REVIEW_REQUIRED' | 'PENDING'
+    reason?: string | null
+    observedAt?: string | null
+    total?: number | null
+  } | null
   review?: {
     id?: number | null
     total?: number | null

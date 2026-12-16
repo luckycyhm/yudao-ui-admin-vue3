@@ -62,6 +62,9 @@ const hasCheckDiff = computed(() => {
     )
   )
 })
+const hasReconciliationAnomaly = computed(
+  () => reconciliation.value.conflicts.length > 0 || reconciliation.value.onlyResults.length > 0
+)
 const hasPrevChanges = computed(() =>
   Boolean(
     props.audit.previousObservationId &&
@@ -228,12 +231,12 @@ function latest() {
     </header>
 
     <p class="audit-boundary-note">
-      同源自检仅限本次返回范围，不代表全日完整，与独立清单核对分开保留。切换留存观察仅重读对应快照，归档原件与历史回看均不可执行写操作。
+      同源自检与官方双源自动核对仅限本次观察范围，不代表独立全日核准，与自愿独立清单核对分开保留；若独立核对不一致将阻断当前分母。切换留存观察仅重读对应快照，归档原件与历史回看均不可执行写操作。
     </p>
 
     <div v-if="isCurrentArchive" class="audit-callout audit-callout-archive" role="status">
       <strong>历史归档原件（只读 · 未发布）：</strong>
-      仅用于每日累计、观察差异与开奖旁证，不生成归属评估，不允许核准独立清单、纠正归属或触发重核；快照自检通过仅证明原件内自洽，未取得独立清单仍缺分母。
+      仅用于每日累计、观察差异与开奖旁证，不生成归属评估，不允许核准独立清单、纠正归属或触发重核；快照自检通过仅证明原件内自洽，归档原件不参与自动核对生效，不计算当前分母。
     </div>
 
     <div class="audit-cards">
@@ -362,7 +365,7 @@ function latest() {
     </div>
 
     <!-- Cumulative Summary & Reconciliation -->
-    <div class="audit-cum-box">
+    <div id="sale-daily-audit-reconciliation" class="audit-cum-box">
       <div class="audit-cum-head">
         <div class="audit-cum-stats">
           <strong>本日累计留存</strong>
@@ -372,7 +375,9 @@ function latest() {
           <span>清单曾出现 <b>{{ audit.everSeen }}</b> 场</span>
           <span>曾明确在售 <b>{{ audit.everOnSale }}</b> 场</span>
         </div>
-        <span class="audit-note">日累计场号对比：仅赛程含未赛和未到开奖，不能据此认定遗漏。</span>
+        <span class="audit-note">
+          日累计场号对比：仅赛程含未赛和未到开奖、待核含日期候选，均不按漏场处理；后到开奖不改变当时自动核对或独立核准。
+        </span>
       </div>
 
       <div class="audit-rec-grid">
@@ -442,7 +447,7 @@ function latest() {
         </div>
       </details>
 
-      <details class="audit-fold">
+      <details class="audit-fold" :open="hasReconciliationAnomaly">
         <summary class="audit-fold-summary">
           <span class="audit-fold-title">开奖旁证对照</span>
           <span class="audit-fold-count">{{ historyRows.length }} 场</span>

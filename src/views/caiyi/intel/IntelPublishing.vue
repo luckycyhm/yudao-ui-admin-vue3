@@ -15,7 +15,7 @@ const labels: Record<string, string> = {
   SELECTED: '入选', OBSERVE: '观察', REJECTED: '未纳入',
   REJECTED_IDENTITY_NOT_VERIFIED: '销售身份尚未核实',
   REJECTED_MATCH_NOT_BOUND: '尚未绑定到已核准比赛',
-  REJECTED_NOT_ON_SALE: '当前售态不在售或待确认',
+  REJECTED_NOT_ON_SALE: '当前售态非在售（暂停、本次未列为在售或待确认）',
   REJECTED_MISSING_KICKOFF: '开球时间待核',
   REJECTED_ALREADY_STARTED: '已开赛，不再纳入本期',
   REJECTED_NO_PUBLICATION_RIGHT: '单场内容暂未获展示许可或已更正撤回',
@@ -36,12 +36,23 @@ const labels: Record<string, string> = {
   UPCOMING_CHECKPOINT: '临近节点', ELIGIBLE_ONLY: '仅合规',
   COMPETITION_DIVERSITY: '赛事多样性', KICKOFF_ASC: '开球升序',
   OFFICIAL_NUMBER_ASC: '官方编号升序', EDITORIAL_REORDER: '编辑调序',
-  ON_SALE: '在售', UNCONFIRMED: '待确认', VERIFIED: '已核准', MATCHED: '清单一致',
+  ON_SALE: '在售', SUSPENDED: '明确暂停', NOT_LISTED: '本次未列为在售', UNCONFIRMED: '待确认', VERIFIED: '已核准',
+  AUTO_VERIFIED: '自动核对范围', MATCHED: '独立全日核准', MISMATCH: '独立核对不一致（已阻断）',
+  INDEPENDENT_CHECK_REQUIRED: '需人工独立核对', GROUPS_UNAVAILABLE: '缺少官方分组，无法确认范围',
+  UNKNOWN: '清单范围未知', OBSERVED: '已观察', NO_OBSERVATION: '无可用观察', OBSERVED_EMPTY: '空清单观察',
+  DIFFERENT: '官方赛程与计算器在售清单存在差异', NO_OPEN_ROWS: '无明确在售行',
+  INCOMPLETE: '双源比对凭据不完整', INCOMPLETE_EVIDENCE: '快照证据不完整',
   OPEN: '公开全文', SUMMARY: '仅摘要', PREMATCH: '赛前', REVIEW: '赛后复盘',
   HOME: '主队', AWAY: '客队', CONFIRMED: '正式名单', EXPECTED: '预计名单',
   EVIDENCE: '证据', LINEUP: '阵容', SCHEDULE: '赛程', STATUS: '状态'
 }
+const autoCheckLabels: Record<string, string> = {
+  PASSED: '自动核对通过',
+  REVIEW_REQUIRED: '自动核对异常，需人工复核',
+  PENDING: '自动核对等待中'
+}
 const label = (key?: string | null) => (key == null ? '—' : labels[key] || key)
+const autoCheckLabel = (state?: string | null) => (state ? autoCheckLabels[state] || state : '暂无自动核对')
 const labelList = (keys?: string[] | null) => (keys || []).map(k => label(k)).join('、') || '—'
 const beijing = (value?: string | null) => value ? `${time(value)}（北京时间）` : '—'
 const baseState = (revision: number, withdrawn: boolean) =>
@@ -505,23 +516,67 @@ async function withdrawMatch() {
               title="本次预览未达到发布条件，当前基版状态不变。" />
           </div>
           <h4>销售覆盖</h4>
+          <el-alert
+            v-if="dailyPreview.salesProof?.scope === 'MISMATCH' || dailyPreview.salesProof?.review?.verdict === 'MISMATCH'"
+            type="error"
+            :closable="false"
+            class="mb-10px"
+            title="独立清单核对不一致，已阻断本期分母与发布；请到「赛前资料覆盖」核实差异后重新提交独立核对。"
+          />
+          <el-alert
+            v-else-if="dailyPreview.salesProof?.scope === 'AUTO_VERIFIED'"
+            type="info"
+            :closable="false"
+            class="mb-10px"
+            title="本期销售覆盖按自动核对范围确认分母（正常日默认生效，非独立全日核准；无需强制人工独立核对）。"
+          />
+          <el-alert
+            v-else-if="dailyPreview.salesProof?.scope === 'MATCHED'"
+            type="success"
+            :closable="false"
+            class="mb-10px"
+            title="本期销售覆盖已通过独立全日核准确认分母。"
+          />
+          <el-alert
+            v-else-if="dailyPreview.salesProof?.autoCheck?.state === 'REVIEW_REQUIRED' || dailyPreview.salesProof?.scope === 'INDEPENDENT_CHECK_REQUIRED' || dailyPreview.salesProof?.scope === 'GROUPS_UNAVAILABLE'"
+            type="warning"
+            :closable="false"
+            class="mb-10px"
+            :title="'自动核对异常，需到「赛前资料覆盖」复核或按权限提交独立清单核对' + (dailyPreview.salesProof?.autoCheck?.reason ? '：' + label(dailyPreview.salesProof.autoCheck.reason) : '。')"
+          />
+          <el-alert
+            v-else-if="dailyPreview.salesProof?.autoCheck?.state === 'PENDING'"
+            type="info"
+            :closable="false"
+            class="mb-10px"
+            :title="'自动核对等待中，分母尚未确认' + (dailyPreview.salesProof?.autoCheck?.reason ? '：' + label(dailyPreview.salesProof.autoCheck.reason) : '。')"
+          />
           <el-descriptions v-if="dailyPreview.salesProof" :column="3" border size="small">
             <el-descriptions-item label="销售日">{{ dailyPreview.salesProof.businessDate || '—' }}</el-descriptions-item>
             <el-descriptions-item label="观察号">{{ dailyPreview.salesProof.observationId || '—' }}</el-descriptions-item>
             <el-descriptions-item label="快照">{{ dailyPreview.salesProof.snapshotId || '—' }}</el-descriptions-item>
             <el-descriptions-item label="观察时间">{{ time(dailyPreview.salesProof.observedAt) }}</el-descriptions-item>
             <el-descriptions-item label="清单状态">{{ label(dailyPreview.salesProof.state) }}</el-descriptions-item>
-            <el-descriptions-item label="清单范围">{{ label(dailyPreview.salesProof.scope) }}</el-descriptions-item>
+            <el-descriptions-item label="核对范围">{{ label(dailyPreview.salesProof.scope) }}</el-descriptions-item>
             <el-descriptions-item label="分组数">{{ dailyPreview.salesProof.groupCount ?? '—' }}</el-descriptions-item>
             <el-descriptions-item label="观察/声明">{{ dailyPreview.salesProof.observedCount ?? '—' }} / {{ dailyPreview.salesProof.declaredCount ?? '—' }}</el-descriptions-item>
-            <el-descriptions-item label="在售分母">{{ dailyPreview.salesProof.denominator ?? '待确认' }}</el-descriptions-item>
+            <el-descriptions-item label="在售分母">{{ dailyPreview.salesProof.scope === 'MISMATCH' || dailyPreview.salesProof.review?.verdict === 'MISMATCH' ? '已阻断' : (dailyPreview.salesProof.denominator ?? '待确认') }}</el-descriptions-item>
             <el-descriptions-item label="明确在售">{{ dailyPreview.salesProof.observedOnSale ?? '—' }}</el-descriptions-item>
             <el-descriptions-item label="已核准在售">{{ dailyPreview.salesProof.boundOnSale ?? '—' }}</el-descriptions-item>
             <el-descriptions-item label="全量核对">{{ dailyPreview.salesProof.inventoryCount ?? '—' }} 场</el-descriptions-item>
-            <el-descriptions-item label="独立核对">
-              {{ label(dailyPreview.salesProof.review?.verdict) }} · {{ dailyPreview.salesProof.review?.total ?? '—' }} 场
+            <el-descriptions-item label="自动核对">
+              <template v-if="dailyPreview.salesProof.autoCheck">
+                {{ autoCheckLabel(dailyPreview.salesProof.autoCheck.state) }}<template v-if="dailyPreview.salesProof.autoCheck.total != null"> · {{ dailyPreview.salesProof.autoCheck.total }} 场</template><template v-if="dailyPreview.salesProof.autoCheck.observedAt"> · {{ time(dailyPreview.salesProof.autoCheck.observedAt) }}</template><template v-if="dailyPreview.salesProof.autoCheck.reason">（{{ label(dailyPreview.salesProof.autoCheck.reason) }}）</template>
+              </template>
+              <template v-else>—</template>
             </el-descriptions-item>
-            <el-descriptions-item label="核对凭证">{{ dailyPreview.salesProof.review?.evidenceRef || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="独立核对">
+              <template v-if="dailyPreview.salesProof.review">
+                {{ label(dailyPreview.salesProof.review.verdict) }} · {{ dailyPreview.salesProof.review.total ?? '—' }} 场
+              </template>
+              <template v-else>{{ dailyPreview.salesProof.scope === 'AUTO_VERIFIED' ? '未提交（正常日无需强制）' : '未提交' }}</template>
+            </el-descriptions-item>
+            <el-descriptions-item label="独立凭证">{{ dailyPreview.salesProof.review?.evidenceRef || '—' }}</el-descriptions-item>
             <el-descriptions-item label="采集暂停">{{ dailyPreview.salesProof.paused ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
           <el-table v-if="dailyPreview.salesProof?.salesStates?.length" :data="dailyPreview.salesProof.salesStates"

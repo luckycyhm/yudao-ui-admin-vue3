@@ -120,7 +120,7 @@ export interface SaleItem extends SaleKey {
   openMarkets: string[]
   drawCoverage: Array<{ market: string; draw: string; prize: string; revision: string | null
     historyCount: number; historyRevision: number | null; historyState: string }>
-  saleState: 'ON_SALE' | 'UNCONFIRMED'
+  saleState: 'ON_SALE' | 'SUSPENDED' | 'NOT_LISTED' | 'UNCONFIRMED'
   sellStatus: string | null
   fixtureId: string | null
   bindingRevision: number | null
@@ -204,6 +204,12 @@ export interface SaleAudit {
   matches: SaleAuditMatch[]
   history: SaleAuditHistory[]
 }
+export interface SaleAutoCheck {
+  state: 'PASSED' | 'REVIEW_REQUIRED' | 'PENDING'
+  reason: string | null
+  observedAt: string | null
+  total: number | null
+}
 export interface SaleCoverage {
   businessDate: string
   state: 'OBSERVED' | 'NO_OBSERVATION' | 'OBSERVED_EMPTY'
@@ -221,6 +227,7 @@ export interface SaleCoverage {
   boundOnSale?: number
   scope: string
   denominator: number | null
+  autoCheck?: SaleAutoCheck | null
   review?: { evidenceRef: string; verdict: string; total: number; comparedAt: string }
   audit: SaleAudit
   list: SaleItem[]
