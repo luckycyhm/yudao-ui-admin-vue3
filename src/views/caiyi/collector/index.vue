@@ -110,10 +110,7 @@
             <div class="resource-val">{{
               !resources.scoreScheduleEnabled ? '未启用' : resources.paused ? '已暂停' : '已启用'
             }}</div>
-            <small
-              >每轮间隔 {{ resources.scoreRefreshDelayMs / 1000 }} 秒 ·
-              {{ scoreScopes }}及在赛详情</small
-            >
+            <small>{{ scoreScopes }}</small>
           </div>
           <div class="resource-item">
             <div class="resource-head">
@@ -518,11 +515,17 @@ const overviewProblem = computed(() => {
     ? '部分发布数据暂不可读，缺失项以横线标出。请刷新后再判断是否需要补采。'
     : ''
 })
-const scoreScopes = computed(() =>
-  resources.value?.scoreRefreshScopes
-    .map((s) => (s === 'jczq' ? '竞彩' : s === 'all' ? '全部赛事' : s))
-    .join('、')
-)
+const scoreScopes = computed(() => {
+  const data = resources.value
+  if (!data) return ''
+  const fast = data.scoreRefreshScopes
+    .filter((s) => s !== 'all')
+    .map((s) => (s === 'jczq' ? '竞彩' : s))
+  const detail = [...fast, '在赛详情'].join('、') + `每 ${data.scoreRefreshDelayMs / 1000} 秒`
+  return data.scoreRefreshScopes.includes('all')
+    ? `${detail} · 全部赛事每 ${data.scoreAllRefreshDelayMs / 1000} 秒，首轮和北京时间换日时刷新`
+    : detail
+})
 const cooldowns = computed(() =>
   Object.entries(externalStatus.value?.cooldownRemainingSeconds ?? {})
     .filter(([, seconds]) => seconds > 0)

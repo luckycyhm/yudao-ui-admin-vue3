@@ -30,6 +30,7 @@ export interface CollectorResources {
   listScheduleEnabled: boolean
   scoreScheduleEnabled: boolean
   scoreRefreshDelayMs: number
+  scoreAllRefreshDelayMs: number
   scoreRefreshScopes: string[]
   listRefreshIntervalMs: number
   listRefreshUsesDefault: boolean
