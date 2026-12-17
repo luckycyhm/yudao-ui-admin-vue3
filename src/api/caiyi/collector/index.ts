@@ -52,6 +52,14 @@ export const getCalculationCapacity = (): Promise<CalculationCapacity> =>
   request.get({ url: '/caiyi/collector/resources/calculation' })
 export const setCalculationCapacity = (limit: number) =>
   request.post({ url: '/caiyi/collector/resources/calculation', data: { limit } })
+export interface CollectorScoreWindowDates {
+  from: string
+  through: string
+  processedDates: string[]
+  unlistedRanges: Array<{ from: string; through: string }>
+  uncoveredDates: string[]
+  confirmedEmptyDates: string[]
+}
 export interface CollectorTask {
   id: string
   generation: number
@@ -60,6 +68,7 @@ export interface CollectorTask {
   checkpoint: string | null
   allowedActions: Array<'PAUSE' | 'RESUME'>
   externalBatch?: { sourcePublishedCount?: number }
+  scoreWindowDates?: CollectorScoreWindowDates
   fixture_id: string | null
   market: string | null
   fixtures_count: number | null
