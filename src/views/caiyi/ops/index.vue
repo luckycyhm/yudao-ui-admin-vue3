@@ -355,7 +355,6 @@ onMounted(() => {
     <header class="page-header">
       <div class="page-title-area">
         <h2 class="page-title">运营内容与配置</h2>
-        <span class="page-subtitle">公告、活动、工具入口与帮助内容的草稿编辑、只读预览、发布停用及历史回退</span>
       </div>
       <el-button type="primary" v-hasPermi="['caiyi:ops:update']" @click="openForm()">
         新增内容
@@ -752,10 +751,6 @@ onMounted(() => {
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.page-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .filter-toolbar {
   display: flex;

@@ -49,7 +49,6 @@ function toggle() {
     <div class="conversion-title">
       <div class="conversion-heading">
         <h3>渠道转化与会员回访</h3>
-        <span class="conversion-subtitle">公开入口访问转化、跨日回访、首读复访与全站会员订单核对</span>
       </div>
       <el-button
         text
@@ -224,10 +223,6 @@ function toggle() {
   font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.conversion-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .conversion-tools {
   margin-top: 12px;

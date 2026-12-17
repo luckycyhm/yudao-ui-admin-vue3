@@ -458,12 +458,6 @@ async function withdrawMatch() {
 
 <template>
   <div class="publishing">
-    <el-alert
-      type="info"
-      :closable="false"
-      class="mb-10px"
-      title="先预览，再决定是否发布。预览不改变已发布内容，切换对象后需重新预览。发布和撤回均须填写理由并确认。"
-    />
     <el-tabs v-model="activeTab">
       <el-tab-pane label="每日情报" name="daily">
         <el-form inline @submit.prevent="previewDaily">
@@ -476,7 +470,7 @@ async function withdrawMatch() {
           </el-form-item>
         </el-form>
         <section class="moves">
-          <p class="section-title">编辑调序（仅调整已入选条目顺序，须逐项说明理由；修改后需重新预览）</p>
+          <p class="section-title">入选条目调序</p>
           <el-table :data="dailyMoves" size="small" empty-text="未设置调序，按规则默认排序">
             <el-table-column label="销售身份" min-width="150">
               <template #default="{ row }">
@@ -709,7 +703,6 @@ async function withdrawMatch() {
             <el-button type="danger" plain v-hasPermi="['caiyi:ops:update']" :loading="dailySubmitting"
               :disabled="dailySubmitting || dailyPreviewing || !canManage || dailyPreview.withdrawn || dailyPreview.baseRevision < 1 || !dailyReason.trim()"
               @click="withdrawDaily">撤回当前版本</el-button>
-            <span class="hint">预览需 caiyi:ops:query，发布与撤回需 caiyi:ops:update。</span>
           </div>
         </template>
       </el-tab-pane>
@@ -741,7 +734,7 @@ async function withdrawMatch() {
               :disabled="matchPreviewing || matchSubmitting">预览单场</el-button>
           </el-form-item>
         </el-form>
-        <p class="hint">更改选项后请重新预览。{{ matchCorrection
+        <p class="hint">{{ matchCorrection
           ? '纠错会停用上个版本。首发和已撤回的版本无法纠错。'
           : '正常发布会保存新版本，只有更正原文时才勾选纠错。' }}</p>
         <el-alert v-if="matchError" class="mb-10px" type="error" :closable="false" :title="matchError" />
@@ -808,7 +801,6 @@ async function withdrawMatch() {
             <el-button type="danger" plain v-hasPermi="['caiyi:ops:update']" :loading="matchSubmitting"
               :disabled="matchSubmitting || matchPreviewing || !canManage || matchPreview.withdrawn || matchPreview.baseRevision < 1 || !matchReason.trim()"
               @click="withdrawMatch">撤回当前版本</el-button>
-            <span class="hint">预览需 caiyi:ops:query，发布与撤回需 caiyi:ops:update。</span>
           </div>
         </template>
       </el-tab-pane>
@@ -999,15 +991,6 @@ async function withdrawMatch() {
   overflow-wrap: anywhere;
 }
 
-.preview-head code {
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-primary);
-  font-size: 12px;
-}
-
 h4 {
   display: flex;
   align-items: center;
@@ -1186,10 +1169,6 @@ p.hint {
 
   .publishing :deep(.el-descriptions__body) {
     overflow-x: auto;
-  }
-
-  .actions .hint {
-    flex-basis: 100%;
   }
 }
 </style>

@@ -116,7 +116,7 @@
             <span class="count-pill">{{ overview ? filteredChannels.length + ' 个渠道' : '未取得' }}</span>
           </div>
           <span class="stat-sub" aria-live="polite">
-            {{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }} · 部分完成单独计数，可与成功、失败并存。最近运行和最近成功可追溯到更早时间。
+            {{ overview ? '展示 ' + filteredChannels.length + ' 个渠道' : '未取得渠道数据' }}
           </span>
         </div>
         <el-table
@@ -330,7 +330,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="扫描报告" name="scan" lazy>
-        <el-empty v-if="!scan" :description="scanError ? '请重新扫描' : '点击「综合扫描」生成运行状态报告'" />
+        <el-empty v-if="!scan" :description="scanError ? '请重新扫描' : '暂无扫描结果'" />
         <template v-else>
           <el-alert
             :type="scanFailures ? 'error' : scanWarnings ? 'warning' : scanSkipped ? 'info' : 'success'"

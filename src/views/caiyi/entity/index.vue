@@ -3,7 +3,6 @@
     <header class="page-header">
       <div class="page-title-area">
         <h2 class="page-title">实体映射与数据更正</h2>
-        <span class="page-subtitle">来源别名映射、差异核对、比赛字段修订及合并拆分审计记录</span>
       </div>
     </header>
 
@@ -212,7 +211,6 @@
         <section class="panel-card" aria-label="读取并提交比赛字段更正">
           <div class="panel-card-head">
             <strong class="panel-card-title">读取当前值并发布修订</strong>
-            <span class="toolbar-meta">先读取当前值，核对后再发布更正或恢复来源值</span>
           </div>
           <el-form :inline="true" :model="correction" class="query-form">
             <el-form-item label="比赛 ID">
@@ -540,7 +538,6 @@
             :value="target.id"
           />
         </el-select>
-        <div class="field-hint">合并完成后，可在回执中查看关联比赛和报价数量。</div>
       </el-form-item>
       <el-form-item label="原因" required>
         <el-input
@@ -1173,10 +1170,6 @@ onMounted(async () => {
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.page-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .filter-toolbar {
   display: flex;

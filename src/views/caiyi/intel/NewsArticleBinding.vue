@@ -86,7 +86,7 @@ function submit() {
 
 <template>
   <section class="news-binding" aria-label="球员新闻报道关联">
-    <p class="binding-title">球员新闻报道关联（先选本场阵容版本与已关联球员，再提交公开 HTTPS 报道）</p>
+    <p class="binding-title">球员新闻报道关联</p>
     <el-form
       inline
       label-width="auto"

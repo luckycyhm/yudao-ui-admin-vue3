@@ -17,7 +17,6 @@ const handleBasicInfoSuccess = async () => {
     <header class="profile-page-header">
       <div class="profile-page-title-area">
         <h2 class="profile-page-title">{{ t('common.profile') }}</h2>
-        <span class="profile-page-subtitle">维护个人资料、登录密码与社交账号绑定</span>
       </div>
     </header>
 
@@ -26,7 +25,6 @@ const handleBasicInfoSuccess = async () => {
         <template #header>
           <div class="profile-card-head">
             <span class="profile-card-title">{{ t('profile.user.title') }}</span>
-            <span class="profile-card-meta">账号概览</span>
           </div>
         </template>
         <ProfileUser ref="profileUserRef" />
@@ -86,11 +84,6 @@ const handleBasicInfoSuccess = async () => {
   color: var(--el-text-color-primary);
 }
 
-.profile-page-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
 .profile-layout {
   display: grid;
   grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
@@ -125,11 +118,6 @@ const handleBasicInfoSuccess = async () => {
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-
-.profile-card-meta {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .profile-tabs :deep(.el-tabs__header) {

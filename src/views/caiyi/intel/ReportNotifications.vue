@@ -307,7 +307,7 @@ onMounted(refresh)
         :disabled="!!accepted"
         @click="retry"
       >
-        按原任务输入重跑
+        重跑个人订阅检查
       </el-button>
     </div>
     <el-alert v-if="accepted" class="mt-12px" :title="accepted" type="info" :closable="false" />

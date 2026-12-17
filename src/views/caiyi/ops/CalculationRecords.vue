@@ -165,7 +165,6 @@ onMounted(async () => {
     <div class="section-header">
       <div class="section-title-area">
         <h3 class="section-title">计算、优化与缩水记录</h3>
-        <span class="section-subtitle">规则版本登记、当前规则快照、版本分布与历史执行记录核对</span>
       </div>
       <el-button
         v-hasPermi="['caiyi:collector:query']"
@@ -180,7 +179,6 @@ onMounted(async () => {
       <section v-hasPermi="['caiyi:collector:update']" class="calc-card" aria-label="规则版本发布">
         <div class="calc-card-head">
           <h4 class="calc-card-title">登记并发布新规则版本</h4>
-          <span class="calc-card-hint">提交前核对版本号与规则正文</span>
         </div>
         <el-form label-width="96px" class="rule-publish-form" @submit.prevent="publishRule">
           <el-form-item label="待发布版本">
@@ -449,10 +447,6 @@ onMounted(async () => {
   font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.section-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .calc-stack {
   display: flex;

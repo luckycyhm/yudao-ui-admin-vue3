@@ -112,8 +112,6 @@ onMounted(async () => {
 
 <template>
   <div v-loading="loading" class="social-accounts">
-    <p class="social-intro">绑定后可直接使用对应第三方账号登录后台，解绑不会影响账号密码登录。</p>
-
     <el-alert
       v-if="failed"
       type="error"
@@ -141,11 +139,8 @@ onMounted(async () => {
             </span>
             <div class="social-account-info">
               <div class="social-account-title">{{ row.title }}</div>
-              <div class="social-account-desc">
-                <template v-if="row.openid">
-                  {{ row.enabled ? '已关联当前账号，可随时解除绑定' : '已关联当前账号（当前环境未开启新绑定，仅可解绑）' }}
-                </template>
-                <template v-else>尚未绑定，点击右侧按钮前往授权</template>
+              <div v-if="row.openid && !row.enabled" class="social-account-desc">
+                已关联当前账号（当前环境未开启新绑定，仅可解绑）
               </div>
             </div>
           </div>
@@ -178,13 +173,6 @@ onMounted(async () => {
   flex-direction: column;
   gap: 12px;
   min-height: 80px;
-}
-
-.social-intro {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--el-text-color-secondary);
 }
 
 .social-alert {

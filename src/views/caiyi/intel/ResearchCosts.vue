@@ -795,7 +795,6 @@ onMounted(() => {
     <header class="cost-header">
       <div>
         <h3>研究成本与单位成本</h3>
-        <p class="cost-sub">按北京时间统计，只读查看预留、待核、结算与对账差异。</p>
       </div>
       <el-button v-if="summary" :loading="loading" @click="refresh">刷新数据</el-button>
     </header>
@@ -2347,7 +2346,6 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-.cost-sub,
 .cost-note,
 .cost-range,
 .cost-empty,
@@ -2359,10 +2357,6 @@ onMounted(() => {
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--el-text-color-secondary);
-}
-
-.cost-sub {
-  margin: 4px 0 0;
 }
 
 .cost-tools {

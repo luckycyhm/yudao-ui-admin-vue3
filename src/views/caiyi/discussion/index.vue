@@ -98,7 +98,6 @@ onMounted(() => {
     <header class="page-header">
       <div class="page-title-area">
         <h2 class="page-title">讨论与用户反馈</h2>
-        <span class="page-subtitle">保留原文、状态变更与会员反馈处理记录</span>
       </div>
     </header>
 
@@ -283,10 +282,6 @@ onMounted(() => {
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.page-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .workspace-tabs :deep(.el-tabs__header) {
   margin-bottom: 14px;

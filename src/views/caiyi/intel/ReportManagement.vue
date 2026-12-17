@@ -270,7 +270,7 @@ onMounted(load)
         </div>
 
         <el-alert
-          title="选择需要更正的原句。更正单独留存，原模型正文与引用保持不变。"
+          title="更正单独留存，原模型正文与引用保持不变。"
           type="info"
           :closable="false"
           class="mt-12px"

@@ -391,9 +391,6 @@ defineExpose({ refreshIfLoaded })
         class="review-panel"
       >
         <h5 ref="reviewHeading" tabindex="-1">运营核实</h5>
-        <p class="cost-note">
-          仅已有研究结果登记的待核线索可提交；来源组仅采纳后由已核公告给出。服务端会核验授权公告未撤销且与线索的主体、问题、定位域、定位摘要及时间一致，并通过现有计划核验。
-        </p>
         <dl class="detail-grid" aria-label="已选待核线索">
           <div>
             <dt>执行号</dt>
@@ -493,18 +490,12 @@ defineExpose({ refreshIfLoaded })
           </el-form-item>
         </el-form>
       </div>
-      <p v-if="canReviewResearch && !selectedReviewClue" class="cost-note">
-        在上方待核线索中选择一条符合条件的记录后填写核实结论。
-      </p>
       <p v-if="!canReviewResearch" class="cost-note">
         当前账号仅可查看核实线索，提交运营核实需要运营更新权限。
       </p>
       <p v-if="reviewError" role="alert" class="cost-error">{{ reviewError }}</p>
       <p v-if="reviewNotice" role="status" class="reconcile-success">{{ reviewNotice }}</p>
     </template>
-    <p v-else-if="!reviewsLoading && !reviewsError" class="cost-empty">
-      点击“加载待核线索”后按当前权限读取，不自动加载。
-    </p>
   </section>
 
   <el-dialog

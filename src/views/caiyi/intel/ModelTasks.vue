@@ -475,7 +475,7 @@ defineExpose({ refresh })
             :name="field.key"
           >
             <p v-if="field.key === 'modelResponse' && detail.reusedFromTaskId" class="reused-note">
-              本次未再次调用模型。点击上方执行编号可查看原始响应和用量。
+              本次未再次调用模型。
             </p>
             <pre v-else class="task-json">{{ pretty(detail[field.key]) }}</pre>
           </el-collapse-item>

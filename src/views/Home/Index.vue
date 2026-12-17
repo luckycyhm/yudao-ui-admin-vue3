@@ -148,9 +148,8 @@ const monitor = useSummary(canReadMonitor, async () => {
     </section>
 
     <el-card class="shortcuts-card" shadow="never">
-      <header class="card-header shortcuts-header">
+      <header class="card-header">
         <h2>快捷入口</h2>
-        <span v-if="shortcuts.length" class="shortcuts-count">{{ shortcuts.length }} 项可用</span>
       </header>
       <nav v-if="shortcuts.length" class="shortcuts-grid" aria-label="快捷入口">
         <router-link v-for="item in shortcuts" :key="item.name" class="shortcut-item" :to="item.to">
@@ -321,11 +320,6 @@ h2 {
   color: var(--el-color-primary-light-3);
   text-decoration: underline;
   outline: none;
-}
-
-.shortcuts-count {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .shortcuts-grid {

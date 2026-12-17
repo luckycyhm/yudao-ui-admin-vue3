@@ -231,12 +231,12 @@ function latest() {
     </header>
 
     <p class="audit-boundary-note">
-      同源自检与官方双源自动核对仅限本次观察范围，不代表独立全日核准，与自愿独立清单核对分开保留；若独立核对不一致将阻断当前分母。切换留存观察仅重读对应快照，归档原件与历史回看均不可执行写操作。
+      同源自检与双源自动核对仅限本次观察；独立清单核对单列，不一致将阻断当前分母。切换留存观察仅重读对应快照，历史回看与归档只读。
     </p>
 
     <div v-if="isCurrentArchive" class="audit-callout audit-callout-archive" role="status">
-      <strong>历史归档原件（只读 · 未发布）：</strong>
-      仅用于每日累计、观察差异与开奖旁证，不生成归属评估，不允许核准独立清单、纠正归属或触发重核；快照自检通过仅证明原件内自洽，归档原件不参与自动核对生效，不计算当前分母。
+      <strong>历史归档原件（只读）：</strong>
+      快照自检仅证明原件自洽，不生成归属评估、不参与自动核对、不计当前分母。
     </div>
 
     <div class="audit-cards">
@@ -355,11 +355,11 @@ function latest() {
             </div>
           </div>
           <p class="audit-note">
-            官方赛程与官方计算器同批两次接收，只核对各自明确在售的场次；不能证明全天完整，零不能推断无赛。
+            同批两次接收，仅核对各自明确在售场次；不能证明全天完整，零不推断无赛。
           </p>
         </template>
         <p v-else class="audit-empty-inline">
-          本次快照未附带官方赛程与计算器的同批在售比对凭据。
+          本次快照无官方双源在售比对凭据。
         </p>
       </div>
     </div>
@@ -376,7 +376,7 @@ function latest() {
           <span>曾明确在售 <b>{{ audit.everOnSale }}</b> 场</span>
         </div>
         <span class="audit-note">
-          日累计场号对比：仅赛程含未赛和未到开奖、待核含日期候选，均不按漏场处理；后到开奖不改变当时自动核对或独立核准。
+          仅赛程含未赛及未到开奖，待核含日期候选，均不按漏场；后到开奖不改当时结论。
         </span>
       </div>
 
@@ -457,7 +457,7 @@ function latest() {
         </summary>
         <div class="audit-fold-body">
           <p class="audit-note mb-8px">
-            仅补历史场号，一致判定含身份。不推断当时售态，不代表整日覆盖，不提供投注建议。
+            仅补历史场号，一致判定含身份；不推断当时售态与整日覆盖，不提供投注建议。
           </p>
           <el-table
             :data="historyRows"

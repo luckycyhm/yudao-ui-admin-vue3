@@ -3,7 +3,6 @@
     <header class="page-header">
       <div class="page-title-area">
         <h2 class="page-title">会员、套餐与订单</h2>
-        <span class="page-subtitle">套餐版本发布、会员软件权益支持、订单查询与整组退款核对</span>
       </div>
     </header>
 
@@ -81,10 +80,6 @@ watch(activeTab, (tab) => {
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.page-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .workspace-tabs :deep(.el-tabs__header) {
   margin-bottom: 14px;

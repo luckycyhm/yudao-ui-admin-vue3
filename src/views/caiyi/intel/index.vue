@@ -234,12 +234,6 @@ onMounted(async () => {
 
 <template>
   <ContentWrap class="caiyi-intel-page">
-    <el-alert
-      type="info"
-      :closable="false"
-      class="mb-12px"
-      title="比赛情报按原件保存来源、采集时间和版本。球队场地档案仅作资料维护；不据主队城市推定比赛地点或天气。"
-    />
     <el-tabs v-model="activeTab" class="intel-tabs">
       <el-tab-pane v-if="canReadTasks" label="采集计划" name="plans" lazy><ContextPlans /></el-tab-pane>
       <el-tab-pane v-if="canReadTasks" label="情报出版" name="publishing" lazy><IntelPublishing /></el-tab-pane>
@@ -330,11 +324,6 @@ onMounted(async () => {
           </el-form-item>
         </el-form>
 
-        <el-alert
-          type="info"
-          :closable="false"
-          title="先读取比赛自身的球场名称，再关联同名球场来源条目，按球场坐标与开赛时段取得预报。预报与来源未注明时点的天气分别保留。"
-        />
         <el-alert
           v-if="collectResult && collectResult.fixtureId === fixtureId"
           class="mt-10px"

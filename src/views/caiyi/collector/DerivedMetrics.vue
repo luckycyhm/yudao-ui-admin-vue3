@@ -86,7 +86,6 @@ onMounted(load)
     <header class="section-header">
       <div class="section-title-area">
         <h3 class="section-title">已保存指标</h3>
-        <span class="section-subtitle">按比赛检索已落库衍生指标，核对规则版本、样本公司与缓存状态</span>
       </div>
       <span v-if="!error && !loading" class="toolbar-meta">共 {{ total }} 条</span>
     </header>
@@ -256,10 +255,6 @@ onMounted(load)
   font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.section-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 .toolbar-meta {
   font-size: 12px;

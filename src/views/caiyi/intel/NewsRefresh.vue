@@ -95,7 +95,7 @@ async function save(revoke: boolean) {
       <el-empty
         v-if="!list.length"
         :image-size="64"
-        description="暂无可刷新报道，请先在“比赛情报”页签中关联已核准新闻"
+        description="请先在「比赛情报」关联已核准新闻"
       />
 
       <div v-else class="news-grant-body">

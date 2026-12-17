@@ -502,32 +502,32 @@ const passMetric = computed(() => {
   const sale = coverage.value
   const count = sale?.denominator
   if (!sale || sale.state !== 'OBSERVED')
-    return { ready: false, blocked: false, text: '没有可核对的销售场次，暂不计算通过率' }
+    return { ready: false, blocked: false, text: '没有可核对的销售场次' }
   if (sale.archiveOnly)
-    return { ready: false, blocked: false, text: '历史归档原件不生成归属评估，不计算当前通过率' }
-  if (sale.paused) return { ready: false, blocked: false, text: '采集已暂停，暂不计算通过率' }
+    return { ready: false, blocked: false, text: '历史归档原件不生成归属评估' }
+  if (sale.paused) return { ready: false, blocked: false, text: '采集已暂停' }
   if (sale.scope === 'MISMATCH' || sale.review?.verdict === 'MISMATCH')
-    return { ready: false, blocked: true, text: '独立核对不一致（已阻断），不计算通过率' }
+    return { ready: false, blocked: true, text: '独立核对不一致' }
   if (sale.scope !== 'MATCHED' && sale.scope !== 'AUTO_VERIFIED') {
     if (sale.autoCheck?.state === 'REVIEW_REQUIRED') {
       const reason = sale.autoCheck.reason ? `（${label(sale.autoCheck.reason)}）` : ''
-      return { ready: false, blocked: false, text: `自动核对异常${reason}，待人工复核，暂不计算通过率` }
+      return { ready: false, blocked: false, text: `自动核对异常${reason}，待人工复核` }
     }
     if (sale.autoCheck?.state === 'PENDING') {
-      return { ready: false, blocked: false, text: '自动核对等待中，分母尚未确认，暂不计算通过率' }
+      return { ready: false, blocked: false, text: '自动核对等待中，分母尚未确认' }
     }
-    return { ready: false, blocked: false, text: `${saleScopeLabel(sale.scope)}，暂不计算通过率` }
+    return { ready: false, blocked: false, text: saleScopeLabel(sale.scope) }
   }
   if (filterCounts.value.history)
-    return { ready: false, blocked: false, text: '含历史归属，暂不计算当前通过率' }
+    return { ready: false, blocked: false, text: '含历史归属' }
   if (filterCounts.value.unconfirmed)
     return {
       ready: false,
       blocked: false,
-      text: `存在 ${filterCounts.value.unconfirmed} 场售态待确认，暂不计算通过率`
+      text: `存在 ${filterCounts.value.unconfirmed} 场售态待确认`
     }
   if (count == null)
-    return { ready: false, blocked: false, text: '在售分母待确认，暂不计算通过率' }
+    return { ready: false, blocked: false, text: '在售分母待确认' }
   const currentRows = salesRows.value.filter(row => !row.gap.historical)
   const onSaleRows = currentRows.filter(row => row.saleState === 'ON_SALE')
   const excludedParts = [
@@ -539,27 +539,23 @@ const passMetric = computed(() => {
       ready: false,
       blocked: false,
       text: excludedParts.length
-        ? `在售分母为 0（当前仅 ${excludedParts.join('、')}），不计算通过率`
-        : '在售分母为零，暂不计算通过率'
+        ? `在售分母为 0（当前仅 ${excludedParts.join('、')}）`
+        : '在售分母为零'
     }
   }
   if (
     count !== onSaleRows.length ||
     (sale.observedOnSale != null && count !== sale.observedOnSale)
   )
-    return { ready: false, blocked: false, text: '在售分母与明确在售场数不一致，暂不计算通过率' }
+    return { ready: false, blocked: false, text: '在售分母与明确在售场数不一致' }
   const passed = onSaleRows.filter(row => row.gap.allPublished).length
   const percent = Math.floor((passed * 1000) / count) / 10
-  const basis = sale.scope === 'MATCHED' ? '独立全日核准' : '自动核对范围'
   const excludedNote = excludedParts.length ? `，不含 ${excludedParts.join('、')}` : ''
   return {
     ready: true,
     blocked: false,
     percent,
-    passed,
-    count,
-    basis,
-    text: `按${basis}在售分母：四栏均有正式内容的场次占比 ${percent}%（${passed} / ${count} 场${excludedNote}）`
+    text: `按在售分母${excludedNote}`
   }
 })
 const passSummary = computed(() => passMetric.value.text)
@@ -574,17 +570,6 @@ const emptyText = computed(() => {
   return '当前筛选无场次，切换到“全部”查看原始清单'
 })
 
-const scopeTagType = (scope?: string): 'success' | 'warning' | 'danger' | 'info' => {
-  if (scope === 'MATCHED' || scope === 'AUTO_VERIFIED') return 'success'
-  if (scope === 'MISMATCH') return 'danger'
-  if (scope === 'INDEPENDENT_CHECK_REQUIRED' || scope === 'GROUPS_UNAVAILABLE') return 'warning'
-  return 'info'
-}
-const autoCheckTagType = (state?: string | null): 'success' | 'warning' | 'info' => {
-  if (state === 'PASSED') return 'success'
-  if (state === 'REVIEW_REQUIRED') return 'warning'
-  return 'info'
-}
 const bindingTagType = (state?: string, historical?: boolean): 'success' | 'warning' | 'danger' | 'info' => {
   if (historical || state === 'DISABLED') return 'info'
   if (state === 'VERIFIED') return 'success'
@@ -720,7 +705,7 @@ onMounted(load)
               :title="
                 coverage?.archiveOnly
                   ? '历史归档原件不允许核准独立清单'
-                  : '正常日默认自动核对；如需独立全日核准或异常复核，可自愿提交同刻独立官方清单'
+                  : '可自愿提交同刻独立官方清单，用于独立全日核准或异常复核'
               "
               @click="startReview"
             >
@@ -762,8 +747,8 @@ onMounted(load)
       >
         <span>
           <strong>历史归档原件（只读 · 未发布）：</strong>
-          观察 <code>{{ coverage.observationId }}</code>（观察于 {{ time(coverage.observedAt) }}，发布时间为空）。
-          仅以历史原件身份参与每日累计、观察差异与开奖旁证，不生成归属评估，不允许核准独立清单、纠正归属、派发或触发重核。
+          观察 <code>{{ coverage.observationId }}</code>（观察于 {{ time(coverage.observedAt) }}）。
+          仅参与每日累计、观察差异与开奖旁证，不生成归属评估，不可核准、纠正或重核。
         </span>
         <el-button
           v-if="explicitObservation"
@@ -858,7 +843,7 @@ onMounted(load)
                 重新提交独立清单
               </el-button>
               <span v-else-if="coverage.archiveOnly" class="gap-meta">
-                历史归档原件只读，不提供写操作入口
+                历史归档只读
               </span>
               <span v-else-if="!canCorrect" class="gap-meta">
                 只读权限，需 caiyi:ops:update 权限处理
@@ -905,7 +890,7 @@ onMounted(load)
                 提交独立清单核对
               </el-button>
               <span v-else-if="coverage.archiveOnly" class="gap-meta">
-                历史归档原件只读，不提供写操作入口
+                历史归档只读
               </span>
               <span v-else-if="!canCorrect" class="gap-meta">
                 只读权限，需 caiyi:ops:update 权限处理
@@ -924,7 +909,7 @@ onMounted(load)
         >
           <div class="scope-alert-body">
             <span>
-              {{ coverage.autoCheck?.reason ? `原因：${label(coverage.autoCheck.reason)}。` : '等待官方双源自动核对完成，正常日完成后将自动按自动核对范围生效。' }}
+              {{ coverage.autoCheck?.reason ? `原因：${label(coverage.autoCheck.reason)}。` : '等待官方双源自动核对完成。' }}
             </span>
             <div class="scope-alert-actions">
               <el-button size="small" plain :disabled="saving || loading" @click="load">
@@ -948,35 +933,23 @@ onMounted(load)
           <div class="kpi-card" :class="{ 'kpi-card-danger': isIndependentVeto }">
             <div class="kpi-head">
               <span>核对范围与核准方式</span>
-              <el-tag size="small" :type="scopeTagType(coverage.scope)">
-                {{ saleScopeLabel(coverage.scope) }}
-              </el-tag>
             </div>
             <strong class="kpi-value">{{ saleScopeLabel(coverage.scope) }}</strong>
             <small v-if="coverage.autoCheck" class="kpi-sub">
-              <el-tag
-                size="small"
-                :type="autoCheckTagType(coverage.autoCheck.state)"
-                effect="plain"
-                class="mr-4px"
-              >
-                自动核对
-              </el-tag>
               {{ autoCheckSummary }}
             </small>
             <small v-if="coverage.review" class="kpi-sub">
-              独立核对：{{ coverage.review.verdict === 'MISMATCH' ? '不一致（已阻断）' : coverage.review.verdict === 'MATCHED' ? '全日核准一致' : label(coverage.review.verdict) }}
-              · 凭证 {{ coverage.review.evidenceRef }} · {{ coverage.review.total }} 场 ·
+              独立清单 · 凭证 {{ coverage.review.evidenceRef }} · {{ coverage.review.total }} 场 ·
               {{ time(coverage.review.comparedAt) }}
             </small>
             <small v-else-if="coverage.archiveOnly" class="kpi-sub">
-              历史归档原件只读，不参与自动核对生效，不可提交独立清单核对
+              不参与自动核对生效，不可提交独立清单
             </small>
             <small v-else-if="isAutoVerified" class="kpi-sub">
-              正常日默认按自动核对范围生效（非独立全日核准），无需强制人工；如需独立全日核准可自愿提交独立清单
+              非独立全日核准，可按权限自愿提交独立清单
             </small>
             <small v-else class="kpi-sub">
-              未提交独立官方清单（正常日无需强制，异常时或需全日核准可按权限提交）
+              未提交独立官方清单，可按权限自愿提交
             </small>
           </div>
 
@@ -1006,9 +979,6 @@ onMounted(load)
                 · 待确认 <b>{{ filterCounts.unconfirmed }}</b> 场
               </template>
               · 当前已核准 <b>{{ coverage.boundOnSale ?? 0 }}</b> 场
-              <template v-if="isIndependentApproved"> · 依据：独立全日核准</template>
-              <template v-else-if="isAutoVerified"> · 依据：自动核对范围</template>
-              <template v-else-if="isIndependentVeto"> · 独立核对不一致阻断</template>
               <template v-if="(filterCounts.suspended || filterCounts.notListed) && !isIndependentVeto">
                 （仅明确在售计入分母）
               </template>
@@ -1018,19 +988,6 @@ onMounted(load)
           <div class="kpi-card" :class="{ 'kpi-card-pass': passMetric.ready, 'kpi-card-danger': passMetric.blocked }">
             <div class="kpi-head">
               <span>四栏正式通过率</span>
-              <el-tag
-                size="small"
-                :type="passMetric.blocked ? 'danger' : passMetric.ready ? 'success' : 'info'"
-                effect="plain"
-              >
-                {{
-                  passMetric.blocked
-                    ? '已阻断'
-                    : passMetric.ready
-                      ? `${passMetric.passed} / ${passMetric.count} 场`
-                      : '暂不计率'
-                }}
-              </el-tag>
             </div>
             <strong class="kpi-value">
               {{ passMetric.blocked ? '已阻断' : passMetric.ready ? `${passMetric.percent}%` : '暂不计算' }}
@@ -1096,7 +1053,7 @@ onMounted(load)
                 独立清单核对
               </el-button>
               <span v-else-if="coverage.archiveOnly" class="gap-meta">
-                历史归档原件只读，不提供写操作入口
+                历史归档只读
               </span>
               <span v-else-if="!canCorrect" class="gap-meta">
                 只读权限，需 caiyi:ops:update 权限处理
@@ -1207,11 +1164,11 @@ onMounted(load)
                 <div v-else class="gap-history-banner">
                   {{
                     isArchiveOnly
-                      ? '历史归档原件不生成归属评估，仅保留原件清单供查阅，不计入当前缺口和通过率，不可核准、纠正或改绑。'
+                      ? '历史归档只读原件，不生成归属评估，不计入当前缺口和通过率。'
                       : row.gap.suspended
-                        ? '本场官方售态为明确暂停（sellStatus=2），保留在全名单中供查阅，不计入在售分母、分子和当前缺口。'
+                        ? '官方售态明确暂停（sellStatus=2），保留供查阅，不计入在售分母、分子和当前缺口。'
                         : row.gap.notListed
-                          ? '本场本次未列为在售（官方赛程未标注开售且同批在售核对未列入，不推断后续售态），保留在全名单中供查阅，不计入在售分母、分子和当前缺口。'
+                          ? '本次未列为在售（赛程未标注开售且同批核对未列入，不推断后续售态），保留供查阅，不计入在售分母、分子和当前缺口。'
                           : '历史应采项与评估仅供查阅，不计入当前缺口和通过率。'
                   }}
                 </div>
@@ -1231,7 +1188,7 @@ onMounted(load)
                       <strong>已失效于：</strong>{{ time(row.supersededAt) }}
                     </span>
                     <span v-else-if="isArchiveOnly" class="text-muted">
-                      历史归档原件，只读不可纠正
+                      历史归档只读
                     </span>
                     <span v-else-if="row.currentObservation !== true" class="text-muted">
                       非最新观察，不可纠正
@@ -1353,11 +1310,7 @@ onMounted(load)
                     >
                       <el-table-column type="expand">
                         <template #default="{ row: a }">
-                          <div class="nested-assessment">
-                            <template v-if="isCurrentAssessment(row, a)">
-                              <span class="gap-meta">当前生效评估版本的应采明细见上方“五项应采明细”表，不重复展开。</span>
-                            </template>
-                            <template v-else>
+                          <div v-if="!isCurrentAssessment(row, a)" class="nested-assessment">
                               <p class="gap-meta mb-6px">
                                 历史评估 · 归属版本 {{ a.bindingRevision }} · 不可操作，仅供查阅当时应采项
                               </p>
@@ -1405,7 +1358,6 @@ onMounted(load)
                                   </template>
                                 </el-table-column>
                               </el-table>
-                            </template>
                           </div>
                         </template>
                       </el-table-column>
@@ -1609,7 +1561,7 @@ onMounted(load)
           <span><strong>观察号：</strong><code>{{ coverage?.observationId }}</code></span>
         </div>
         <p class="dialog-context-note">
-          正常日默认按自动核对范围生效；此处为自愿独立全日核准或异常复核入口。请使用该观察时点留存的另一份官方记录，须包含全部场次（含暂停与待核场次），核对结果永久留档；若独立核对不一致将阻断当前分母与发布。
+          自愿独立全日核准或异常复核入口。须使用同一观察时点的另一份官方记录，包含全部场次（含暂停与待核），结果永久留档；不一致将阻断当前分母与发布。
         </p>
       </div>
 
@@ -1913,9 +1865,6 @@ onMounted(load)
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-.mr-4px {
-  margin-right: 4px;
 }
 .kpi-head {
   display: flex;

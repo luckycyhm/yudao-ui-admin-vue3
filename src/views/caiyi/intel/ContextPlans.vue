@@ -466,9 +466,6 @@ onMounted(load)
       </el-form>
 
       <div class="plan-editor-footer">
-        <p class="hint">
-          窗口随有效开赛时间调整；开赛前分钟数为负数时表示赛后。天气沿提供方允许的更新频率复用原件，实际覆盖在每次采集结果中查看。
-        </p>
         <div class="plan-editor-actions">
           <el-button :disabled="saving" @click="resetForm">新建</el-button>
           <el-button
@@ -970,15 +967,6 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 8px;
 }
-.hint {
-  margin: 0;
-  flex: 1 1 360px;
-  overflow-wrap: anywhere;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 /* Table & Expand Panels */
 .plan-name-line {
   font-weight: 500;

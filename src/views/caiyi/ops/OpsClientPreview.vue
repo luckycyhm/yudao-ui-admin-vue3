@@ -25,8 +25,7 @@ const label = computed(() => labels[props.item.type ?? ''] ?? props.item.type ??
 <template>
   <section class="client-preview" aria-label="纯内容预览">
     <div class="preview-head">
-      <span class="preview-type">纯内容预览 · {{ label }}</span>
-      <span class="preview-readonly-tag">只读预览</span>
+      <span class="preview-type">{{ label }}</span>
     </div>
     <div class="preview-content">
       <strong class="preview-title">{{ item.title }}</strong>
@@ -65,15 +64,6 @@ const label = computed(() => labels[props.item.type ?? ''] ?? props.item.type ??
   font-size: 12px;
   font-weight: 500;
   color: var(--el-text-color-regular);
-}
-.preview-readonly-tag {
-  padding: 1px 7px;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--el-text-color-secondary);
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
 }
 .preview-content {
   display: grid;
