@@ -112,7 +112,7 @@ onMounted(() => refresh())
           type="warning"
           :closable="false"
           class="mt-10px"
-          :title="`${count(outstanding)} 次已占用，仍在执行或未确认结果。请先核对任务记录再决定是否重试。`"
+          :title="`${count(outstanding)} 次已发起、结果未确认。请先核对任务记录再决定是否重试。`"
         />
         <p class="usage-note">
           外发按发起日计数，失败也占次数。用量回执仅统计供应方明确返回的 Token，未回报部分保持未知，不按零计；费用按研究费用台账核对。

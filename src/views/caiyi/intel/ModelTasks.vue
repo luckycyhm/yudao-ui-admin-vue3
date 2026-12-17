@@ -55,7 +55,7 @@ const callStart = (value: string | null | undefined) => value ? fmt(value) : '�
 const billing = (row: TaskApi.ModelTask) =>
   row.reusedFromTaskId ? '复用原响应' : row.billingSource || '未返回'
 const problem = (row: TaskApi.ModelTask) => {
-  if (row.state === 'PENDING_RECONCILE') return '模型调用结果尚未确认，已保留占用待核对'
+  if (row.state === 'PENDING_RECONCILE') return '模型调用结果尚未确认，已保留会员占用待核对'
   if (row.state !== 'FAILED') return '—'
   const error = row.error || ''
   if (row.responseStatus === '429' || /HTTP 429/.test(error)) return '请求过多，请稍后核对'
@@ -161,14 +161,14 @@ const resolveTask = async () => {
   try {
     const first = await ElMessageBox.confirm(
       '核实任务 ' + attempt.id + '（第 ' + attempt.attemptNo
-        + ' 次执行）本次未交付。提交后仅释放该请求的会员占用，供应商费用独立待核，不会自动重发请求。',
+        + ' 次执行）本次未交付。提交后仅释放该请求的会员占用，供应商费用独立记录，不会自动重发请求。',
       '确认核实未交付', { type: 'warning', confirmButtonText: '继续核对', cancelButtonText: '取消' }
     ).then(() => true, () => false)
     if (!first || retrying.value || !visible.value || attempt !== detail.value) return
     const second = await ElMessageBox.confirm(
       '核实凭证：' + reference + '；处置原因：' + note
-        + '。确认后只处理本次待核执行，释放会员占用，供应商费用仍独立待核。',
-      '再次确认释放占用', { type: 'warning', confirmButtonText: '确认释放占用', cancelButtonText: '返回修改' }
+        + '。确认后只处理本次待核执行，释放会员占用，供应商费用独立记录。',
+      '再次确认释放会员占用', { type: 'warning', confirmButtonText: '确认释放会员占用', cancelButtonText: '返回修改' }
     ).then(() => true, () => false)
     if (!second || retrying.value || !visible.value || attempt !== detail.value) return
     sent = true
@@ -183,7 +183,7 @@ const resolveTask = async () => {
       resolveReason.value = ''
     }
     await refresh()
-    message.success('已核实本次未交付并释放会员占用，供应商费用仍独立待核')
+    message.success('已核实本次未交付并释放会员占用，供应商费用独立记录')
   } catch {
     resolveError.value = '未确认处置结果，核实凭证和原因已保留；请刷新列表核对当前执行状态后再处理。'
   } finally {
@@ -253,7 +253,7 @@ defineExpose({ refresh })
       </dl>
       <p class="outcome-note">
         按用户请求合并重试，统计所有符合筛选的请求及其后续结果。同一请求可以多次失败后完成；
-        待处理按当前执行统计，待核执行继续保留占用。
+        待处理按当前执行统计，待核执行继续保留会员占用。
       </p>
     </section>
 
@@ -397,7 +397,7 @@ defineExpose({ refresh })
 
         <el-alert
           v-if="detail.error || detail.state === 'PENDING_RECONCILE'"
-          :title="detail.error || '模型调用结果尚未确认，本次保留额度占用，待核对后再处理。'"
+          :title="detail.error || '模型调用结果尚未确认，本次保留会员额度占用，待核对后再处理。'"
           class="my-12px"
           :type="detail.state === 'PENDING_RECONCILE' ? 'warning' : 'error'"
           :closable="false"
@@ -411,7 +411,7 @@ defineExpose({ refresh })
           @submit.prevent="resolveTask"
         >
           <el-alert
-            title="仅核实本次未交付并释放会员占用；供应商费用独立待核，不自动重发。"
+            title="仅核实本次未交付并释放会员占用；供应商费用独立记录，不自动重发。"
             type="info"
             :closable="false"
             class="mb-12px"
@@ -441,7 +441,7 @@ defineExpose({ refresh })
           <el-alert v-if="resolveError" :title="resolveError" type="error" :closable="false" class="mb-12px" />
           <el-form-item>
             <el-button :loading="resolving" :disabled="busy" type="warning" native-type="submit">
-              核实未交付并释放占用
+              核实未交付并释放会员占用
             </el-button>
           </el-form-item>
         </el-form>

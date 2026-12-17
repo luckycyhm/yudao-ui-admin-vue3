@@ -14,18 +14,14 @@ export interface LedgerRow {
   unlinkedExecutionCount?: number
   repeatedAttemptExecutionCount?: number
   reusedExecutionCount?: number
-  reservedCount: number
   unknownCount: number
   settledCount: number
-  releasedCount: number
   reconciledCount: number
   billingMismatchCount: number
   unbilledSettledCount?: number
-  reservedAmount: CostNumber
-  unknownAmount: CostNumber
   settledAmount: CostNumber
-  releasedAmount: CostNumber
   billedAmount: CostNumber
+  actualAmount: CostNumber
   billingVarianceAmount: CostNumber
 }
 
@@ -38,27 +34,22 @@ export interface AttemptDistinction {
   repeatedBusinessRequestCount: number
   reusedExecutionCount: number
   averageExecutionsPerLinkedBusinessRequest: CostNumber
-  basis: string
 }
 
 export interface AnswerCostRow {
   currency: string
   coveredDeliveredAnswers: number
   executionCount: number
-  reservedCount: number
   unknownCount: number
   settledCount: number
-  releasedCount: number
   reconciledCount: number
   billingMismatchCount: number
-  reservedAmount: CostNumber
-  unknownAmount: CostNumber
+  unbilledSettledCount: number
   settledAmount: CostNumber
-  releasedAmount: CostNumber
   billedAmount: CostNumber
+  actualAmount: CostNumber
   billingVarianceAmount: CostNumber
   costPerDeliveredAnswer: CostNumber
-  basis: string
 }
 
 export interface ReadCostRow {
@@ -66,14 +57,11 @@ export interface ReadCostRow {
   executionCount: number
   settledCount: number
   unknownCount: number
-  reservedCount: number
   settledAmount: CostNumber
-  unknownAmount: CostNumber
-  reservedAmount: CostNumber
   billedAmount: CostNumber
+  actualAmount: CostNumber
   billingVarianceAmount: CostNumber
   costPerThousandReads: CostNumber
-  basis: string
   noIncrement: boolean
 }
 
@@ -100,11 +88,7 @@ export interface ModelActivityTotals {
 
 export type MatchCostState = 'COMPLETE' | 'INCOMPLETE' | 'NO_MATCH' | 'NO_INCREMENT'
 
-export interface MatchCostRow {
-  day?: string
-  month?: string
-  path?: string
-  currency?: string
+export interface MatchRowCounts {
   executionCount: number
   activeExecutionCount: number
   matchCount: number
@@ -113,24 +97,31 @@ export interface MatchCostRow {
   unattributedExecutionCount: number
   platformAttributedActiveExecutionCount: number
   taskAttributedActiveExecutionCount: number
-  reservedCount: number
   unknownCount: number
   settledCount: number
-  releasedCount: number
   reconciledCount: number
   billingMismatchCount: number
   unbilledSettledCount: number
-  reservedAmount: CostNumber
-  unknownAmount: CostNumber
+}
+
+export interface MatchDenominatorRow extends MatchRowCounts {
+  day?: string
+  month?: string
+}
+
+export interface MatchCostRow extends MatchRowCounts {
+  day?: string
+  month?: string
+  path?: string
+  currency?: string
   settledAmount: CostNumber
-  releasedAmount: CostNumber
   billedAmount: CostNumber
+  actualAmount: CostNumber
   billingVarianceAmount: CostNumber
   costPerMatch: CostNumber
   costState: MatchCostState
   incompleteReason: string | null
   noIncrement: boolean
-  basis?: string
 }
 
 export interface DailySalesApprovalRow {
@@ -138,7 +129,6 @@ export interface DailySalesApprovalRow {
   approvedCount: number | null
   known: boolean
   status: 'KNOWN' | 'UNKNOWN'
-  source: string | null
   reason: string | null
 }
 
@@ -148,9 +138,6 @@ export interface ResearchCostSummary {
   dayCount: number
   timezone: string
   ledger: {
-    source: string
-    executionLink: string
-    stateMeaning: Record<string, string>
     totalsByCurrency: LedgerRow[]
     byPathProvider: LedgerRow[]
     byMonth: LedgerRow[]
@@ -163,30 +150,24 @@ export interface ResearchCostSummary {
       deliveredAnswers: number
       reusedDeliveredAnswers: number
       ledgerLinkedAnswers: number
-      releasedOnlyAnswers: number
       uncoveredDeliveredAnswers: number
-      source: string
-      basis: string
     }
     currencies: AnswerCostRow[]
     gaps: string[]
   }
   perThousandReads: {
     path: string
-    source: string
     reportReads: number
     matchReads: number
     editionReads: number
     sharedReportReads: number
     readSessions: number
-    coverageNote: string
     noIncrement: boolean
     currencies: ReadCostRow[]
     gaps: string[]
   }
   perMatch: {
     available: boolean
-    source: string
     noIncrement: boolean
     denominator: {
       matchCount: number
@@ -196,47 +177,37 @@ export interface ResearchCostSummary {
       platformAttributedActiveExecutionCount: number
       taskAttributedActiveExecutionCount: number
       executionCount: number
-      releasedCount: number
-      basis: string
     }
     currencies: MatchCostRow[]
-    dayDenominators: MatchCostRow[]
-    monthDenominators: MatchCostRow[]
+    dayDenominators: MatchDenominatorRow[]
+    monthDenominators: MatchDenominatorRow[]
     byDayCurrencies: MatchCostRow[]
     byMonthCurrencies: MatchCostRow[]
     salesApproval: {
       available: boolean
       readerAvailable: boolean
       readFailed: boolean
-      source: string
       knownDayCount: number
       unknownDayCount: number
       complete: boolean
-      note: string
       days: DailySalesApprovalRow[]
     }
-    attribution: Record<string, string>
     gaps: string[]
   }
   perPeriod: {
     available: boolean
     periodCount: number
-    source: string
     noIncrement: boolean
-    note: string
   }
   modelActivity: {
-    source: string
     available: boolean
-    note: string
     days: ModelActivityDay[]
     totals: ModelActivityTotals
   }
-  notes: string[]
   gaps: string[]
 }
 
-export type ResearchCostState = 'RESERVED' | 'PENDING_BILL' | 'SETTLED' | 'RELEASED'
+export type ResearchCostState = 'PENDING_BILL' | 'SETTLED'
 export type ResearchCostReconciliationState = 'MATCHED' | 'MISMATCH' | 'UNRECONCILED'
 
 export interface ResearchCostDetail {
@@ -246,7 +217,6 @@ export interface ResearchCostDetail {
   state: ResearchCostState
   reconciliationState: ResearchCostReconciliationState
   currency: string
-  reservedAmount: string
   settledAmount: string | null
   billedAmount: string | null
   dispatchedAt: string | null

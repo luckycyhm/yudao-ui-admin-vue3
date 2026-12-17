@@ -38,8 +38,6 @@ interface StatusSource {
   executionCount?: number
   settledCount?: number
   unknownCount?: number
-  reservedCount?: number
-  releasedCount?: number
   billingMismatchCount?: number
   noIncrement?: boolean
 }
@@ -48,14 +46,13 @@ const pathLabel = (value?: string | null) => (value ? PATH_LABELS[value] || valu
 const providerLabel = (value?: string | null) => {
   if (!value) return '未记录'
   if (/opencode/i.test(value)) return '平台模型服务'
-  if (/deepseek/i.test(value)) return 'DeepSeek'
+  if (/deepseek/i.test(value)) return 'DeepSeek 官方'
   return value
 }
-const cleanGap = (text: string) =>
-  text
+const cleanGap = (text?: string | null) =>
+  (text ?? '')
     .replace(/app\.[a-z_]+/g, '相关记录')
     .replace(/intel_report_task\.id/g, '生成执行记录')
-    .replace(/research_cost_reservation/g, '费用台账')
     .replace(/period_key/g, '期次字段')
     .replace(/conversion_event/g, '访问记录')
     .replace(/fixture_id/g, '比赛标识')
@@ -126,42 +123,75 @@ const toNumber = (value: CostNumber) => {
   const parsed = typeof raw === 'number' ? raw : Number(raw)
   return Number.isFinite(parsed) ? parsed : null
 }
-const fmtMoney = (value: CostNumber) => {
-  const parsed = toNumber(value)
-  if (parsed == null) return '—'
-  return parsed.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+const expandDecimal = (text: string) => {
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(text)
+  if (!match) return text
+  const sign = match[1] === '-' ? '-' : ''
+  const digits = match[2] + (match[3] || '')
+  const point = match[2].length + Number(match[4])
+  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`
+  if (point >= digits.length) return `${sign}${digits}${'0'.repeat(point - digits.length)}`
+  return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`
 }
+const roundToTwelve = (intPart: string, frac: string) => {
+  if (frac.length <= 12) return [intPart, frac] as const
+  const digits = (intPart + frac.slice(0, 12)).split('')
+  let carry = Number(frac[12]) >= 5
+  for (let index = digits.length - 1; carry && index >= 0; index -= 1) {
+    if (digits[index] === '9') digits[index] = '0'
+    else {
+      digits[index] = String(Number(digits[index]) + 1)
+      carry = false
+    }
+  }
+  if (carry) digits.unshift('1')
+  const joined = digits.join('')
+  return [
+    joined.slice(0, -12).replace(/^0+(?=\d)/, '') || '0',
+    joined.slice(-12)
+  ] as const
+}
+const decimalText = (value: CostNumber) => {
+  if (value == null) return null
+  const raw = typeof value === 'string' ? value.trim() : String(value)
+  if (!raw || (typeof value === 'number' && !Number.isFinite(value))) return null
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(expandDecimal(raw))
+  if (!match) return null
+  let intPart = match[2].replace(/^0+(?=\d)/, '') || '0'
+  let [roundedInt, frac] = roundToTwelve(intPart, match[3] || '')
+  intPart = roundedInt
+  let displayFrac = frac
+  while (displayFrac.length > 2 && displayFrac.endsWith('0')) displayFrac = displayFrac.slice(0, -1)
+  while (displayFrac.length < 2) displayFrac += '0'
+  const zero = !/[1-9]/.test(intPart) && !/[1-9]/.test(displayFrac)
+  const sign = match[1] === '-' && !zero ? '-' : ''
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${sign}${grouped}.${displayFrac}`
+}
+const fmtMoney = (value: CostNumber) => decimalText(value) ?? '—'
 const fmtVariance = (value: CostNumber) => {
-  const parsed = toNumber(value)
-  if (parsed == null) return '—'
-  const text = parsed.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
-  return parsed > 0 ? `+${text}` : text
-}
-const amountWithCount = (value: CostNumber, count?: number) => {
-  if (!count) return '—'
-  return fmtMoney(value)
+  const text = decimalText(value)
+  if (text == null) return '—'
+  return text === '0.00' || text.startsWith('-') ? text : `+${text}`
 }
 const statusTags = (row: StatusSource) => {
   const tags: Array<{ label: string; type: 'success' | 'warning' | 'primary' | 'danger' | 'info' }> = []
   if (row.settledCount) tags.push({ label: '已结算', type: 'success' })
   if (row.unknownCount) tags.push({ label: '待核', type: 'warning' })
-  if (row.reservedCount) tags.push({ label: '预留', type: 'primary' })
   if (row.billingMismatchCount) tags.push({ label: '对账差异', type: 'danger' })
-  if (row.releasedCount && !row.settledCount && !row.unknownCount && !row.reservedCount)
-    tags.push({ label: '已释放', type: 'info' })
   if (!tags.length) tags.push({ label: '无增量', type: 'info' })
   return tags
 }
 
 const answerCostText = (row: AnswerCostRow) => {
   if (!row.coveredDeliveredAnswers) return '无关联回答'
-  if (row.unknownCount > 0 || row.reservedCount > 0) return '未结清'
+  if (row.unknownCount > 0) return '未结清'
   if (!row.settledCount) return '暂无结算'
   return fmtMoney(row.costPerDeliveredAnswer)
 }
 const readCostText = (row: ReadCostRow, reads: number) => {
   if (!reads) return '无有效阅读'
-  if (row.unknownCount > 0 || row.reservedCount > 0) return '未结清'
+  if (row.unknownCount > 0) return '未结清'
   if (!row.settledCount) return '暂无结算'
   return fmtMoney(row.costPerThousandReads)
 }
@@ -190,16 +220,16 @@ const matchCostNote = (row: MatchCostRow) =>
   row.costState === 'INCOMPLETE' && row.incompleteReason
     ? row.incompleteReason
     : row.costState === 'COMPLETE'
-      ? '已结算金额 ÷ 本组可归属比赛数'
+      ? '实际金额 ÷ 本组可归属比赛数'
       : row.costState === 'NO_MATCH'
         ? '本组无可归属比赛分母'
         : row.noIncrement
-          ? '本组无未释放费用记录'
+          ? '本组无费用记录'
           : ''
 const salesApprovalText = (row: DailySalesApprovalRow) =>
   row.known && row.approvedCount != null ? fmtCount(row.approvedCount) : '未知'
 const salesApprovalNote = (row: DailySalesApprovalRow) => {
-  if (row.known) return row.source || ''
+  if (row.known) return ''
   return row.reason || '销售核准数量未知，不按 0 处理'
 }
 const perMatchDayRows = computed(() => {
@@ -215,10 +245,8 @@ const perMatchDayRows = computed(() => {
 })
 
 const STATE_LABELS: Record<ResearchCostState, string> = {
-  RESERVED: '预留',
-  PENDING_BILL: '待账',
-  SETTLED: '已结算',
-  RELEASED: '已释放'
+  PENDING_BILL: '待核',
+  SETTLED: '已结算'
 }
 const RECONCILIATION_LABELS: Record<ResearchCostReconciliationState, string> = {
   MATCHED: '核对一致',
@@ -231,7 +259,7 @@ const reconciliationLabel = (value: string) =>
 const reconciliationTagType = (value: ResearchCostReconciliationState) =>
   value === 'MATCHED' ? 'success' : value === 'MISMATCH' ? 'danger' : 'warning'
 
-const BILLED_AMOUNT_PATTERN = /^\d+(\.\d{1,6})?$/
+const BILLED_AMOUNT_PATTERN = /^\d+(\.\d{1,12})?$/
 
 const executionId = ref('')
 const detail = ref<ResearchCostDetail>()
@@ -255,7 +283,6 @@ interface PendingReconcile {
   path: string
   provider: string
   currency: string
-  reservedAmount: CostNumber
   settledAmount: CostNumber
   billedAmount: string
   billReference: string
@@ -271,7 +298,7 @@ const reconcileBlockedReason = computed(() => {
   if (!item) return '请先按执行号查询费用记录。'
   if (!detailMatchesInput.value) return '当前执行号与已读取记录不一致，请按执行号重新查询后再操作。'
   if (item.state !== 'PENDING_BILL' && item.state !== 'SETTLED')
-    return '仅待账或已结算的费用记录可以核对供应商账单。'
+    return '仅待核或已结算的费用记录可以核对供应商账单。'
   if (item.reconciliationState !== 'UNRECONCILED') return '该记录已完成核对，不能重复核对。'
   if (!item.dispatchedAt || !item.dispatchedAt.trim()) return '该费用记录尚未发送，不能核对供应商账单。'
   if (!item.currency || !item.currency.trim()) return '该费用记录未登记币种，不能核对。'
@@ -297,7 +324,7 @@ function validateReconcileDraft() {
   const reference = reconcileForm.billReference.trim()
   if (!amount) return '请输入供应商账单金额。'
   if (!BILLED_AMOUNT_PATTERN.test(amount))
-    return '账单金额须为不小于 0 的十进制数，最多 6 位小数。'
+    return '账单金额须为不小于 0 的十进制数，最多 12 位小数。'
   if (!reference) return '请输入账单参考号。'
   if (reference.length > 128) return '账单参考号最多 128 个字符。'
   return ''
@@ -359,7 +386,6 @@ function openConfirm() {
     path: item.path,
     provider: item.provider,
     currency: item.currency,
-    reservedAmount: item.reservedAmount,
     settledAmount: item.settledAmount,
     billedAmount: reconcileForm.billedAmount.trim(),
     billReference: reconcileForm.billReference.trim()
@@ -830,7 +856,7 @@ onMounted(() => {
         <section aria-label="按币种汇总" class="cost-section">
           <h4>按币种汇总</h4>
           <p class="cost-note">
-            预留与待核均不计入已结算；待核金额是保留的原预留占用，不代表实际成本，未知费用不按零处理。
+            未报待核只列笔数，不计入实际金额，不按零处理。
           </p>
           <el-table
             v-if="summary.ledger.totalsByCurrency.length"
@@ -845,33 +871,18 @@ onMounted(() => {
             <el-table-column label="执行数" min-width="84" align="right">
               <template #default="{ row }">{{ fmtCount(row.executionCount) }}</template>
             </el-table-column>
-            <el-table-column label="预留" min-width="130" align="right">
-              <template #default="{ row }">
-                <span class="cell-amount">{{ amountWithCount(row.reservedAmount, row.reservedCount) }}</span>
-                <span class="cell-sub">{{ fmtCount(row.reservedCount) }} 笔</span>
-              </template>
+            <el-table-column label="未报" min-width="96" align="right">
+              <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
             </el-table-column>
-            <el-table-column label="待核（保留占用）" min-width="150" align="right">
+            <el-table-column label="实际金额" min-width="130" align="right">
               <template #default="{ row }">
-                <span class="cell-amount">{{ amountWithCount(row.unknownAmount, row.unknownCount) }}</span>
-                <span class="cell-sub">{{ fmtCount(row.unknownCount) }} 笔</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="已结算" min-width="130" align="right">
-              <template #default="{ row }">
-                <span class="cell-amount">{{ amountWithCount(row.settledAmount, row.settledCount) }}</span>
+                <span class="cell-amount">{{ fmtMoney(row.actualAmount) }}</span>
                 <span class="cell-sub">{{ fmtCount(row.settledCount) }} 笔</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="已释放" min-width="120" align="right">
-              <template #default="{ row }">
-                <span class="cell-amount">{{ amountWithCount(row.releasedAmount, row.releasedCount) }}</span>
-                <span class="cell-sub">{{ fmtCount(row.releasedCount) }} 笔</span>
               </template>
             </el-table-column>
             <el-table-column label="账单金额" min-width="130" align="right">
               <template #default="{ row }">
-                <span class="cell-amount">{{ amountWithCount(row.billedAmount, row.reconciledCount) }}</span>
+                <span class="cell-amount">{{ fmtMoney(row.billedAmount) }}</span>
                 <span class="cell-sub">{{ fmtCount(row.reconciledCount) }} 笔已对账</span>
               </template>
             </el-table-column>
@@ -969,19 +980,12 @@ onMounted(() => {
             <el-table-column label="执行数" min-width="80" align="right">
               <template #default="{ row }">{{ fmtCount(row.executionCount) }}</template>
             </el-table-column>
-            <el-table-column label="预留" min-width="110" align="right">
-              <template #default="{ row }">
-                {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-              </template>
+            <el-table-column label="未报" min-width="96" align="right">
+              <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
             </el-table-column>
-            <el-table-column label="待核（保留占用）" min-width="130" align="right">
+            <el-table-column label="实际金额" min-width="110" align="right">
               <template #default="{ row }">
-                {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-              </template>
-            </el-table-column>
-            <el-table-column label="已结算" min-width="110" align="right">
-              <template #default="{ row }">
-                {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                {{ fmtMoney(row.actualAmount) }}
               </template>
             </el-table-column>
             <el-table-column label="对账差异" min-width="115" align="right">
@@ -1029,19 +1033,12 @@ onMounted(() => {
             <el-table-column label="币种" min-width="72">
               <template #default="{ row }">{{ row.currency || '未记录' }}</template>
             </el-table-column>
-            <el-table-column label="预留" min-width="110" align="right">
-              <template #default="{ row }">
-                {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-              </template>
+            <el-table-column label="未报" min-width="96" align="right">
+              <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
             </el-table-column>
-            <el-table-column label="待核（保留占用）" min-width="130" align="right">
+            <el-table-column label="实际金额" min-width="110" align="right">
               <template #default="{ row }">
-                {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-              </template>
-            </el-table-column>
-            <el-table-column label="已结算" min-width="110" align="right">
-              <template #default="{ row }">
-                {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                {{ fmtMoney(row.actualAmount) }}
               </template>
             </el-table-column>
             <el-table-column label="对账差异" min-width="115" align="right">
@@ -1086,19 +1083,12 @@ onMounted(() => {
             <el-table-column label="币种" min-width="72">
               <template #default="{ row }">{{ row.currency || '未记录' }}</template>
             </el-table-column>
-            <el-table-column label="预留" min-width="110" align="right">
-              <template #default="{ row }">
-                {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-              </template>
+            <el-table-column label="未报" min-width="96" align="right">
+              <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
             </el-table-column>
-            <el-table-column label="待核（保留占用）" min-width="130" align="right">
+            <el-table-column label="实际金额" min-width="110" align="right">
               <template #default="{ row }">
-                {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-              </template>
-            </el-table-column>
-            <el-table-column label="已结算" min-width="110" align="right">
-              <template #default="{ row }">
-                {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                {{ fmtMoney(row.actualAmount) }}
               </template>
             </el-table-column>
             <el-table-column label="对账差异" min-width="115" align="right">
@@ -1140,14 +1130,9 @@ onMounted(() => {
                 <span>复用原响应不重复计费</span>
               </div>
               <div>
-                <dt>有未释放的费用记录</dt>
+                <dt>有费用记录的回答</dt>
                 <dd>{{ fmtCount(summary.personalAnswerCost.denominator.ledgerLinkedAnswers) }}</dd>
                 <span>按币种结清后计算平均成本</span>
-              </div>
-              <div>
-                <dt>仅有已释放预留</dt>
-                <dd>{{ fmtCount(summary.personalAnswerCost.denominator.releasedOnlyAnswers) }}</dd>
-                <span>保留原执行记录，不计入均价</span>
               </div>
               <div>
                 <dt>未关联费用台账</dt>
@@ -1174,19 +1159,12 @@ onMounted(() => {
               <el-table-column label="执行次数" min-width="90" align="right">
                 <template #default="{ row }">{{ fmtCount(row.executionCount) }}</template>
               </el-table-column>
-              <el-table-column label="预留" min-width="110" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-                </template>
+              <el-table-column label="未报" min-width="96" align="right">
+                <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
-              <el-table-column label="待核（保留占用）" min-width="130" align="right">
+              <el-table-column label="实际金额" min-width="110" align="right">
                 <template #default="{ row }">
-                  {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="已结算" min-width="110" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                  {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
               <el-table-column label="每次交付成本" min-width="130" align="right">
@@ -1245,7 +1223,6 @@ onMounted(() => {
                 <span>单独统计，不计入平台有效阅读</span>
               </div>
             </dl>
-            <p class="cost-note">{{ cleanGap(summary.perThousandReads.coverageNote) }}</p>
             <el-table
               v-if="summary.perThousandReads.currencies.length"
               :data="summary.perThousandReads.currencies"
@@ -1256,20 +1233,13 @@ onMounted(() => {
               <el-table-column label="币种" min-width="76">
                 <template #default="{ row }">{{ row.currency || '未记录' }}</template>
               </el-table-column>
-              <el-table-column label="已结算" min-width="110" align="right">
+              <el-table-column label="实际金额" min-width="110" align="right">
                 <template #default="{ row }">
-                  {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                  {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
-              <el-table-column label="待核（保留占用）" min-width="130" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="预留" min-width="110" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-                </template>
+              <el-table-column label="未报" min-width="96" align="right">
+                <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
               <el-table-column label="每千次有效阅读成本" min-width="155" align="right">
                 <template #default="{ row }">
@@ -1301,16 +1271,16 @@ onMounted(() => {
           <div class="denominator-block">
             <h5>每场比赛成本</h5>
             <p class="cost-note">
-              分母为统计区间内实际有未释放研究消耗且可归属到比赛的唯一比赛；平台发布按期次标识查发布记录，其他路径按执行号经报告任务归属。已释放记录不计入分母；未结算、待核或存在未归属记录时不给单位成本，避免报低。
+              未结算、未报或存在未归属记录时不给单位成本，避免报低。
             </p>
             <dl class="metric-grid compact" aria-label="按场次成本分母">
               <div>
                 <dt>区间场次分母</dt>
                 <dd>{{ fmtCount(summary.perMatch.denominator.matchCount) }}</dd>
-                <span>未释放且可归属的唯一比赛</span>
+                <span>可归属的唯一比赛</span>
               </div>
               <div>
-                <dt>未释放费用记录</dt>
+                <dt>区间费用记录</dt>
                 <dd>{{ fmtCount(summary.perMatch.denominator.activeExecutionCount) }}</dd>
                 <span>
                   可归属 {{ fmtCount(summary.perMatch.denominator.attributedActiveExecutionCount) }} 条 ·
@@ -1323,7 +1293,7 @@ onMounted(() => {
                   发布 {{ fmtCount(summary.perMatch.denominator.platformAttributedActiveExecutionCount) }} ·
                   任务 {{ fmtCount(summary.perMatch.denominator.taskAttributedActiveExecutionCount) }}
                 </dd>
-                <span>按未释放费用记录条数</span>
+                <span>按费用记录条数</span>
               </div>
               <div>
                 <dt>每日销售核准数量</dt>
@@ -1359,21 +1329,12 @@ onMounted(() => {
               <el-table-column label="场次分母" min-width="86" align="right">
                 <template #default="{ row }">{{ fmtCount(row.matchCount) }}</template>
               </el-table-column>
-              <el-table-column label="预留" min-width="115" align="right">
-                <template #default="{ row }">
-                  <span class="cell-amount">{{ amountWithCount(row.reservedAmount, row.reservedCount) }}</span>
-                  <span class="cell-sub">{{ fmtCount(row.reservedCount) }} 笔</span>
-                </template>
+              <el-table-column label="未报" min-width="96" align="right">
+                <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
-              <el-table-column label="待核（保留占用）" min-width="135" align="right">
+              <el-table-column label="实际金额" min-width="115" align="right">
                 <template #default="{ row }">
-                  <span class="cell-amount">{{ amountWithCount(row.unknownAmount, row.unknownCount) }}</span>
-                  <span class="cell-sub">{{ fmtCount(row.unknownCount) }} 笔</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="已结算" min-width="115" align="right">
-                <template #default="{ row }">
-                  <span class="cell-amount">{{ amountWithCount(row.settledAmount, row.settledCount) }}</span>
+                  <span class="cell-amount">{{ fmtMoney(row.actualAmount) }}</span>
                   <span class="cell-sub">{{ fmtCount(row.settledCount) }} 笔</span>
                 </template>
               </el-table-column>
@@ -1437,7 +1398,7 @@ onMounted(() => {
                 <template #default="{ row }">
                   <template v-if="row.sales">
                     <span class="cell-amount">{{ salesApprovalText(row.sales) }}</span>
-                    <span class="cell-sub">{{ salesApprovalNote(row.sales) }}</span>
+                    <span v-if="salesApprovalNote(row.sales)" class="cell-sub">{{ salesApprovalNote(row.sales) }}</span>
                   </template>
                   <template v-else>
                     <span class="cell-amount">未知</span>
@@ -1469,9 +1430,6 @@ onMounted(() => {
                   {{ fmtCount(row.unattributedActiveExecutionCount) }}
                 </template>
               </el-table-column>
-              <el-table-column label="已释放记录" min-width="96" align="right">
-                <template #default="{ row }">{{ fmtCount(row.releasedCount) }}</template>
-              </el-table-column>
             </el-table>
 
             <p class="cost-note">按日路径与币种实计</p>
@@ -1495,19 +1453,12 @@ onMounted(() => {
               <el-table-column label="场次分母" min-width="82" align="right">
                 <template #default="{ row }">{{ fmtCount(row.matchCount) }}</template>
               </el-table-column>
-              <el-table-column label="预留" min-width="105" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-                </template>
+              <el-table-column label="未报" min-width="96" align="right">
+                <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
-              <el-table-column label="待核（保留占用）" min-width="125" align="right">
+              <el-table-column label="实际金额" min-width="105" align="right">
                 <template #default="{ row }">
-                  {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="已结算" min-width="105" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                  {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
               <el-table-column label="每场成本" min-width="145" align="right">
@@ -1555,19 +1506,12 @@ onMounted(() => {
               <el-table-column label="场次分母" min-width="82" align="right">
                 <template #default="{ row }">{{ fmtCount(row.matchCount) }}</template>
               </el-table-column>
-              <el-table-column label="预留" min-width="105" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-                </template>
+              <el-table-column label="未报" min-width="96" align="right">
+                <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
-              <el-table-column label="待核（保留占用）" min-width="125" align="right">
+              <el-table-column label="实际金额" min-width="105" align="right">
                 <template #default="{ row }">
-                  {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="已结算" min-width="105" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                  {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
               <el-table-column label="每场成本" min-width="145" align="right">
@@ -1595,7 +1539,6 @@ onMounted(() => {
             </el-table>
             <p v-else class="cost-empty">暂无按月路径与币种费用记录（无增量）。</p>
 
-            <p class="cost-note">{{ summary.perMatch.salesApproval.note }}</p>
             <ul v-if="summary.perMatch.gaps.length" class="gap-list">
               <li v-for="(gap, index) in summary.perMatch.gaps" :key="index">
                 {{ cleanGap(gap) }}
@@ -1606,7 +1549,7 @@ onMounted(() => {
           <div class="denominator-block">
             <h5>每期成本</h5>
             <p class="cost-note">
-              按费用台账登记的期次拆分，不另造期次分母。
+              按费用台账登记的期次拆分。
               <el-tag :type="summary.perPeriod.noIncrement ? 'info' : 'success'" size="small" class="status-tag">
                 {{ summary.perPeriod.noIncrement ? '无增量' : `共 ${summary.perPeriod.periodCount} 期` }}
               </el-tag>
@@ -1630,19 +1573,12 @@ onMounted(() => {
               <el-table-column label="币种" min-width="72">
                 <template #default="{ row }">{{ row.currency || '未记录' }}</template>
               </el-table-column>
-              <el-table-column label="预留" min-width="110" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.reservedAmount, row.reservedCount) }}
-                </template>
+              <el-table-column label="未报" min-width="96" align="right">
+                <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
-              <el-table-column label="待核（保留占用）" min-width="130" align="right">
+              <el-table-column label="实际金额" min-width="110" align="right">
                 <template #default="{ row }">
-                  {{ amountWithCount(row.unknownAmount, row.unknownCount) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="已结算" min-width="110" align="right">
-                <template #default="{ row }">
-                  {{ amountWithCount(row.settledAmount, row.settledCount) }}
+                  {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
               <el-table-column label="对账差异" min-width="115" align="right">
@@ -1671,7 +1607,7 @@ onMounted(() => {
         <section aria-label="模型调用技术指标" class="cost-section">
           <h4>模型调用技术指标</h4>
           <p class="cost-note">
-            按北京时间日汇总请求量、复用、响应、回执覆盖与异常；可证 Token 仅统计供应方明确返回的用量回执，未回报保持未知，不按零处理。本板块不计费用，费用仅按上方研究费用台账查看，未决不按零计。
+            可证 Token 仅统计供应方明确返回的用量回执，未回报保持未知，不按零处理。本板块不计费用。
           </p>
           <dl class="metric-grid compact">
             <div>
@@ -2051,9 +1987,8 @@ onMounted(() => {
           <h4>口径说明</h4>
           <ul class="note-list">
             <li>日、月与个人回答交付时间均按北京时间统计；统计区间为闭区间，最多 366 天。</li>
-            <li>待核金额表示结果不明时保留的原预留占用，不代表已确认成本；已释放记录不计入成本。</li>
-            <li>账单价差为账单金额减去已结算金额。个人回答和平台阅读按币种计算均价，有待核或预留费用时暂不显示均价。</li>
-            <li>复用响应不重复计费；模型调用技术指标与费用台账分开统计，费用仅按研究费用台账查看，未决不按零计。</li>
+            <li>账单价差为账单金额减去已结算金额。个人回答和平台阅读按币种计算均价，有未报记录时暂不显示均价。</li>
+            <li>复用响应不重复计费。</li>
           </ul>
         </section>
 
@@ -2130,10 +2065,6 @@ onMounted(() => {
                 <dd>{{ detail.currency || '未记录' }}</dd>
               </div>
               <div>
-                <dt>预留金额</dt>
-                <dd class="money">{{ fmtMoney(detail.reservedAmount) }}</dd>
-              </div>
-              <div>
                 <dt>已结算金额</dt>
                 <dd class="money">{{ fmtMoney(detail.settledAmount) }}</dd>
               </div>
@@ -2170,7 +2101,7 @@ onMounted(() => {
                   v-model="reconcileForm.billedAmount"
                   :disabled="!canReconcile"
                   inputmode="decimal"
-                  placeholder="不小于 0，最多 6 位小数"
+                  placeholder="不小于 0，最多 12 位小数"
                 />
               </el-form-item>
               <el-form-item label="账单参考号">
@@ -2199,7 +2130,7 @@ onMounted(() => {
             </p>
           </template>
           <p v-else-if="!detailLoading && !detailError" class="cost-empty">
-            输入执行号后可查看单笔费用，并对符合条件的待账或已结算记录核对供应商账单。
+            输入执行号后可查看单笔费用，并对符合条件的待核或已结算记录核对供应商账单。
           </p>
         </section>
       </template>
@@ -2283,10 +2214,6 @@ onMounted(() => {
         <div>
           <dt>币种</dt>
           <dd>{{ pendingConfirm.currency }}</dd>
-        </div>
-        <div>
-          <dt>预留金额</dt>
-          <dd class="money">{{ fmtMoney(pendingConfirm.reservedAmount) }}</dd>
         </div>
         <div>
           <dt>已结算金额</dt>
