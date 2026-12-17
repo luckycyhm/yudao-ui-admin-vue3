@@ -79,7 +79,6 @@
       <Verify
         v-if="registerData.captchaEnable === 'true'"
         ref="verify"
-        :captchaType="captchaType"
         :imgSize="{ width: '400px', height: '200px' }"
         mode="pop"
         @success="handleRegister"
@@ -108,7 +107,6 @@ const { currentRoute, push } = useRouter()
 const redirect = ref<string>('')
 const { loginLoading, submit } = useLoginSubmission()
 const verify = ref()
-const captchaType = ref('blockPuzzle') // blockPuzzle 滑块 clickWord 点击文字 pictureWord 文字验证码
 
 const getShow = computed(() => unref(getLoginState) === LoginStateEnum.REGISTER)
 

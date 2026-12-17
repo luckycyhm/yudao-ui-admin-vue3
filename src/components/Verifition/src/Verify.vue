@@ -1,62 +1,95 @@
 <template>
-  <div v-show="showBox" :class="mode == 'pop' ? 'mask' : ''">
+  <Teleport to="body" :disabled="mode !== 'pop'">
     <div
-      :class="mode == 'pop' ? 'verifybox' : ''"
-      :style="{ 'max-width': parseInt(imgSize.width) + 20 + 'px' }"
+      v-if="showBox"
+      :class="mode === 'pop' ? 'mask' : ''"
+      @mousedown.self="handleMaskMouseDown"
+      @click.self="handleMaskClick"
     >
-      <div v-if="mode == 'pop'" class="verifybox-top">
-        {{ t('captcha.verification') }}
-        <span class="verifybox-close" @click="closeBox">
-          <i class="iconfont icon-close"></i>
-        </span>
-      </div>
-      <div :style="{ padding: mode == 'pop' ? '10px' : '0' }" class="verifybox-bottom">
-        <!-- 验证码容器 -->
-        <component
-          :is="componentType"
-          v-if="componentType"
-          ref="instance"
-          :arith="arith"
-          :barSize="barSize"
-          :blockSize="blockSize"
-          :captchaType="captchaType"
-          :explain="explain"
-          :figure="figure"
-          :imgSize="imgSize"
-          :mode="mode"
-          :type="verifyType"
-          :vSpace="vSpace"
-        />
+      <div
+        ref="dialogRef"
+        :class="mode === 'pop' ? 'verifybox' : ''"
+        :style="mode === 'pop' ? dialogStyle : undefined"
+        :role="mode === 'pop' ? 'dialog' : undefined"
+        :aria-modal="mode === 'pop' ? 'true' : undefined"
+        :aria-label="mode === 'pop' ? t('captcha.verification') : undefined"
+        :tabindex="mode === 'pop' ? -1 : undefined"
+      >
+        <div v-if="mode === 'pop'" class="verifybox-top">
+          <span class="verifybox-title">{{ t('captcha.verification') }}</span>
+          <div class="verifybox-actions">
+            <button
+              v-show="headerRefreshVisible"
+              type="button"
+              class="verify-refresh"
+              :disabled="headerRefreshDisabled"
+              title="刷新拼图"
+              aria-label="刷新拼图"
+              @click="refresh"
+            >
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                <path
+                  d="M16.25 10a6.25 6.25 0 1 1-1.6-4.18M16.25 3.75v2.75H13.5"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="verifybox-close"
+              aria-label="关闭安全验证"
+              @click="handleCancel"
+            >
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div :style="{ padding: mode === 'pop' ? '16px 18px 18px' : '0' }" class="verifybox-bottom">
+          <!-- 验证码容器 -->
+          <VerifySlide
+            ref="instance"
+            :barSize="barSize"
+            :explain="explain"
+            :imgSize="imgSize"
+            :mode="mode"
+            :vSpace="vSpace"
+            @ready="handleChildReady"
+            @success="handleChildSuccess"
+            @error="handleChildError"
+          />
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 <script type="text/babel">
 /**
  * Verify 验证码组件
  * @description 分发验证码使用
  * */
-import { VerifyPictureWord, VerifyPoints, VerifySlide } from './Verify'
-import { computed, ref, toRefs, watchEffect } from 'vue'
+import { VerifySlide } from './Verify'
+import { computed, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue'
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export default {
   name: 'Vue3Verify',
   components: {
-    VerifySlide,
-    VerifyPoints,
-    VerifyPictureWord
+    VerifySlide
   },
+  emits: ['ready', 'success', 'error', 'close'],
   props: {
-    captchaType: {
-      type: String,
-      required: true
-    },
-    figure: {
-      type: Number
-    },
-    arith: {
-      type: Number
-    },
     mode: {
       type: String,
       default: 'pop'
@@ -76,158 +109,310 @@ export default {
         }
       }
     },
-    blockSize: {
-      type: Object
-    },
     barSize: {
       type: Object
     }
   },
-  setup(props) {
+  setup(props, { emit }) {
     const { t } = useI18n()
-    const { captchaType, mode } = toRefs(props)
+    const { mode, imgSize } = toRefs(props)
     const clickShow = ref(false)
-    const verifyType = ref(undefined)
-    const componentType = ref(undefined)
 
-    const instance = ref({})
+    const instance = ref(null)
+    const dialogRef = ref(null)
+    let lastFocusedElement = null
+    let maskPointerDown = false
 
     const showBox = computed(() => {
-      if (mode.value == 'pop') {
+      if (mode.value === 'pop') {
         return clickShow.value
-      } else {
-        return true
+      }
+      return true
+    })
+
+    const dialogStyle = computed(() => {
+      const parsedWidth = Number.parseInt(imgSize.value?.width || '310', 10)
+      const maxWidth = Number.isFinite(parsedWidth) ? parsedWidth + 40 : 350
+      return {
+        'max-width': `min(calc(100vw - 32px), ${maxWidth}px)`
       }
     })
+
+    const headerRefreshVisible = computed(() => instance.value?.showRefresh ?? true)
+    const headerRefreshDisabled = computed(() => instance.value?.refreshDisabled ?? true)
+
+    const restorePreviousFocus = () => {
+      const target = lastFocusedElement
+      lastFocusedElement = null
+      if (target && typeof target.focus === 'function' && target.isConnected) {
+        nextTick(() => {
+          target.focus()
+        })
+      }
+    }
+
+    const focusDialog = () => {
+      nextTick(() => {
+        if (instance.value?.focus) {
+          instance.value.focus()
+          return
+        }
+        dialogRef.value?.focus?.()
+      })
+    }
+
     /**
      * refresh
      * @description 刷新
      * */
     const refresh = () => {
-      if (instance.value.refresh) {
+      if (instance.value?.refresh) {
         instance.value.refresh()
       }
     }
-    const closeBox = () => {
+
+    const closeBox = (options = {}) => {
+      const { emitClose = false, restoreFocus = false } = options
+      const wasOpen = clickShow.value
+      maskPointerDown = false
       clickShow.value = false
-      refresh()
+      if (mode.value !== 'pop') {
+        refresh()
+        return
+      }
+      if (wasOpen && emitClose) {
+        emit('close')
+      }
+      if (wasOpen && restoreFocus) {
+        restorePreviousFocus()
+      } else if (!wasOpen || !restoreFocus) {
+        lastFocusedElement = null
+      }
     }
+
+    const handleCancel = () => {
+      closeBox({ emitClose: true, restoreFocus: true })
+    }
+
+    const handleMaskMouseDown = () => {
+      if (mode.value === 'pop') {
+        maskPointerDown = true
+      }
+    }
+
+    const handleMaskClick = () => {
+      if (mode.value !== 'pop' || !maskPointerDown) return
+      maskPointerDown = false
+      handleCancel()
+    }
+
+    const handleKeydown = (e) => {
+      if (mode.value !== 'pop' || !clickShow.value) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        handleCancel()
+        return
+      }
+      if (e.key === 'Tab' && dialogRef.value) {
+        const focusables = Array.from(dialogRef.value.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null
+        )
+        if (!focusables.length) {
+          e.preventDefault()
+          dialogRef.value.focus()
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.value.contains(active)) {
+            e.preventDefault()
+            last.focus()
+          }
+        } else if (active === last || !dialogRef.value.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+
     const show = () => {
-      if (mode.value == 'pop') {
+      if (mode.value === 'pop') {
+        if (!clickShow.value && document.activeElement instanceof HTMLElement) {
+          lastFocusedElement = document.activeElement
+        }
+        maskPointerDown = false
         clickShow.value = true
+        focusDialog()
       }
     }
-    watchEffect(() => {
-      switch (captchaType.value) {
-        case 'pictureWord':
-          verifyType.value = '3'
-          componentType.value = 'VerifyPictureWord'
-          break
-        case 'blockPuzzle':
-          verifyType.value = '2'
-          componentType.value = 'VerifySlide'
-          break
-        case 'clickWord':
-          verifyType.value = ''
-          componentType.value = 'VerifyPoints'
-          break
+
+    const handleChildReady = (payload) => {
+      emit('ready', payload)
+    }
+
+    const handleChildSuccess = (payload) => {
+      closeBox({ emitClose: false, restoreFocus: false })
+      emit('success', payload)
+    }
+
+    const handleChildError = (payload) => {
+      emit('error', payload)
+    }
+
+    watch(
+      showBox,
+      (visible) => {
+        if (typeof window === 'undefined') return
+        if (mode.value === 'pop' && visible) {
+          window.addEventListener('keydown', handleKeydown)
+        } else {
+          window.removeEventListener('keydown', handleKeydown)
+        }
+      },
+      { immediate: true }
+    )
+
+    onBeforeUnmount(() => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', handleKeydown)
       }
+      lastFocusedElement = null
     })
 
     return {
       t,
       clickShow,
-      verifyType,
-      componentType,
       instance,
+      dialogRef,
       showBox,
+      dialogStyle,
+      headerRefreshVisible,
+      headerRefreshDisabled,
+      refresh,
       closeBox,
+      handleCancel,
+      handleMaskMouseDown,
+      handleMaskClick,
+      handleChildReady,
+      handleChildSuccess,
+      handleChildError,
       show
     }
   }
 }
 </script>
 <style>
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(15 23 42 / 46%);
+  backdrop-filter: blur(2px);
+  box-sizing: border-box;
+}
+
 .verifybox {
   position: relative;
-  top: 50%;
-  left: 50%;
-  background-color: #fff;
-  border: 1px solid #e4e7eb;
-  border-radius: 5px;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 10px rgb(0 0 0 / 30%);
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--el-bg-color, #fff);
+  border: 1px solid var(--el-border-color-lighter, #e4e7eb);
+  border-radius: 12px;
+  box-shadow: 0 20px 44px rgb(15 23 42 / 22%);
   box-sizing: border-box;
+  outline: none;
 }
 
 .verifybox-top {
-  height: 40px;
-  padding: 0 15px;
-  font-size: 16px;
-  line-height: 40px;
-  color: #45494c;
-  text-align: left;
-  border-bottom: 1px solid #e4e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px 13px 18px;
+  border-bottom: 1px solid var(--el-border-color-extra-light, #eef0f3);
   box-sizing: border-box;
 }
 
+.verifybox-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary, #1f2937);
+}
+
+.verifybox-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .verifybox-bottom {
-  padding: 10px;
+  padding: 16px 18px 18px;
   box-sizing: border-box;
 }
 
 .verifybox-close {
-  position: absolute;
-  top: 13px;
-  right: 9px;
-  width: 24px;
-  height: 24px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--el-text-color-secondary, #6b7280);
   cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 1001;
-  width: 100%;
-  height: 100vh;
-  background: rgb(0 0 0 / 30%);
+.verifybox-close:hover {
+  color: var(--el-text-color-primary, #1f2937);
+  background: var(--el-fill-color-light, #f3f4f6);
+}
 
-  /* display: none; */
-  transition: all 0.5s;
+.verifybox-close:focus-visible {
+  outline: 2px solid var(--el-color-primary, #409eff);
+  outline-offset: 2px;
 }
 
 .verify-tips {
   position: absolute;
+  right: 0;
   bottom: 0;
   left: 0;
-  width: 100%;
-  height: 30px;
-  line-height: 30px;
+  z-index: 4;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 28px;
   color: #fff;
-  text-indent: 10px;
+  box-sizing: border-box;
 }
 
 .suc-bg {
-  background-color: rgb(92 184 92 / 50%);
-  filter: progid:DXImageTransform.Microsoft.gradient(startcolorstr=#7f5CB85C, endcolorstr=#7f5CB85C);
+  background-color: rgb(22 163 74 / 88%);
 }
 
 .err-bg {
-  background-color: rgb(217 83 79 / 50%);
-  filter: progid:DXImageTransform.Microsoft.gradient(startcolorstr=#7fD9534F, endcolorstr=#7fD9534F);
+  background-color: rgb(220 38 38 / 88%);
 }
 
-.tips-enter,
+.tips-enter-from,
 .tips-leave-to {
-  bottom: -30px;
+  opacity: 0;
+  transform: translateY(100%);
 }
 
 .tips-enter-active,
 .tips-leave-active {
-  transition: bottom 0.5s;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 /* ---------------------------- */
@@ -268,7 +453,7 @@ export default {
 }
 
 .verify-change-code {
-  color: #337ab7;
+  color: var(--el-color-primary, #409eff);
   cursor: pointer;
 }
 
@@ -277,95 +462,227 @@ export default {
   height: 30px;
   margin-top: 10px;
   color: #fff;
-  background-color: #337ab7;
+  background-color: var(--el-color-primary, #409eff);
   border: none;
   border-radius: 8px;
 }
 
 /* 滑动验证码 */
+.verify-img-panel {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--el-fill-color-light, #f5f7fa);
+  border: 1px solid var(--el-border-color-lighter, #e4e7ed);
+  border-radius: 8px;
+  box-sizing: content-box;
+}
+
+.verify-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #fff;
+  cursor: pointer;
+  background: rgb(15 23 42 / 56%);
+  border: none;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.verify-img-panel .verify-refresh {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+}
+
+.verify-refresh:hover {
+  background: rgb(15 23 42 / 78%);
+}
+
+.verify-refresh:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.verifybox-top .verify-refresh:focus-visible {
+  outline-color: var(--el-color-primary, #409eff);
+}
+
+.verify-refresh:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.verify-img-panel .verify-sub-block {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgb(15 23 42 / 38%));
+  will-change: left;
+}
+
+.verify-img-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary, #6b7280);
+  text-align: center;
+  background: var(--el-fill-color-light, #f5f7fa);
+}
+
+.verify-retry-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-color-primary, #409eff);
+  cursor: pointer;
+  background: var(--el-bg-color, #fff);
+  border: 1px solid var(--el-color-primary-light-5, #a0cfff);
+  border-radius: 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.verify-retry-btn:hover {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--el-color-primary, #409eff);
+}
+
+.verify-retry-btn:focus-visible {
+  outline: 2px solid var(--el-color-primary, #409eff);
+  outline-offset: 2px;
+}
+
 .verify-bar-area {
   position: relative;
   text-align: center;
-  background: #fff;
-  border: 1px solid #ddd;
+  user-select: none;
+  background: var(--el-fill-color-light, #f5f7fa);
+  border: 1px solid var(--el-border-color, #dcdfe6);
   border-radius: 8px;
   box-sizing: content-box;
+}
+
+.verify-bar-area .verify-msg {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  color: var(--el-text-color-secondary, #6b7280);
+  pointer-events: none;
+}
+
+.verify-bar-area .verify-left-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  height: 100%;
+  pointer-events: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+
+.verify-bar-area.is-sliding .verify-left-bar {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--el-color-primary, #409eff);
+}
+
+.verify-bar-area.is-checking .verify-left-bar {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--el-color-primary, #409eff);
+}
+
+.verify-bar-area.is-success .verify-left-bar {
+  background: var(--el-color-success-light-9, #f0f9eb);
+  border-color: var(--el-color-success, #67c23a);
+}
+
+.verify-bar-area.is-error .verify-left-bar {
+  background: var(--el-color-danger-light-9, #fef0f0);
+  border-color: var(--el-color-danger, #f56c6c);
 }
 
 .verify-bar-area .verify-move-block {
   position: absolute;
   top: 0;
   left: 0;
-  cursor: pointer;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 0 2px #888;
-  box-sizing: content-box;
-}
-
-.verify-bar-area .verify-move-block:hover {
-  color: #fff;
-  background-color: #337ab7;
-}
-
-.verify-bar-area .verify-left-bar {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  cursor: pointer;
-  background: #f0fff0;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  box-sizing: content-box;
-}
-
-.verify-img-panel {
-  position: relative;
-  margin: 0;
-  border-top: 1px solid #ddd;
-  border-bottom: 1px solid #ddd;
-  border-radius: 3px;
-  box-sizing: content-box;
-}
-
-.verify-img-panel .verify-refresh {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 2;
-  width: 25px;
-  height: 25px;
-  padding: 5px;
-  text-align: center;
-  cursor: pointer;
-}
-
-.verify-img-panel .icon-refresh {
-  font-size: 20px;
-  color: #fff;
-}
-
-.verify-img-panel .verify-gap {
-  position: relative;
-  z-index: 2;
-  background-color: #fff;
-  border: 1px solid #fff;
-}
-
-.verify-bar-area .verify-move-block .verify-sub-block {
-  position: absolute;
   z-index: 3;
-  text-align: center;
-
-  /* border: 1px solid #fff; */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--el-text-color-regular, #4b5563);
+  cursor: grab;
+  background: var(--el-bg-color, #fff);
+  border: 1px solid var(--el-border-color, #dcdfe6);
+  border-radius: 7px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 10%);
+  box-sizing: border-box;
+  outline: none;
+  touch-action: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.verify-bar-area .verify-move-block .verify-icon {
-  font-size: 18px;
+.verify-bar-area .verify-move-block:hover:not(.is-disabled) {
+  color: #fff;
+  background-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary, #409eff);
 }
 
-.verify-bar-area .verify-msg {
-  z-index: 3;
+.verify-bar-area .verify-move-block:focus-visible {
+  border-color: var(--el-color-primary, #409eff);
+  box-shadow: 0 0 0 3px var(--el-color-primary-light-7, #c6e2ff);
+}
+
+.verify-bar-area.is-sliding .verify-move-block,
+.verify-bar-area.is-checking .verify-move-block {
+  color: #fff;
+  cursor: grabbing;
+  background-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary, #409eff);
+}
+
+.verify-bar-area.is-success .verify-move-block {
+  color: #fff;
+  cursor: default;
+  background-color: var(--el-color-success, #67c23a);
+  border-color: var(--el-color-success, #67c23a);
+}
+
+.verify-bar-area.is-error .verify-move-block {
+  color: #fff;
+  cursor: default;
+  background-color: var(--el-color-danger, #f56c6c);
+  border-color: var(--el-color-danger, #f56c6c);
+}
+
+.verify-bar-area .verify-move-block.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verifybox-close,
+  .verify-refresh,
+  .verify-retry-btn,
+  .verify-bar-area .verify-move-block,
+  .tips-enter-active,
+  .tips-leave-active {
+    transition: none;
+  }
 }
 
 /* 字体图标的css */

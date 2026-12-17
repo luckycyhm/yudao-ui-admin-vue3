@@ -16,7 +16,6 @@
         <el-button v-if="error" class="mt-8px" @click="createQrcode">刷新二维码</el-button>
       </el-card>
     </el-col>
-    <el-divider class="enter-x">{{ t('login.qrcode') }}</el-divider>
     <el-col :span="24" class="px-10px">
       <div class="mt-4 w-full">
         <el-button class="w-full" @click="handleBackLogin()">{{ t('login.backLogin') }}</el-button>

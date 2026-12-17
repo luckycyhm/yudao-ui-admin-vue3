@@ -21,6 +21,7 @@ export interface AuthQrcodePollRespVO {
 export interface SmsCodeVO {
   mobile: string
   scene: number
+  captchaVerification: string
 }
 
 export interface SmsLoginVO {
