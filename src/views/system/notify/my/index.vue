@@ -3,7 +3,6 @@
     <header class="page-header">
       <div class="page-title-area">
         <h2 class="page-title">我的站内信</h2>
-        <span class="page-subtitle">查看个人消息，支持勾选或一键标记已读</span>
       </div>
       <div class="page-header-actions">
         <el-button
@@ -336,11 +335,6 @@ onMounted(() => {
   font-weight: 600;
   line-height: 1.4;
   color: var(--el-text-color-primary);
-}
-
-.page-subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .page-header-actions {
