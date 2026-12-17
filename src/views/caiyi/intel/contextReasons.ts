@@ -80,9 +80,9 @@ const reasonCopies: Record<string, ContextReasonCopy> = {
     label: '需要先补齐比赛身份',
     guidance: '先取得并发布本场基础身份资料（比赛与场地资料），其余来源会随后继续。'
   },
-  NEWS_APPROVAL_REQUIRED: {
-    label: '需要先授权报道',
-    guidance: '先在本场核准有效的授权报道，再重新派发或等待下一窗口。'
+  NEWS_SOURCE_MISSING: {
+    label: '暂无同场报道',
+    guidance: ''
   },
   FIXTURE_OCCUPIED: {
     label: '同场任务占用中',

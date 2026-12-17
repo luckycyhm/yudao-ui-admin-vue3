@@ -18,7 +18,7 @@ const labels: Record<string, string> = {
   VERIFIED: '已核准', NOT_ASSESSED: '尚未核对', NOT_REOBSERVED: '后续清单未出现',
   PENDING: '待处理', BLOCKED: '受阻', PUBLISHED: '已发布', LATE: '超期',
   PARTIAL: '部分取得', WAITING: '等待后续执行', PAUSED: '已暂停',
-  SUPERSEDED: '已失效', ON_SALE: '在售', SUSPENDED: '明确暂停', NOT_LISTED: '本次未列为在售', UNCONFIRMED: '在售状态未确认', NEWS_APPROVAL_REQUIRED: '需授权报道',
+  SUPERSEDED: '已失效', ON_SALE: '在售', SUSPENDED: '明确暂停', NOT_LISTED: '本次未列为在售', UNCONFIRMED: '在售状态未确认', NEWS_SOURCE_MISSING: '暂无同场报道',
   NOT_GENERATED: '未生成', SALE_NOT_PROVEN: '开售状态未证实', DISCOVERED_AFTER_CLOSE: '发现时已过售止时间',
   NO_SHARED_TABLE: '没有共同积分榜', SALE_CLOSE_UNKNOWN: '售止时间未核准',
   PREMATCH: '赛前', LAST_6: '近 6 场',

@@ -9,7 +9,6 @@ import {
   formatContextReasons
 } from './contextReasons'
 import SaleCoverage from './SaleCoverage.vue'
-import NewsRefresh from './NewsRefresh.vue'
 
 const message = useMessage()
 const sources = [
@@ -18,7 +17,7 @@ const sources = [
   { key: 'recent_record', label: '主客近期战绩' },
   { key: 'jz_data', label: '历史交锋' },
   { key: 'leaguerank', label: '赛前积分' },
-  { key: 'news_article', label: '已授权新闻' },
+  { key: 'news_article', label: '新闻' },
   { key: 'lineup', label: '阵容与伤停（500）' },
   { key: 'lineupnew', label: '确认与参考阵容（500新版）' },
   { key: 'timeline', label: '比分、事件与统计（500）' },
@@ -59,7 +58,6 @@ const decisions: Record<string, string> = {
   WAITING: '等待后续',
   PUBLISHED: '已发布',
   FAILED: '未取得',
-  NEWS_APPROVAL_REQUIRED: '需要先授权报道',
   SYSTEM: '系统计划',
   REMEDIATION: '人工补救',
   MANUAL: '手工计划',
@@ -370,13 +368,6 @@ onMounted(load)
             </el-button>
           </el-form-item>
         </el-form>
-
-        <NewsRefresh
-          v-if="currentFixture"
-          v-hasPermi="['caiyi:entity:update']"
-          :key="currentFixture"
-          :fixture-id="currentFixture"
-        />
       </div>
     </header>
 

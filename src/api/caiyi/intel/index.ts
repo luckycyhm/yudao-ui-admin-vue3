@@ -264,25 +264,6 @@ export interface SaleCorrectionResult {
 export const correctSale = (data: SaleCorrectionInput): Promise<SaleCorrectionResult> =>
   request.post({ url: plansUrl + '/sales/correct', data })
 
-export interface NewsGrant {
-  revision: number
-  title: string
-  decisionId: number
-  recordedAt: string | null
-  expiresAt: string | null
-  deadline: string | null
-  canApprove: boolean
-  authorized: boolean
-}
-export const reviewableNews = (fixtureId: string): Promise<{fixtureId: string; list: NewsGrant[]}> =>
-  request.get({ url: plansUrl + '/news-review', params: { fixtureId } })
-export const setNewsGrant = (data: {
-  fixtureId: string
-  revision: number
-  expectedDecision: number
-  expiresAt: string | null
-  reason: string
-}) => request.post({ url: plansUrl + '/news-review', data })
 export const saveContextPlan = (data: ContextPlanSave): Promise<ContextPlan> =>
   request.post({ url: '/caiyi/intel/context/plans/save', data })
 export interface ContextPlanDispatchResult {
