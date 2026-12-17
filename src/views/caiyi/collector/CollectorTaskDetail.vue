@@ -18,6 +18,8 @@ const outputTotal = ref(0)
 const outputsLoading = ref(false)
 const outputError = ref('')
 const outputQuery = reactive({ kind: '', pageNo: 1, pageSize: 20 })
+const dateRanges = (ranges: CollectorApi.CollectorScoreWindowDates['unlistedRanges']) =>
+  ranges.map(({ from, through }) => (from === through ? from : from + ' 至 ' + through)).join('、')
 const inputRefs = (row: CollectorApi.CollectionOutput) =>
   row.inputRawRefs.length ? row.inputRawRefs : row.directInput ? [row.originalRawId] : []
 const readOutputs = async () => {
@@ -238,6 +240,32 @@ defineExpose({ open })
               >{{ task.externalBatch.batch }} ·
               {{ task.externalBatch.collectionDate }}</el-descriptions-item
             >
+            <template v-if="task.scoreWindowDates">
+              <el-descriptions-item label="比分请求日期">
+                {{ task.scoreWindowDates.from }} 至 {{ task.scoreWindowDates.through }}
+              </el-descriptions-item>
+              <el-descriptions-item label="已处理的目录日期">
+                {{ task.scoreWindowDates.processedDates.join('、') || '尚未处理' }}
+              </el-descriptions-item>
+              <el-descriptions-item
+                v-if="task.scoreWindowDates.unlistedRanges.length"
+                label="来源未列（未覆盖）"
+              >
+                {{ dateRanges(task.scoreWindowDates.unlistedRanges) }}
+              </el-descriptions-item>
+              <el-descriptions-item
+                v-if="task.scoreWindowDates.uncoveredDates.length"
+                label="已列但本次未核覆盖"
+              >
+                {{ task.scoreWindowDates.uncoveredDates.join('、') }}
+              </el-descriptions-item>
+              <el-descriptions-item
+                v-if="task.scoreWindowDates.confirmedEmptyDates.length"
+                label="已核实本次回执为空"
+              >
+                {{ task.scoreWindowDates.confirmedEmptyDates.join('、') }}
+              </el-descriptions-item>
+            </template>
             <el-descriptions-item label="执行版本">
               <span class="tabular">{{ task.generation }}</span>
             </el-descriptions-item>
