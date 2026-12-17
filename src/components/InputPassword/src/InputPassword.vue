@@ -1,9 +1,10 @@
 <script lang="ts" setup>
 import { propTypes } from '@/utils/propTypes'
 import { useConfigGlobal } from '@/hooks/web/useConfigGlobal'
-import type { ZxcvbnResult } from '@zxcvbn-ts/core'
-import { zxcvbn } from '@zxcvbn-ts/core'
+import { ZxcvbnFactory } from '@zxcvbn-ts/core'
 import { useDesign } from '@/hooks/web/useDesign'
+
+const zxcvbn = new ZxcvbnFactory()
 
 defineOptions({ name: 'InputPassword' })
 
@@ -50,7 +51,7 @@ watch(
 // 获取密码强度
 const getPasswordStrength = computed(() => {
   const value = unref(valueRef)
-  const zxcvbnRef = zxcvbn(unref(valueRef)) as ZxcvbnResult
+  const zxcvbnRef = zxcvbn.check(unref(valueRef))
   return value ? zxcvbnRef.score : -1
 })
 

@@ -23,7 +23,13 @@ export function createVitePlugins(isBuild = false, env: Record<string, string> =
   }
 
   const plugins = [
-    Vue(),
+    Vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => ['video-player', 'video-skin', 'hlsjs-video'].includes(tag)
+        }
+      }
+    }),
     VueJsx(),
     UnoCSS(),
     ElementPlus({}),

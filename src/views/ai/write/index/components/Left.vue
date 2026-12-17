@@ -83,13 +83,13 @@
         </template>
 
         <ReuseLabel label="长度" />
-        <Tag v-model="formData.length" :tags="getIntDictOptions(DICT_TYPE.AI_WRITE_LENGTH)" />
+        <Tag v-model="lengthTagModel" :tags="toTagOptions(getIntDictOptions(DICT_TYPE.AI_WRITE_LENGTH))" />
         <ReuseLabel label="格式" />
-        <Tag v-model="formData.format" :tags="getIntDictOptions(DICT_TYPE.AI_WRITE_FORMAT)" />
+        <Tag v-model="formatTagModel" :tags="toTagOptions(getIntDictOptions(DICT_TYPE.AI_WRITE_FORMAT))" />
         <ReuseLabel label="语气" />
-        <Tag v-model="formData.tone" :tags="getIntDictOptions(DICT_TYPE.AI_WRITE_TONE)" />
+        <Tag v-model="toneTagModel" :tags="toTagOptions(getIntDictOptions(DICT_TYPE.AI_WRITE_TONE))" />
         <ReuseLabel label="语言" />
-        <Tag v-model="formData.language" :tags="getIntDictOptions(DICT_TYPE.AI_WRITE_LANGUAGE)" />
+        <Tag v-model="languageTagModel" :tags="toTagOptions(getIntDictOptions(DICT_TYPE.AI_WRITE_LANGUAGE))" />
 
         <div class="flex items-center justify-center mt-3">
           <el-button :disabled="isWriting" @click="reset">重置</el-button>
@@ -102,11 +102,11 @@
 
 <script lang="ts" setup>
 import { createReusableTemplate } from '@vueuse/core'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import Tag from './Tag.vue'
 import { WriteVO } from '@/api/ai/write'
 import { omit } from 'lodash-es'
-import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
+import { DICT_TYPE, getIntDictOptions, type NumberDictDataType } from '@/utils/dict'
 import { AiWriteTypeEnum, WriteExample } from '@/views/ai/utils/constants'
 
 type TabType = WriteVO['type']
@@ -178,6 +178,20 @@ const initData: WriteVO = {
   format: 1
 }
 const formData = ref<WriteVO>({ ...initData })
+
+const toTagOptions = (options: NumberDictDataType[]) =>
+  options.map(({ label, value }) => ({ label, value: String(value) }))
+const tagModel = (key: 'length' | 'format' | 'tone' | 'language') =>
+  computed({
+    get: () => String(formData.value[key]),
+    set: (value: string) => {
+      formData.value[key] = Number(value)
+    }
+  })
+const lengthTagModel = tagModel('length')
+const formatTagModel = tagModel('format')
+const toneTagModel = tagModel('tone')
+const languageTagModel = tagModel('language')
 
 /** 用来记录切换之前所填写的数据，切换的时候给赋值回来 **/
 const recordFormData = {} as Record<AiWriteTypeEnum, WriteVO>

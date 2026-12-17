@@ -20,37 +20,27 @@
 
     <!-- 弹窗播放 -->
     <el-dialog v-model="dialogVideo" title="视频播放" append-to-body>
-      <video-player
-        v-if="dialogVideo"
-        class="video-player vjs-big-play-centered"
-        :src="props.url"
-        poster=""
-        crossorigin="anonymous"
-        controls
-        playsinline
-        :volume="0.6"
-        :width="800"
-        :playback-rates="[0.7, 1.0, 1.5, 2.0]"
-      />
-      <!--     事件，暫時沒用
-      @mounted="handleMounted"-->
-      <!--        @ready="handleEvent($event)"-->
-      <!--        @play="handleEvent($event)"-->
-      <!--        @pause="handleEvent($event)"-->
-      <!--        @ended="handleEvent($event)"-->
-      <!--        @loadeddata="handleEvent($event)"-->
-      <!--        @waiting="handleEvent($event)"-->
-      <!--        @playing="handleEvent($event)"-->
-      <!--        @canplay="handleEvent($event)"-->
-      <!--        @canplaythrough="handleEvent($event)"-->
-      <!--        @timeupdate="handleEvent(player?.currentTime())"-->
+      <video-player v-if="dialogVideo" style="display: block; width: min(800px, 100%)">
+        <video-skin ref="skin">
+          <hlsjs-video
+            v-if="isHls"
+            :src="props.url"
+            crossorigin="anonymous"
+            playsinline
+            :volume.prop="0.6"
+          />
+          <video v-else :src="props.url" crossorigin="anonymous" playsinline :volume.prop="0.6" />
+        </video-skin>
+      </video-player>
     </el-dialog>
   </div>
 </template>
 
 <script lang="ts" setup>
-import 'video.js/dist/video-js.css'
-import { VideoPlayer } from '@videojs-player/vue'
+import '@videojs/html/video/player'
+import '@videojs/html/video/skin'
+import '@videojs/html/video/skin.css'
+import '@videojs/html/media/hlsjs-video'
 
 defineOptions({ name: 'WxVideoPlayer' })
 
@@ -63,9 +53,12 @@ const props = defineProps({
 
 const dialogVideo = ref(false)
 
-// const handleEvent = (log) => {
-//   console.log('Basic player event', log)
-// }
+const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(props.url))
+const skin = ref<HTMLElement>()
+watch(skin, (element) => {
+  const rates = element?.shadowRoot?.querySelector('media-playback-rate-radio-group')
+  if (rates) Object.assign(rates, { rates: [0.7, 1, 1.5, 2] })
+})
 
 const playVideo = () => {
   dialogVideo.value = true
