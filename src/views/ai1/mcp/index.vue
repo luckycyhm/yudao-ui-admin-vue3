@@ -64,6 +64,7 @@
           <dict-tag :type="DICT_TYPE.AI1_MCP_TRANSPORT" :value="scope.row.transport" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {Mcp} -->
       <el-table-column label="服务地址" align="center" min-width="220">
         <template #default="scope">{{ displayUrl(scope.row) || '-' }}</template>
       </el-table-column>

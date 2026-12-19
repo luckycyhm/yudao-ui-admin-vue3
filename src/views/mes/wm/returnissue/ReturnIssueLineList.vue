@@ -43,6 +43,7 @@
           <dict-tag :type="DICT_TYPE.MES_WM_QUALITY_STATUS" :value="scope.row.qualityStatus" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {WmReturnIssueLineVO} -->
       <el-table-column
         v-if="isUpdate || isStock"
         label="操作"
@@ -54,10 +55,10 @@
           <el-button v-if="isUpdate" link type="primary" @click="openForm('update', scope.row.id)">
             编辑
           </el-button>
-          <el-button v-if="isUpdate" link type="danger" @click="handleDelete(scope.row.id)">
+          <el-button v-if="isUpdate && scope.row.id != null" link type="danger" @click="handleDelete(scope.row.id)">
             删除
           </el-button>
-          <el-button v-if="isStock" link type="success" @click="handlePicking(scope.row.id)">
+          <el-button v-if="isStock && scope.row.id != null" link type="success" @click="handlePicking(scope.row.id)">
             上架
           </el-button>
           <el-button link type="primary" @click="handleBarcode(scope.row)"> 条码 </el-button>

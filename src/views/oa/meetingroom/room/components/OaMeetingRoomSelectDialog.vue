@@ -43,6 +43,7 @@
 
     <!-- 单选列表 -->
     <el-table v-loading="loading" :data="list" highlight-current-row @row-click="handleSelect">
+      <!-- @vue-generic {MeetingRoomVO} -->
       <el-table-column width="55">
         <template #default="{ row }">
           <el-radio v-model="selectedId" :value="row.id" @change="handleSelect(row)">

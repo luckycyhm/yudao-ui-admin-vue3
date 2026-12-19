@@ -85,6 +85,7 @@
       <el-table-column align="center" label="文件数" prop="fileCount" width="90" />
       <el-table-column label="创建人" prop="creatorUserName" width="120" />
       <el-table-column :formatter="dateFormatter" label="创建时间" prop="createTime" width="180" />
+      <!-- @vue-generic {KnowledgeLibraryApi.PmsKnowledgeLibraryVO} -->
       <el-table-column align="center" fixed="right" label="是否关注" width="100">
         <template #default="scope">
           <el-switch
@@ -93,6 +94,7 @@
           />
         </template>
       </el-table-column>
+      <!-- @vue-generic {KnowledgeLibraryApi.PmsKnowledgeLibraryVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="280">
         <template #default="scope">
           <div class="flex items-center justify-center gap-12px">

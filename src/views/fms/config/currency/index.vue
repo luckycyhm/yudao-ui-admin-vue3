@@ -42,6 +42,7 @@
         :formatter="dateFormatter"
         width="180"
       />
+      <!-- @vue-generic {FmsCurrencyVO} -->
       <el-table-column label="操作" align="center" width="160">
         <template #default="scope">
           <el-button

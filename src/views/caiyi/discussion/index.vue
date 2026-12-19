@@ -4,6 +4,7 @@ import { usePageResults } from '../usePageResults'
 import * as DiscussionApi from '@/api/caiyi/discussion'
 import FeedbackPanel from './FeedbackPanel.vue'
 import { checkPermi } from '@/utils/permission'
+import { useAppStore } from '@/store/modules/app'
 const canReadFeedback = checkPermi(['caiyi:ops:query'])
 const contentTab = shallowRef('discussion')
 const route = useRoute()
@@ -19,6 +20,7 @@ watch(
 const reasonRequired = shallowRef(false)
 
 defineOptions({ name: 'CaiyiDiscussion' })
+const appStore = useAppStore()
 
 const message = useMessage()
 const stateLabel = (state: string) =>
@@ -111,7 +113,6 @@ onMounted(() => {
                 placeholder="请输入比赛编号"
                 clearable
                 class="!w-200px"
-                @keyup.enter="handleQuery"
               />
             </el-form-item>
             <el-form-item label="发布人" prop="author">
@@ -120,7 +121,6 @@ onMounted(() => {
                 placeholder="请输入发布人"
                 clearable
                 class="!w-200px"
-                @keyup.enter="handleQuery"
               />
             </el-form-item>
             <el-form-item>
@@ -159,7 +159,8 @@ onMounted(() => {
             </template>
           </el-table-column>
           <el-table-column label="原因" prop="reason" min-width="180" />
-          <el-table-column label="操作" width="200" fixed="right">
+          <!-- @vue-generic {DiscussionApi.DiscussionVO} -->
+          <el-table-column label="操作" width="200" :fixed="appStore.getMobile ? false : 'right'">
             <template #default="{ row }">
               <el-button
                 v-hasPermi="['caiyi:discussion:delete']"
@@ -182,6 +183,25 @@ onMounted(() => {
               <el-button link @click="openHistory(row)">历史</el-button>
             </template>
           </el-table-column>
+          <template #empty>
+            <div class="table-empty">
+              <span>{{
+                loading
+                  ? '正在读取讨论记录…'
+                  : queryParams.fixtureId || queryParams.author
+                    ? '没有符合当前筛选条件的讨论'
+                    : '暂无讨论记录'
+              }}</span>
+              <el-button
+                v-if="(queryParams.fixtureId || queryParams.author) && !loading"
+                link
+                type="primary"
+                @click="resetQuery"
+              >
+                重置筛选
+              </el-button>
+            </div>
+          </template>
         </el-table>
 
         <div v-if="total" class="pager-row">
@@ -263,143 +283,173 @@ onMounted(() => {
 .caiyi-discussion-page {
   font-variant-numeric: tabular-nums;
 }
+
 .page-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .page-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 12px;
 }
+
 .page-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
 }
+
 .workspace-tabs :deep(.el-tabs__header) {
   margin-bottom: 14px;
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 .toolbar-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .discussion-table {
   font-variant-numeric: tabular-nums;
 }
+
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
+
 .dialog-context-card {
-  padding: 10px 12px;
+  padding: 12px 16px;
   margin-bottom: 14px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
+
 .context-card-label {
   margin-bottom: 4px;
   font-size: 12px;
+  font-weight: 500;
   color: var(--el-text-color-secondary);
 }
+
 .context-card-body {
   margin: 0;
-  white-space: pre-wrap;
+  line-height: 1.6;
   color: var(--el-text-color-primary);
-  line-height: 1.55;
+  white-space: pre-wrap;
 }
+
 .moderation-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+
 .field-label {
   font-size: 13px;
   font-weight: 500;
   color: var(--el-text-color-primary);
 }
+
 .field-help {
   font-size: 12px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
+
 .form-error {
   color: var(--el-color-danger);
 }
+
 .history-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
+
 .history-card {
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
 }
+
 .history-card-head {
   display: flex;
+  margin-bottom: 8px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  margin-bottom: 8px;
 }
+
 .history-card-title {
   display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 13px;
   color: var(--el-text-color-primary);
+  align-items: center;
+  gap: 8px;
 }
+
 .history-card-time {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
 }
+
 .history-body {
-  margin: 0 0 6px;
-  padding: 8px 10px;
-  white-space: pre-wrap;
-  background: var(--el-fill-color-lighter);
-  border-radius: 4px;
+  padding: 10px 12px;
+  margin: 0 0 8px;
+  line-height: 1.6;
   color: var(--el-text-color-primary);
-  line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
+
 .history-reason {
   margin: 0 0 6px;
   font-size: 13px;
   color: var(--el-text-color-regular);
 }
+
 .history-meta {
   display: block;
   font-size: 12px;

@@ -558,8 +558,9 @@ const resetQuery = () => {
 }
 
 /** 展开明细 */
-const handleExpandChange = async (row: CheckOrderVO, expandedRows: CheckOrderVO[]) => {
-  if (!row.id || !expandedRows.some((item) => item.id === row.id)) {
+const handleExpandChange = async (row: CheckOrderVO, expanded: CheckOrderVO[] | boolean) => {
+  const isExpanded = Array.isArray(expanded) ? expanded.some((item) => item.id === row.id) : expanded
+  if (!row.id || !isExpanded) {
     return
   }
   delete detailMap[row.id]

@@ -197,49 +197,52 @@
               </el-tag>
             </template>
           </el-table-column>
+          <!-- @vue-generic {ContactApi.OaContactVO} -->
           <el-table-column label="操作" width="220" fixed="right">
             <template #default="scope">
-              <el-button type="primary" link @click="openShareForm(scope.row)">共享</el-button>
-              <template v-if="activeScene === OA_CONTACT_SCENE_TYPE.MINE">
-                <template v-if="isContactOwner(scope.row)">
+              <template v-if="scope.row.id != null">
+                <el-button type="primary" link @click="openShareForm(scope.row)">共享</el-button>
+                <template v-if="activeScene === OA_CONTACT_SCENE_TYPE.MINE">
+                  <template v-if="isContactOwner(scope.row)">
+                    <el-button
+                      v-hasPermi="['oa:contact:update']"
+                      type="primary"
+                      link
+                      @click="openForm('update', scope.row.id)"
+                    >
+                      修改
+                    </el-button>
+                    <el-button
+                      v-hasPermi="['oa:contact:delete']"
+                      type="danger"
+                      link
+                      @click="handleDelete(scope.row.id, false)"
+                    >
+                      删除
+                    </el-button>
+                  </template>
+                  <template v-else>
+                    <el-button type="primary" link @click="openHandleForm(scope.row)">
+                      移动
+                    </el-button>
+                    <el-button type="danger" link @click="handleDelete(scope.row.id, true)">
+                      删除
+                    </el-button>
+                  </template>
+                </template>
+                <template v-else-if="activeScene === OA_CONTACT_SCENE_TYPE.RECEIVED">
                   <el-button
-                    v-hasPermi="['oa:contact:update']"
+                    v-if="!scope.row.handleStatus"
                     type="primary"
                     link
-                    @click="openForm('update', scope.row.id)"
+                    @click="openHandleForm(scope.row)"
                   >
-                    修改
-                  </el-button>
-                  <el-button
-                    v-hasPermi="['oa:contact:delete']"
-                    type="danger"
-                    link
-                    @click="handleDelete(scope.row.id, false)"
-                  >
-                    删除
-                  </el-button>
-                </template>
-                <template v-else>
-                  <el-button type="primary" link @click="openHandleForm(scope.row)">
-                    移动
+                    处理
                   </el-button>
                   <el-button type="danger" link @click="handleDelete(scope.row.id, true)">
                     删除
                   </el-button>
                 </template>
-              </template>
-              <template v-else-if="activeScene === OA_CONTACT_SCENE_TYPE.RECEIVED">
-                <el-button
-                  v-if="!scope.row.handleStatus"
-                  type="primary"
-                  link
-                  @click="openHandleForm(scope.row)"
-                >
-                  处理
-                </el-button>
-                <el-button type="danger" link @click="handleDelete(scope.row.id, true)">
-                  删除
-                </el-button>
               </template>
             </template>
           </el-table-column>

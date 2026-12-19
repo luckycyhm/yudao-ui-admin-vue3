@@ -116,6 +116,7 @@
           <dict-tag :type="DICT_TYPE.AI_IMAGE_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {ImageVO} -->
       <el-table-column label="是否发布" align="center" prop="publicStatus">
         <template #default="scope">
           <el-switch

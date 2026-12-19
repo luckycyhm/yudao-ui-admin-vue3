@@ -22,6 +22,19 @@ const dateRanges = (ranges: CollectorApi.CollectorScoreWindowDates['unlistedRang
   ranges.map(({ from, through }) => (from === through ? from : from + ' 至 ' + through)).join('、')
 const inputRefs = (row: CollectorApi.CollectionOutput) =>
   row.inputRawRefs.length ? row.inputRawRefs : row.directInput ? [row.originalRawId] : []
+type TransferSnapshot = InstanceType<typeof SourceTransferRows>['$props']['snapshot']
+function isTransferSnapshot(value: CollectorApi.CollectionOutput['payload']): value is TransferSnapshot {
+  const data = value?.payload
+  return (
+    value?.provider === 'qiumibao' &&
+    typeof data === 'object' &&
+    data !== null &&
+    'recordKind' in data &&
+    data.recordKind === 'TRANSFER' &&
+    'rows' in data &&
+    Array.isArray(data.rows)
+  )
+}
 const readOutputs = async () => {
   if (!task.value) return
   outputsLoading.value = true
@@ -220,10 +233,6 @@ defineExpose({ open })
 
         <section class="detail-section" aria-label="任务概况">
           <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="任务">
-              <span class="tabular break-all">{{ task.id }}</span>
-            </el-descriptions-item>
-            <el-descriptions-item label="来源">{{ sourceLabel(task.source) }}</el-descriptions-item>
             <el-descriptions-item
               v-if="task.source === '500-H5-FOOTBALL:events_statistics' && task.parent_task_id"
               label="配套比分任务"
@@ -232,7 +241,6 @@ defineExpose({ open })
                 {{ task.parent_task_id }}
               </el-button>
             </el-descriptions-item>
-            <el-descriptions-item label="状态">{{ stateLabel(task.state) }}</el-descriptions-item>
             <el-descriptions-item v-if="!task.externalBatch" label="检查点">{{
               checkpointLabel(task.checkpoint)
             }}</el-descriptions-item>
@@ -266,9 +274,6 @@ defineExpose({ open })
                 {{ task.scoreWindowDates.confirmedEmptyDates.join('、') }}
               </el-descriptions-item>
             </template>
-            <el-descriptions-item label="执行版本">
-              <span class="tabular">{{ task.generation }}</span>
-            </el-descriptions-item>
             <el-descriptions-item v-if="task.scheduleBinding?.dueAt" label="列表刷新计划">
               <span class="tabular">
                 {{ fmt(task.scheduleBinding.dueAt) }} · 间隔
@@ -412,6 +417,7 @@ defineExpose({ open })
                 <span v-else>{{ row.parser_version }}</span>
               </template>
             </el-table-column>
+            <!-- @vue-generic {CollectorApi.CollectorRaw} -->
             <el-table-column label="操作" width="185">
               <template #default="{ row }">
                 <el-button
@@ -576,15 +582,13 @@ defineExpose({ open })
             stripe
             empty-text="未取得关联业务结果；可查看已保存原件"
           >
+            <!-- @vue-generic {CollectorApi.CollectionOutput} -->
             <el-table-column type="expand">
               <template #default="{ row }">
                 <div class="expand-box">
                   <el-descriptions :column="1" border size="small" class="mb-10px">
                     <el-descriptions-item label="本次输入原件">
                       <span class="tabular break-all">{{ inputRefs(row).join('、') }}</span>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="结果原始来源">
-                      <span class="tabular break-all">{{ row.originalRawId }}</span>
                     </el-descriptions-item>
                     <el-descriptions-item label="原件登记解析版本">{{
                       row.rawParserVersion
@@ -627,11 +631,7 @@ defineExpose({ open })
                     </el-table-column>
                   </el-table>
                   <SourceTransferRows
-                    v-if="
-                      row.kind === 'EXTERNAL_FOOTBALL_SNAPSHOT' &&
-                      row.payload?.provider === 'qiumibao' &&
-                      row.payload?.payload?.recordKind === 'TRANSFER'
-                    "
+                    v-if="row.kind === 'EXTERNAL_FOOTBALL_SNAPSHOT' && isTransferSnapshot(row.payload)"
                     :key="row.id"
                     :snapshot="row.payload"
                   />
@@ -721,103 +721,122 @@ defineExpose({ open })
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
 .task-detail {
   font-variant-numeric: tabular-nums;
 }
+
 .detail-topbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .detail-title-group {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
+
 .detail-task-id {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
   overflow-wrap: anywhere;
 }
+
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
 .detail-section {
-  margin-top: 16px;
+  margin-top: 18px;
 }
+
 .detail-section:first-of-type {
   margin-top: 0;
 }
+
 .detail-section-head {
   display: flex;
+  margin-bottom: 10px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
 }
+
 .detail-section-title {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .detail-count {
-  padding: 1px 8px;
-  border-radius: 10px;
+  padding: 2px 9px;
   font-size: 12px;
-  background: var(--el-fill-color);
-  color: var(--el-text-color-regular);
+  font-weight: 500;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-section);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
+
 .detail-filter-bar {
-  padding: 10px 14px;
-  margin-bottom: 10px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 .expand-box {
-  padding: 8px 12px;
+  padding: 10px 14px;
 }
+
 .muted-note {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .output-json {
-  margin: 0;
-  padding: 10px 12px;
   max-height: 460px;
+  padding: 12px 14px;
+  margin: 0;
   overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  border-radius: 4px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
 }
 </style>

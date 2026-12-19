@@ -11,6 +11,52 @@ import { store } from '../index'
 
 const { wsCache } = useCache()
 
+const DEFAULT_THEME: ThemeTypes = {
+  // 主题色（Pitch & Ink Vermilion Crimson）
+  elColorPrimary: '#c41e3a',
+  // 左侧菜单边框颜色
+  leftMenuBorderColor: 'inherit',
+  // 左侧菜单背景颜色（Obsidian Navy）
+  leftMenuBgColor: '#111827',
+  // 左侧菜单浅色背景颜色
+  leftMenuBgLightColor: '#172033',
+  // 左侧菜单选中背景颜色
+  leftMenuBgActiveColor: 'var(--el-color-primary)',
+  // 左侧菜单收起选中背景颜色
+  leftMenuCollapseBgActiveColor: 'var(--el-color-primary)',
+  // 左侧菜单字体颜色
+  leftMenuTextColor: '#cbd5e1',
+  // 左侧菜单选中字体颜色
+  leftMenuTextActiveColor: '#ffffff',
+  // logo字体颜色
+  logoTitleTextColor: '#ffffff',
+  // logo边框颜色
+  logoBorderColor: 'inherit',
+  // 头部背景颜色
+  topHeaderBgColor: '#ffffff',
+  // 头部字体颜色
+  topHeaderTextColor: '#141923',
+  // 头部悬停颜色
+  topHeaderHoverColor: '#f2f4f7',
+  // 头部边框颜色
+  topToolBorderColor: '#e6e9ef'
+}
+
+const resolveInitialTheme = (): ThemeTypes => {
+  const cached = wsCache.get(CACHE_KEY.THEME) as Partial<ThemeTypes> | null
+  if (!cached) {
+    return { ...DEFAULT_THEME }
+  }
+  const isLegacyDefault =
+    cached.elColorPrimary?.toLowerCase() === '#409eff' &&
+    cached.leftMenuBgColor?.toLowerCase() === '#001529'
+  if (isLegacyDefault) {
+    wsCache.set(CACHE_KEY.THEME, { ...DEFAULT_THEME })
+    return { ...DEFAULT_THEME }
+  }
+  return { ...DEFAULT_THEME, ...cached }
+}
+
 interface AppState {
   breadcrumb: boolean
   breadcrumbIcon: boolean
@@ -74,36 +120,7 @@ export const useAppStore = defineStore('app', {
       layout: normalizeLayout(wsCache.get(CACHE_KEY.LAYOUT)), // layout布局
       isDark: wsCache.get(CACHE_KEY.IS_DARK) || false, // 是否是暗黑模式
       currentSize: wsCache.get('default') || 'default', // 组件尺寸
-      theme: wsCache.get(CACHE_KEY.THEME) || {
-        // 主题色
-        elColorPrimary: '#409eff',
-        // 左侧菜单边框颜色
-        leftMenuBorderColor: 'inherit',
-        // 左侧菜单背景颜色
-        leftMenuBgColor: '#001529',
-        // 左侧菜单浅色背景颜色
-        leftMenuBgLightColor: '#0f2438',
-        // 左侧菜单选中背景颜色
-        leftMenuBgActiveColor: 'var(--el-color-primary)',
-        // 左侧菜单收起选中背景颜色
-        leftMenuCollapseBgActiveColor: 'var(--el-color-primary)',
-        // 左侧菜单字体颜色
-        leftMenuTextColor: '#bfcbd9',
-        // 左侧菜单选中字体颜色
-        leftMenuTextActiveColor: '#fff',
-        // logo字体颜色
-        logoTitleTextColor: '#fff',
-        // logo边框颜色
-        logoBorderColor: 'inherit',
-        // 头部背景颜色
-        topHeaderBgColor: '#fff',
-        // 头部字体颜色
-        topHeaderTextColor: 'inherit',
-        // 头部悬停颜色
-        topHeaderHoverColor: '#f6f6f6',
-        // 头部边框颜色
-        topToolBorderColor: '#eee'
-      }
+      theme: resolveInitialTheme()
     }
   },
   getters: {
@@ -193,12 +210,13 @@ export const useAppStore = defineStore('app', {
     setPrimaryLight() {
       if (this.theme.elColorPrimary) {
         const elColorPrimary = this.theme.elColorPrimary
-        const color = this.isDark ? '#000000' : '#ffffff'
+        const lightMixColor = this.isDark ? '#000000' : '#ffffff'
+        const darkMixColor = this.isDark ? '#ffffff' : '#000000'
         const lightList = [3, 5, 7, 8, 9]
         lightList.forEach((v) => {
-          setCssVar(`--el-color-primary-light-${v}`, mix(color, elColorPrimary, v / 10))
+          setCssVar(`--el-color-primary-light-${v}`, mix(lightMixColor, elColorPrimary, v / 10))
         })
-        setCssVar(`--el-color-primary-dark-2`, mix(color, elColorPrimary, 0.2))
+        setCssVar(`--el-color-primary-dark-2`, mix(darkMixColor, elColorPrimary, 0.2))
 
         this.setAllColorRgbVars()
       }

@@ -159,6 +159,7 @@
           <dict-tag :type="DICT_TYPE.SYSTEM_SMS_TEMPLATE_TYPE" :value="scope.row.templateType" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {SmsLogApi.SmsLogVO} -->
       <el-table-column label="操作" align="center" fixed="right" class-name="fixed-width">
         <template #default="scope">
           <el-button

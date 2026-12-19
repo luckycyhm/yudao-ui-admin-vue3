@@ -204,144 +204,168 @@ onMounted(open)
 <style scoped>
 .feedback-detail {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 115px;
   max-height: 68vh;
+  min-height: 115px;
   overflow-y: auto;
-  overflow-wrap: anywhere;
   line-height: 1.6;
+  flex-direction: column;
+  gap: 14px;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+
 .dialog-context-card {
   display: flex;
+  padding: 14px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  gap: 10px;
 }
+
 .feedback-title {
   display: flex;
   gap: 8px 10px;
   align-items: center;
   flex-wrap: wrap;
 }
+
 .feedback-title strong {
   font-size: 15px;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .feedback-owner,
 .feedback-ref {
-  color: var(--el-text-color-secondary);
   font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
+
 .feedback-body {
+  padding: 12px 14px;
   margin: 0;
-  padding: 10px 12px;
+  color: var(--el-text-color-primary);
   white-space: pre-wrap;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 5px;
-  color: var(--el-text-color-primary);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .feedback-meta-grid {
   display: flex;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
   flex-wrap: wrap;
   gap: 4px 16px;
-  font-size: 12px;
-  color: var(--el-text-color-regular);
 }
+
 .feedback-attachment {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  background: var(--el-bg-color);
-  border: 1px dashed var(--el-border-color);
-  border-radius: 5px;
+  padding: 10px 12px;
   font-size: 12px;
   color: var(--el-text-color-regular);
+  background: var(--el-bg-color);
+  border: 1px dashed var(--caiyi-border-strong);
+  border-radius: 10px;
+  flex-direction: column;
+  gap: 4px;
 }
+
 .feedback-attachment code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   color: var(--el-text-color-primary);
   word-break: break-all;
 }
+
 .feedback-reply {
   margin: 6px 0 0;
-  white-space: pre-wrap;
   color: var(--el-text-color-primary);
+  white-space: pre-wrap;
 }
+
 .feedback-conflict {
   display: flex;
+  padding: 14px 16px;
+  background: var(--caiyi-amber-soft);
+  border: 1px solid var(--caiyi-amber);
+  border-radius: 12px;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-5);
-  border-radius: 6px;
 }
+
 .conflict-head {
   display: flex;
+  font-size: 13px;
+  color: var(--caiyi-amber);
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
-  font-size: 13px;
 }
+
 .conflict-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .feedback-form {
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
+
 .history-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
 .section-title {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .history-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
+
 .feedback-history {
-  padding: 10px 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 12px 14px;
   font-size: 13px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .history-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
 }
+
 .history-time {
   margin-left: auto;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .history-ref {
   display: inline-block;
+  padding: 2px 8px;
   margin-top: 6px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-secondary);
   font-size: 12px;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
 }
 </style>

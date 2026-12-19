@@ -77,6 +77,7 @@
         :formatter="dateFormatter"
         width="180px"
       />
+      <!-- @vue-generic {WmWarehouseLocationVO} -->
       <el-table-column label="操作" align="center" width="260">
         <template #default="scope">
           <el-button

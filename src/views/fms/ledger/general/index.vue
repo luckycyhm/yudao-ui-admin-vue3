@@ -26,6 +26,7 @@
       stripe
       height="calc(100vh - 245px)"
     >
+      <!-- @vue-generic {FmsLedgerGeneralVO} -->
       <el-table-column align="center" label="科目编码" prop="subjectCode" width="125">
         <template #default="scope">
           <el-button link type="primary" @click="openDetail(scope.row)">

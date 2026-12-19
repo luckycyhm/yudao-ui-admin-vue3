@@ -76,6 +76,7 @@
         </template>
       </el-table-column>
       <el-table-column label="排序" align="center" prop="sort" />
+      <!-- @vue-generic {AccountVO} -->
       <el-table-column label="是否默认" align="center" prop="defaultStatus">
         <template #default="scope">
           <el-switch

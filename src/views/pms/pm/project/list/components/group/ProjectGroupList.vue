@@ -32,6 +32,7 @@
         <template #default="scope">{{ getProjectGroupTypeName(scope.row.type) }}</template>
       </el-table-column>
       <el-table-column align="center" label="项目数量" prop="projectCount" width="130" />
+      <!-- @vue-generic {ProjectGroupApi.PmsProjectGroupVO} -->
       <el-table-column align="center" label="操作" width="140">
         <template #default="scope">
           <template v-if="scope.row.type === PmsProjectGroupType.CUSTOM">
@@ -44,6 +45,7 @@
               编辑
             </el-button>
             <el-button
+              v-if="scope.row.id != null"
               v-hasPermi="['pms:pm:project-group:delete']"
               link
               type="danger"

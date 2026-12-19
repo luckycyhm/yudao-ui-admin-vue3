@@ -37,6 +37,7 @@
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {FmsFinanceIndicatorVO} -->
       <el-table-column label="操作" align="center" fixed="right" width="160">
         <template #default="scope">
           <el-button

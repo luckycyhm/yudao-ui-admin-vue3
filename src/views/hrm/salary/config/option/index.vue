@@ -28,6 +28,7 @@
       row-key="id"
     >
       <el-table-column label="薪资项" min-width="220" prop="name" show-overflow-tooltip />
+      <!-- @vue-generic {SalaryOptionApi.SalaryOptionVO} -->
       <el-table-column align="center" label="类型" width="100">
         <template #default="scope">
           <el-tag v-if="isCategory(scope.row)" type="info">分类</el-tag>
@@ -35,6 +36,7 @@
           <el-tag v-else>自定义项</el-tag>
         </template>
       </el-table-column>
+      <!-- @vue-generic {SalaryOptionApi.SalaryOptionVO} -->
       <el-table-column align="center" label="加减类型" prop="type" width="100">
         <template #default="scope">
           <dict-tag
@@ -45,6 +47,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {SalaryOptionApi.SalaryOptionVO} -->
       <el-table-column align="center" label="计税" prop="taxEnabled" width="90">
         <template #default="scope">
           <dict-tag
@@ -55,6 +58,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {SalaryOptionApi.SalaryOptionVO} -->
       <el-table-column
         align="center"
         :label="activeTab === 'enterprise' ? '分类状态' : '显示状态'"
@@ -75,6 +79,7 @@
         </template>
       </el-table-column>
       <el-table-column label="备注" min-width="180" prop="remark" show-overflow-tooltip />
+      <!-- @vue-generic {SalaryOptionApi.SalaryOptionVO} -->
       <el-table-column
         v-if="activeTab === 'enterprise'"
         align="center"

@@ -10,8 +10,9 @@
           </template>
         </el-table-column>
         <el-table-column align="center" label="昵称" prop="nickname" min-width="100" />
+        <!-- @vue-generic {CombinationRecordApi.CombinationRecordVO} -->
         <el-table-column align="center" label="开团团长" prop="headId" min-width="100">
-          <template #default="{ row }: { row: CombinationRecordApi.CombinationRecordVO }">
+          <template #default="{ row }">
             <el-tag> {{ row.headId === 0 ? '团长' : '团员' }} </el-tag>
           </template>
         </el-table-column>

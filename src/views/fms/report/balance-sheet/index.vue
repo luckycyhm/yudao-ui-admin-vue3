@@ -34,6 +34,7 @@
       border
       height="calc(100vh - 250px)"
     >
+      <!-- @vue-generic {FmsBalanceSheetRowVO} -->
       <el-table-column label="资产" min-width="210">
         <template #default="scope">
           <div class="flex items-center gap-4px">
@@ -66,6 +67,7 @@
       <el-table-column label="年初余额" width="140" align="right">
         <template #default="scope">{{ formatMoney(scope.row.assetOpeningAmount) }}</template>
       </el-table-column>
+      <!-- @vue-generic {FmsBalanceSheetRowVO} -->
       <el-table-column label="负债和所有者权益" min-width="250">
         <template #default="scope">
           <div class="flex items-center gap-4px">

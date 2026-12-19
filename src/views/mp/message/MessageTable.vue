@@ -133,16 +133,10 @@ import WxNews from '@/views/mp/components/wx-news'
 import { dateFormatter } from '@/utils/formatTime'
 import { MsgType } from '@/views/mp/components/wx-msg/types'
 
-const props = defineProps({
-  list: {
-    type: Array,
-    required: true
-  },
-  loading: {
-    type: Boolean,
-    required: true
-  }
-})
+const props = defineProps<{
+  list: Record<string, unknown>[]
+  loading: boolean
+}>()
 
 const emit = defineEmits<{ (e: 'send', v: number) }>()
 </script>

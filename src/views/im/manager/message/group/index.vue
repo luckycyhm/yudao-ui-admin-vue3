@@ -130,6 +130,7 @@
           <dict-tag :type="DICT_TYPE.IM_MESSAGE_STATUS" :value="row.status" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {ManagerGroupMessageApi.ImManagerGroupMessageVO} -->
       <el-table-column label="操作" align="center" width="100" fixed="right">
         <template #default="{ row }">
           <el-button

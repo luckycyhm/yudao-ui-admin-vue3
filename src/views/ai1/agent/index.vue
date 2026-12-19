@@ -67,6 +67,7 @@
       <el-table-column label="介绍" align="center" prop="introduction" min-width="200" />
       <el-table-column label="模型供应商" align="center" prop="providerName" min-width="120" />
       <el-table-column label="对话模型" align="center" prop="modelName" min-width="140" />
+      <!-- @vue-generic {Agent} -->
       <el-table-column label="状态" align="center" prop="status" width="100">
         <template #default="scope">
           <el-switch
@@ -85,6 +86,7 @@
         :formatter="dateFormatter"
         width="180px"
       />
+      <!-- @vue-generic {Agent} -->
       <el-table-column label="操作" align="center" width="280px" fixed="right">
         <template #default="scope">
           <el-tooltip
@@ -120,6 +122,7 @@
             编辑
           </el-button>
           <el-button
+            v-if="scope.row.id != null"
             link
             type="danger"
             @click="handleDelete(scope.row.id)"

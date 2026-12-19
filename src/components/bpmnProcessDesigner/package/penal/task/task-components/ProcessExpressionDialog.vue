@@ -5,6 +5,7 @@
       <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true">
         <el-table-column label="名字" align="center" prop="name" />
         <el-table-column label="表达式" align="center" prop="expression" />
+        <!-- @vue-generic {ProcessExpressionVO} -->
         <el-table-column label="操作" align="center">
           <template #default="scope">
             <el-button link type="primary" @click="select(scope.row)"> 选择 </el-button>

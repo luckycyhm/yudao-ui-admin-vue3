@@ -115,9 +115,9 @@ async function load() {
 <style scoped>
 .lineup-picker {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -127,32 +127,32 @@ async function load() {
 }
 
 .picker-notice {
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-7);
-  color: var(--el-text-color-regular);
+  padding: 7px 12px;
   font-size: 12px;
   line-height: 1.5;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-amber-soft);
+  border: 1px solid var(--el-color-warning-light-7);
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
 .picker-error {
   display: flex;
+  padding: 7px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--caiyi-accent);
+  background: var(--caiyi-accent-soft);
+  border: 1px solid var(--caiyi-accent-border);
+  border-radius: 8px;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--el-color-danger-light-9);
-  border: 1px solid var(--el-color-danger-light-7);
-  color: var(--el-color-danger);
-  font-size: 12px;
-  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .lineup-select {
     width: 100%;
   }

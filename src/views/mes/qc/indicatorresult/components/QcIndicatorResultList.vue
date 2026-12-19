@@ -15,6 +15,7 @@
       <el-table-column label="样品编号" align="center" prop="code" width="200" />
       <el-table-column label="物资SN" align="center" prop="sn" min-width="200" />
       <el-table-column label="备注" align="center" prop="remark" min-width="200" />
+      <!-- @vue-generic {QcIndicatorResultVO} -->
       <el-table-column label="操作" align="center" width="150" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="handleUpdate(scope.row)">修改</el-button>

@@ -33,6 +33,7 @@
           {{ formatProjectMemberLevel(scope.row.level) }}
         </template>
       </el-table-column>
+      <!-- @vue-generic {ProjectMemberApi.PmsProjectMemberVO} -->
       <el-table-column
         v-if="project.adminStatus && editable"
         align="center"

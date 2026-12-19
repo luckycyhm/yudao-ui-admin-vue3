@@ -24,6 +24,7 @@
       @row-dblclick="handleRowDblClick"
     >
       <!-- 单选 radio -->
+      <!-- @vue-generic {MdProductBomVO} -->
       <el-table-column width="50" align="center">
         <template #default="{ row }">
           <el-radio

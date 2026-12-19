@@ -91,6 +91,7 @@
       show-summary
       stripe
     >
+      <!-- @vue-generic {FmsVoucherStatisticsVO} -->
       <el-table-column label="科目编码" min-width="160" prop="subjectCode">
         <template #default="scope">
           <el-button

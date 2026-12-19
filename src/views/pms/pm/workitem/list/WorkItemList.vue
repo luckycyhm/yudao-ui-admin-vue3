@@ -197,6 +197,7 @@
       <el-table-column :label="`${workItemTypeName}编号`" width="100">
         <template #default="scope">#{{ scope.row.serialNumber }}</template>
       </el-table-column>
+      <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
       <el-table-column :label="`${workItemTypeName}标题`" min-width="220">
         <template #default="scope">
           <el-button link type="primary" @click="openDetail(scope.row)">
@@ -211,6 +212,7 @@
           </el-tag>
         </template>
       </el-table-column>
+      <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
       <el-table-column label="状态" min-width="140">
         <template #default="scope">
           <el-select
@@ -257,6 +259,7 @@
         </template>
       </el-table-column>
       <el-table-column :formatter="dateFormatter" label="截止时间" prop="endTime" width="180" />
+      <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="220">
         <template #default="scope">
           <el-button

@@ -68,41 +68,48 @@ const operation: Record<string, string> = {
   gap: 12px;
   font-variant-numeric: tabular-nums;
 }
+
 .history-entry {
   min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
+  overflow-wrap: anywhere;
 }
+
 .history-entry-head {
   display: flex;
+  margin-bottom: 8px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  margin-bottom: 6px;
 }
+
 .history-entry-title {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
 .history-entry-title h4 {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .history-entry-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .history-entry-reason {
   margin: 0 0 10px;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--el-text-color-regular);
 }
 </style>

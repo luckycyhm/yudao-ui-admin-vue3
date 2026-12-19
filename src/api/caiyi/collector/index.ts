@@ -107,7 +107,14 @@ export interface CollectionOutput {
   inputRawRefs: string[]
   directInput: boolean
   retention: 'CURRENT_PROJECTION' | 'SAVED_RECORD'
-  payload: unknown
+  payload: Record<string, unknown> & {
+    sourceRows?: {
+      rawId: string
+      sourceRowIndex: number | null
+      parserVersion: string
+      sourceValues: Record<string, unknown> | null
+    }[]
+  }
 }
 export interface CollectionOutputPage {
   list: CollectionOutput[]
@@ -128,6 +135,9 @@ export const pauseAll = () => request.post({ url: '/caiyi/collector/pause-all' }
 export const resumeAll = () => request.post({ url: '/caiyi/collector/resume-all' })
 export interface CollectorRaw {
   id: string
+  body_state: string | null
+  http_status: number
+  source: string
   parser_version: string
   reprocessVersions: string[]
   reprocessFixtureId?: string

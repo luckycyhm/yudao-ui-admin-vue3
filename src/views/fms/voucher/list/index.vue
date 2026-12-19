@@ -193,6 +193,7 @@
         prop="voucherTime"
         width="110"
       />
+      <!-- @vue-generic {FmsVoucherVO} -->
       <el-table-column align="center" label="凭证字号" width="110">
         <template #default="scope">
           <el-button link type="primary" @click="openVoucher(scope.row)">
@@ -200,6 +201,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <!-- @vue-generic {FmsVoucherVO} -->
       <el-table-column align="center" label="附件" width="72">
         <template #default="scope">
           <el-button
@@ -275,6 +277,7 @@
           </el-tag>
         </template>
       </el-table-column>
+      <!-- @vue-generic {FmsVoucherVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="250">
         <template #default="scope">
           <el-button link type="primary" @click="openVoucher(scope.row)">

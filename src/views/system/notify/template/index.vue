@@ -122,6 +122,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {NotifyTemplateApi.NotifyTemplateVO} -->
       <el-table-column label="操作" align="center" width="210" fixed="right">
         <template #default="scope">
           <el-button
@@ -141,6 +142,7 @@
             测试
           </el-button>
           <el-button
+            v-if="scope.row.id != null"
             link
             type="danger"
             @click="handleDelete(scope.row.id)"

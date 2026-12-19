@@ -134,44 +134,47 @@
         width="180"
         header-align="center"
       />
+      <!-- @vue-generic {TravelApi.TravelReimbursementVO} -->
       <el-table-column label="操作" fixed="right" width="260" align="center">
         <template #default="{ row }">
-          <el-button
-            v-if="isEditable(row)"
-            v-hasPermi="['oa:travel-reimbursement:save']"
-            link
-            type="primary"
-            @click="openUpdate(row.id)"
-          >
-            修改
-          </el-button>
-          <el-button
-            v-if="isEditable(row)"
-            v-hasPermi="['oa:travel-reimbursement:save']"
-            link
-            type="primary"
-            @click="handleSubmit(row.id)"
-          >
-            提交
-          </el-button>
-          <el-button
-            v-if="isEditable(row)"
-            v-hasPermi="['oa:travel-reimbursement:delete']"
-            link
-            type="danger"
-            @click="handleDelete(row.id)"
-          >
-            删除
-          </el-button>
-          <el-button
-            v-if="row.status === BpmProcessInstanceStatus.RUNNING"
-            v-hasPermi="['oa:travel-reimbursement:save']"
-            link
-            type="primary"
-            @click="handleCancel(row.id)"
-          >
-            撤回
-          </el-button>
+          <template v-if="row.id != null">
+            <el-button
+              v-if="isEditable(row)"
+              v-hasPermi="['oa:travel-reimbursement:save']"
+              link
+              type="primary"
+              @click="openUpdate(row.id)"
+            >
+              修改
+            </el-button>
+            <el-button
+              v-if="isEditable(row)"
+              v-hasPermi="['oa:travel-reimbursement:save']"
+              link
+              type="primary"
+              @click="handleSubmit(row.id)"
+            >
+              提交
+            </el-button>
+            <el-button
+              v-if="isEditable(row)"
+              v-hasPermi="['oa:travel-reimbursement:delete']"
+              link
+              type="danger"
+              @click="handleDelete(row.id)"
+            >
+              删除
+            </el-button>
+            <el-button
+              v-if="row.status === BpmProcessInstanceStatus.RUNNING"
+              v-hasPermi="['oa:travel-reimbursement:save']"
+              link
+              type="primary"
+              @click="handleCancel(row.id)"
+            >
+              撤回
+            </el-button>
+          </template>
           <el-button v-if="row.processInstanceId" link type="primary" @click="openProcess(row)">
             审批进度
           </el-button>

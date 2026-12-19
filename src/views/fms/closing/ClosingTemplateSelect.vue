@@ -44,6 +44,7 @@
       <el-table-column label="分录数" align="center" width="90">
         <template #default="scope">{{ scope.row.subjects.length }}</template>
       </el-table-column>
+      <!-- @vue-generic {FmsClosingTemplateVO} -->
       <el-table-column label="操作" align="center" width="210">
         <template #default="scope">
           <el-button link type="primary" @click="selectTemplate(scope.row)">使用</el-button>

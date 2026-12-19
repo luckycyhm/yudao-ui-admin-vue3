@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MetricTrack from '../MetricTrack.vue'
 import { getModel, type ModelStatus } from '@/api/caiyi/intel'
 import { beijingTime } from '../beijingTime'
 import ModelTasks from './ModelTasks.vue'
@@ -92,11 +93,13 @@ onMounted(() => refresh())
             <dd>
               {{ count(daily.started) }}<small v-if="daily.limit > 0"> / {{ count(daily.limit) }}</small>
             </dd>
+            <MetricTrack :value="daily.started" :total="daily.limit" />
             <span>另复用 {{ count(daily.reused) }} 次，不占上限</span>
           </div>
           <div class="metric-card">
             <dt>收到响应</dt>
             <dd>{{ count(daily.responses) }}<small> 次</small></dd>
+            <MetricTrack :value="daily.responses" :total="daily.started" />
             <span :class="{ warn: daily.httpErrors || daily.transportFailures }">
               非 200 响应 {{ daily.httpErrors }} 次 · 传输失败 {{ daily.transportFailures }} 次
             </span>
@@ -105,6 +108,7 @@ onMounted(() => refresh())
             <dt>用量回执（Token）</dt>
             <dd>{{ daily.tokens === null ? '未回报' : count(daily.tokens) }}</dd>
             <span>有用量回执 {{ count(daily.tokenReports) }} / 响应 {{ count(daily.responses) }} 次</span>
+            <MetricTrack :value="daily.tokenReports" :total="daily.responses" />
           </div>
         </dl>
         <el-alert
@@ -138,18 +142,18 @@ onMounted(() => refresh())
 
 <style scoped>
 .model-usage {
-  color: var(--el-text-color-regular);
-  margin: 0 0 18px;
+  margin: 0 0 20px;
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .usage-header {
   display: flex;
+  margin-bottom: 12px;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
 }
 
 .usage-heading {
@@ -161,39 +165,39 @@ onMounted(() => refresh())
 
 .usage-heading h3 {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
-  margin: 0;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .usage-heading h3::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 15px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .usage-time {
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .identity {
   display: flex;
+  padding: 12px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
   flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
   overflow-wrap: anywhere;
 }
 
@@ -206,52 +210,53 @@ onMounted(() => refresh())
 
 .model-ref {
   padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   font-weight: 600;
+  color: var(--caiyi-ink);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
 }
 
 .identity-day {
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .identity-budget {
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-color-primary);
+  color: var(--caiyi-emerald);
 }
 
 .usage-metrics {
   display: grid;
+  margin: 12px 0 0;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 12px;
-  margin: 12px 0 0;
 }
 
 .metric-card {
   min-width: 0;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
+  padding: 14px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-card dt {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .metric-card dd {
   margin: 6px 0 4px;
   font-size: 22px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+  font-weight: 700;
+  color: var(--caiyi-ink);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -259,39 +264,39 @@ onMounted(() => refresh())
 .metric-card small {
   font-size: 13px;
   font-weight: 400;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .metric-card span {
   display: block;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .usage-note {
   margin: 10px 0 0;
   font-size: 12.5px;
   line-height: 1.6;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
   overflow-wrap: anywhere;
 }
 
 .usage-details {
   margin-top: 10px;
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
   overflow: hidden;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .usage-details summary {
-  padding: 8px 12px;
-  cursor: pointer;
-  user-select: none;
+  padding: 9px 14px;
   font-size: 13px;
   font-weight: 500;
   color: var(--el-color-primary);
+  cursor: pointer;
+  user-select: none;
 }
 
 .usage-details summary:focus-visible {
@@ -300,16 +305,16 @@ onMounted(() => refresh())
 }
 
 .details-body {
-  padding: 8px 12px 10px;
-  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 10px 14px 12px;
   background: var(--el-bg-color);
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .details-body p {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.6;
-  color: var(--el-text-color-regular);
+  color: var(--caiyi-ink-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -320,11 +325,11 @@ onMounted(() => refresh())
 .details-body code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .warn {
-  color: #a53617;
+  color: var(--caiyi-amber);
 }
 
 .mt-10px {
@@ -335,10 +340,10 @@ onMounted(() => refresh())
   margin-bottom: 12px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .identity,
   .metric-card {
-    padding: 10px 12px;
+    padding: 12px;
   }
 }
 </style>

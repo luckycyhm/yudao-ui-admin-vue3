@@ -128,6 +128,7 @@
           size="small"
           max-height="560"
         >
+          <!-- @vue-generic {MonitorApi.ChannelHealth} -->
           <el-table-column label="渠道" min-width="200">
             <template #default="{ row }">
               <button
@@ -147,7 +148,10 @@
             <template #default="{ row }">{{ row.recentRuns }}</template>
           </el-table-column>
           <el-table-column label="成功率" width="90" align="right">
-            <template #default="{ row }">{{ pct(row.successRate) }}</template>
+            <template #default="{ row }">
+              {{ pct(row.successRate) }}
+              <MetricTrack v-if="row.recentRuns > 0" tone="emerald" :value="row.successRate" :total="1" />
+            </template>
           </el-table-column>
           <el-table-column label="失败" width="80" align="right">
             <template #default="{ row }">
@@ -166,6 +170,7 @@
           <el-table-column label="最近成功" width="170">
             <template #default="{ row }">{{ fmt(row.lastSuccessAt) }}</template>
           </el-table-column>
+          <!-- @vue-generic {MonitorApi.ChannelHealth} -->
           <el-table-column label="历史最近错误" width="180">
             <template #default="{ row }">
               <button
@@ -221,7 +226,10 @@
             <el-table-column label="总数" prop="total" width="120" align="right" />
             <el-table-column label="已填" prop="filled" width="120" align="right" />
             <el-table-column label="填充率" width="120" align="right">
-              <template #default="{ row }">{{ pct(row.fillRate) }}</template>
+              <template #default="{ row }">
+                {{ pct(row.fillRate) }}
+                <MetricTrack v-if="row.total > 0" :value="row.fillRate" :total="1" />
+              </template>
             </el-table-column>
           </el-table>
         </section>
@@ -235,7 +243,12 @@
               </div>
               <el-table :data="fields?.canonicalBySource ?? []" border stripe size="small">
                 <el-table-column label="来源" prop="source" min-width="140" />
-                <el-table-column label="槽位" prop="rows" width="90" align="right" />
+                <el-table-column label="槽位" width="106" align="right">
+                  <template #default="{ row }">
+                    {{ row.rows }}
+                    <MetricTrack :value="row.rows" :total="sourceSlotTotal" />
+                  </template>
+                </el-table-column>
                 <el-table-column label="实体" prop="entities" width="90" align="right" />
                 <el-table-column label="属性" prop="attributes" width="90" align="right" />
               </el-table>
@@ -249,7 +262,12 @@
               </div>
               <el-table :data="fields?.quoteCurrentByMarket ?? []" border stripe size="small">
                 <el-table-column label="市场" prop="market" min-width="160" />
-                <el-table-column label="数量" prop="count" width="120" align="right" />
+                <el-table-column label="数量" width="140" align="right">
+                  <template #default="{ row }">
+                    {{ row.count }}
+                    <MetricTrack :value="row.count" :total="marketQuoteTotal" />
+                  </template>
+                </el-table-column>
               </el-table>
             </section>
           </el-col>
@@ -301,7 +319,13 @@
             <el-table-column label="时间" width="158">
               <template #default="{ row }">{{ fmt(row.at) }}</template>
             </el-table-column>
-            <el-table-column label="排查" width="98" align="center" fixed="right">
+            <!-- @vue-generic {MonitorApi.ErrorEntry} -->
+            <el-table-column
+              label="排查"
+              width="98"
+              align="center"
+              :fixed="appStore.getMobile ? false : 'right'"
+            >
               <template #default="{ row }">
                 <el-button link type="primary" :aria-label="'查看处理建议 ' + row.errorCode + ' ' + fmt(row.at)" @click="selectedError = row">
                   处理建议
@@ -364,7 +388,12 @@
             <el-table :data="scan.canonicalOutcomes ?? []" border stripe size="small" max-height="320">
               <el-table-column label="属性" prop="attribute" min-width="160" />
               <el-table-column label="决策" prop="outcome" width="180" />
-              <el-table-column label="数量" prop="count" width="120" align="right" />
+              <el-table-column label="数量" width="140" align="right">
+                <template #default="{ row }">
+                  {{ row.count }}
+                  <MetricTrack :value="row.count" :total="decisionTotal" />
+                </template>
+              </el-table-column>
             </el-table>
           </section>
         </template>
@@ -416,9 +445,12 @@
 </template>
 
 <script setup lang="ts">
+import MetricTrack from '../MetricTrack.vue'
 import * as MonitorApi from '@/api/caiyi/monitor'
+import { useAppStore } from '@/store/modules/app'
 
 defineOptions({ name: 'CaiyiMonitor' })
+const appStore = useAppStore()
 
 const tab = ref('channels')
 const scanning = ref(false)
@@ -457,6 +489,15 @@ const errorRows = computed(() => [
 
 const clock = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hour12: false })
 const fmt = (v?: string | null) => (v ? clock.format(new Date(v)) : '—')
+const sourceSlotTotal = computed(() =>
+  fields.value?.canonicalBySource?.reduce((total, source) => total + source.rows, 0) ?? 0
+)
+const decisionTotal = computed(() =>
+  scan.value?.canonicalOutcomes?.reduce((total, decision) => total + decision.count, 0) ?? 0
+)
+const marketQuoteTotal = computed(() =>
+  fields.value?.quoteCurrentByMarket?.reduce((total, market) => total + market.count, 0) ?? 0
+)
 const pct = (v?: number | null) => (v == null ? '—' : (v * 100).toFixed(1) + '%')
 
 type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
@@ -573,207 +614,256 @@ const runScan = async () => {
 .caiyi-monitor-page {
   font-variant-numeric: tabular-nums;
 }
+
 .page-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .page-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
 }
+
 .page-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
 }
+
 .page-subtitle {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
+
 .header-actions .el-button {
   margin-left: 0;
 }
+
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
+
 .summary-card {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
   min-width: 0;
+  padding: 14px 16px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
+  flex-direction: column;
+  gap: 6px;
 }
+
 .summary-card-ok {
+  background: var(--caiyi-emerald-soft);
   border-color: var(--el-color-success-light-5);
-  background: var(--el-color-success-light-9);
 }
+
 .summary-card-warn {
+  background: var(--caiyi-amber-soft);
   border-color: var(--el-color-warning-light-5);
-  background: var(--el-color-warning-light-9);
 }
+
 .summary-card-danger {
-  border-color: var(--el-color-danger-light-5);
-  background: var(--el-color-danger-light-9);
+  background: var(--caiyi-accent-soft);
+  border-color: var(--caiyi-accent-border);
 }
+
 .stat-label {
   font-size: 12px;
+  font-weight: 500;
   color: var(--el-text-color-secondary);
 }
+
 .stat-value {
-  font-size: 22px;
-  font-weight: 650;
-  line-height: 1.3;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
 }
+
 .stat-sub {
   font-size: 12px;
   line-height: 1.55;
   color: var(--el-text-color-regular);
 }
+
 .stat-sub-line {
   line-height: 1.55;
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .toolbar-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
 .tab-status-bar {
   margin-bottom: 10px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .panel-card {
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-blank, var(--el-bg-color));
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
 }
+
 .mb-0 {
   margin-bottom: 0;
 }
+
 .section-heading {
   display: flex;
+  margin-bottom: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
 }
+
 .section-title {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .count-pill {
-  padding: 1px 8px;
-  border-radius: 10px;
+  padding: 2px 9px;
   font-size: 12px;
-  background: var(--el-fill-color);
-  color: var(--el-text-color-regular);
+  font-weight: 500;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-section);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
+
 .code-tag-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 8px;
 }
+
 .error-facts {
   display: grid;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
   grid-template-columns: 5.5em 1fr;
   gap: 10px 12px;
-  margin: 0;
-  line-height: 1.6;
-  font-size: 13px;
 }
+
 .error-facts dt {
   color: var(--el-text-color-secondary);
 }
+
 .error-facts dd {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
   margin: 0;
   color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+
 .stat-link {
-  appearance: none;
-  color: var(--el-color-primary-dark-2);
-  background: transparent;
   padding: 0;
-  border: 0;
   font: inherit;
+  color: var(--caiyi-cobalt);
   text-decoration: underline;
-  text-underline-offset: 3px;
   cursor: pointer;
+  background: transparent;
+  border: 0;
+  transition: opacity 0.15s ease;
+  appearance: none;
+  text-underline-offset: 3px;
 }
+
+.stat-link:hover {
+  opacity: 0.8;
+}
+
 .stat-link:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid currentcolor;
   outline-offset: 2px;
 }
+
 .channel-link {
   max-width: 100%;
-  overflow-wrap: anywhere;
   text-align: left;
+  overflow-wrap: anywhere;
 }
+
 .field-table {
   min-width: 0;
 }
+
 .text-ok {
-  color: var(--el-color-success);
+  color: var(--caiyi-emerald);
 }
+
 .text-danger {
-  color: var(--el-color-danger-dark-2);
   font-weight: 600;
+  color: var(--caiyi-accent);
 }
-@media (max-width: 1080px) {
+
+@media (width <= 1080px) {
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 640px) {
+
+@media (width <= 640px) {
   .summary {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 480px) {
+
+@media (width <= 480px) {
   .error-facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
+
   .error-facts dd {
     margin-bottom: 10px;
   }

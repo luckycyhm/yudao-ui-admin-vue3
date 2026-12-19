@@ -161,6 +161,7 @@
                     </el-select>
                   </template>
                 </el-table-column>
+                <!-- @vue-generic {ProjectTemplateApi.PmsProjectTemplateStatusVO} -->
                 <el-table-column align="center" label="初始" width="80">
                   <template #default="scope">
                     <el-radio

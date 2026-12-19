@@ -64,6 +64,7 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true">
+      <!-- @vue-generic {AttendanceStatisticsApi.HrmAttendanceMonthRecordVO} -->
       <el-table-column label="员工" prop="employeeName" fixed="left" min-width="120">
         <template #default="scope">
           <el-button

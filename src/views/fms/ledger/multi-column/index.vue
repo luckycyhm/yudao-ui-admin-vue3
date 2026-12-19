@@ -30,6 +30,7 @@
       height="calc(100vh - 245px)"
     >
       <el-table-column align="center" label="日期" prop="accountDate" width="110" fixed="left" />
+      <!-- @vue-generic {FmsLedgerDetailVO} -->
       <el-table-column align="center" label="凭证字号" width="110" fixed="left">
         <template #default="scope">
           <el-button

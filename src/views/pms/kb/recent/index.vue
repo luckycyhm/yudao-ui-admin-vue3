@@ -10,6 +10,7 @@
     </el-tabs>
     <!-- 列表 -->
     <el-table v-loading="loading" :data="activeItems" :show-overflow-tooltip="true">
+      <!-- @vue-generic {KnowledgeViewRecordApi.PmsKnowledgeInteractionItemVO} -->
       <el-table-column label="名称" min-width="260">
         <template #default="scope">
           <el-link type="primary" @click="openItem(scope.row)">

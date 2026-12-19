@@ -68,6 +68,7 @@
     <el-table-column label="引用 ID" width="90">
       <template #default="scope">#{{ scope.row.id }}</template>
     </el-table-column>
+    <!-- @vue-generic {IterationApi.PmsIterationVO} -->
     <el-table-column label="迭代名称" min-width="200">
       <template #default="scope">
         <el-button link type="primary" @click.stop="openDetail(scope.row)">
@@ -90,6 +91,7 @@
       </template>
     </el-table-column>
     <el-table-column label="负责人" min-width="110" prop="ownerUserName" />
+    <!-- @vue-generic {IterationApi.PmsIterationVO} -->
     <el-table-column v-if="editable" align="center" fixed="right" label="操作" width="90">
       <template #default="scope">
         <el-dropdown trigger="click" @command="handleIterationCommand($event, scope.row)">

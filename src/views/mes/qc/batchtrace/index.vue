@@ -70,6 +70,7 @@
       <el-table-column label="客户名称" align="center" prop="clientName" />
       <el-table-column label="销售订单编号" align="center" prop="salesOrderCode" />
       <el-table-column label="采购订单编号" align="center" prop="purchaseOrderCode" />
+      <!-- @vue-generic {BatchVO} -->
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button

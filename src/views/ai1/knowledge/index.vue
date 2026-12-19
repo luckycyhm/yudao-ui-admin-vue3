@@ -89,9 +89,11 @@
         :formatter="dateFormatter"
         width="180px"
       />
+      <!-- @vue-generic {KnowledgeBase} -->
       <el-table-column label="操作" align="center" width="260px" fixed="right">
         <template #default="scope">
           <el-button
+            v-if="scope.row.id != null"
             link
             type="primary"
             @click="openDocument(scope.row.id)"
@@ -116,6 +118,7 @@
             编辑
           </el-button>
           <el-button
+            v-if="scope.row.id != null"
             link
             type="danger"
             @click="handleDelete(scope.row.id)"

@@ -126,6 +126,7 @@
             <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
           </template>
         </el-table-column>
+        <!-- @vue-generic {DeviceModbusPointVO} -->
         <el-table-column label="操作" align="center" fixed="right" width="120">
           <template #default="scope">
             <el-button
@@ -137,6 +138,7 @@
               编辑
             </el-button>
             <el-button
+              v-if="scope.row.id != null"
               link
               type="danger"
               @click="handleDeletePoint(scope.row.id, scope.row.name)"

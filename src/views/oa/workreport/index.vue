@@ -153,34 +153,37 @@
       <el-table-column label="申请人" prop="userName" width="120" />
       <el-table-column label="申请部门" prop="deptName" width="130" show-overflow-tooltip />
       <el-table-column label="创建时间" prop="createTime" :formatter="dateFormatter" width="180" />
+      <!-- @vue-generic {WorkReportApi.OaWorkReportVO} -->
       <el-table-column label="操作" width="210" fixed="right">
         <template #default="scope">
-          <el-button
-            v-hasPermi="['oa:work-report:update']"
-            link
-            type="primary"
-            @click="handleStatusChange(scope.row)"
-          >
-            {{ scope.row.status === OA_WORK_REPORT_STATUS.DRAFT ? '提交' : '取消提交' }}
-          </el-button>
-          <el-button
-            v-if="scope.row.status === OA_WORK_REPORT_STATUS.DRAFT"
-            v-hasPermi="['oa:work-report:update']"
-            link
-            type="primary"
-            @click="openForm('update', scope.row.id)"
-          >
-            修改
-          </el-button>
-          <el-button
-            v-if="scope.row.status === OA_WORK_REPORT_STATUS.DRAFT"
-            v-hasPermi="['oa:work-report:delete']"
-            link
-            type="danger"
-            @click="handleDelete(scope.row.id)"
-          >
-            删除
-          </el-button>
+          <template v-if="scope.row.id != null">
+            <el-button
+              v-hasPermi="['oa:work-report:update']"
+              link
+              type="primary"
+              @click="handleStatusChange(scope.row)"
+            >
+              {{ scope.row.status === OA_WORK_REPORT_STATUS.DRAFT ? '提交' : '取消提交' }}
+            </el-button>
+            <el-button
+              v-if="scope.row.status === OA_WORK_REPORT_STATUS.DRAFT"
+              v-hasPermi="['oa:work-report:update']"
+              link
+              type="primary"
+              @click="openForm('update', scope.row.id)"
+            >
+              修改
+            </el-button>
+            <el-button
+              v-if="scope.row.status === OA_WORK_REPORT_STATUS.DRAFT"
+              v-hasPermi="['oa:work-report:delete']"
+              link
+              type="danger"
+              @click="handleDelete(scope.row.id)"
+            >
+              删除
+            </el-button>
+          </template>
         </template>
       </el-table-column>
     </el-table>

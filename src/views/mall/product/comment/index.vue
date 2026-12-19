@@ -131,6 +131,7 @@
         :formatter="dateFormatter"
         width="180"
       />
+      <!-- @vue-generic {CommentApi.CommentVO} -->
       <el-table-column label="是否展示" align="center" width="80px">
         <template #default="scope">
           <el-switch

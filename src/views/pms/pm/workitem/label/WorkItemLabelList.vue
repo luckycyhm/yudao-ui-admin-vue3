@@ -11,6 +11,7 @@
         </template>
       </el-table-column>
       <el-table-column align="center" label="颜色" prop="color" width="140" />
+      <!-- @vue-generic {WorkItemLabelApi.PmsWorkItemLabelVO} -->
       <el-table-column align="center" label="操作" width="160">
         <template #default="scope">
           <el-button link type="primary" @click="openForm(scope.row)">编辑</el-button>

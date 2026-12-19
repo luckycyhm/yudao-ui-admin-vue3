@@ -51,6 +51,7 @@
       :tree-props="{ children: 'children' }"
       :show-overflow-tooltip="true"
     >
+      <!-- @vue-generic {ReportRow} -->
       <el-table-column fixed="left" label="迭代 / 工作项" min-width="260">
         <template #default="scope">
           <span v-if="scope.row.group" class="font-600">{{ scope.row.name }}</span>

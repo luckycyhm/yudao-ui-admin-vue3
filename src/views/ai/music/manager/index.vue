@@ -159,6 +159,7 @@
           </el-tag>
         </template>
       </el-table-column>
+      <!-- @vue-generic {MusicVO} -->
       <el-table-column label="是否发布" align="center" prop="publicStatus">
         <template #default="scope">
           <el-switch

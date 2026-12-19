@@ -66,6 +66,7 @@
     class="knowledge-content-table"
     @row-click="emit('node-click', $event)"
   >
+    <!-- @vue-generic {KnowledgeTreeNode} -->
     <el-table-column min-width="240">
       <template #default="scope">
         <div class="flex cursor-pointer items-center gap-8px">
@@ -74,6 +75,7 @@
         </div>
       </template>
     </el-table-column>
+    <!-- @vue-generic {KnowledgeTreeNode} -->
     <el-table-column align="right" width="100">
       <template #default="scope">
         <span class="text-12px text-[var(--el-text-color-secondary)]">

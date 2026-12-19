@@ -37,6 +37,7 @@
     <el-table v-loading="loading" :data="projectList" :show-overflow-tooltip="true">
       <el-table-column label="项目名称" min-width="320" prop="name" />
       <el-table-column :formatter="dateFormatter" label="删除时间" prop="recycleTime" width="220" />
+      <!-- @vue-generic {ProjectApi.PmsProjectVO} -->
       <el-table-column fixed="right" label="操作" width="180">
         <template #default="scope">
           <el-button

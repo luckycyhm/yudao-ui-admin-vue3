@@ -18,12 +18,12 @@
     </div>
 
     <!-- 列表 -->
-    <el-table v-loading="loading" :data="reasonList" border>
+    <el-table v-loading="loading" :data="reasonRows" border>
       <el-table-column label="序号" type="index" align="center" width="80" />
       <el-table-column label="淘汰原因" min-width="320">
         <template #default="scope">
           <el-input
-            v-model="reasonList[scope.$index]"
+            v-model="scope.row.reason"
             maxlength="255"
             placeholder="请输入淘汰原因"
           />
@@ -54,13 +54,14 @@ const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
 const loading = ref(true) // 列表的加载中
 const saving = ref(false) // 保存按钮的加载中
-const reasonList = ref<string[]>([]) // 淘汰原因列表
+const reasonRows = ref<{ reason: string }[]>([])
 
 /** 查询列表 */
 async function getReasonList() {
   loading.value = true
   try {
-    reasonList.value = await RecruitConfigApi.getRecruitEliminateReasonList()
+    const reasons = await RecruitConfigApi.getRecruitEliminateReasonList()
+    reasonRows.value = reasons.map((reason) => ({ reason }))
   } finally {
     loading.value = false
   }
@@ -68,22 +69,22 @@ async function getReasonList() {
 
 /** 添加按钮操作 */
 function addReason() {
-  if (reasonList.value.some((reason) => !reason.trim())) {
+  if (reasonRows.value.some(({ reason }) => !reason.trim())) {
     message.warning('请先填写新增的淘汰原因')
     return
   }
-  reasonList.value.push('')
+  reasonRows.value.push({ reason: '' })
 }
 
 /** 删除按钮操作 */
 function removeReason(index: number) {
-  reasonList.value.splice(index, 1)
+  reasonRows.value.splice(index, 1)
 }
 
 /** 保存按钮操作 */
 async function saveReasonList() {
   // 校验表单
-  const reasons = reasonList.value.map((reason) => reason.trim())
+  const reasons = reasonRows.value.map(({ reason }) => reason.trim())
   if (reasons.some((reason) => !reason)) {
     message.warning('淘汰原因不能为空')
     return

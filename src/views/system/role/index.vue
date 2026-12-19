@@ -118,6 +118,7 @@
         prop="createTime"
         width="180"
       />
+      <!-- @vue-generic {RoleApi.RoleVO} -->
       <el-table-column :width="300" align="center" label="操作">
         <template #default="scope">
           <el-button

@@ -25,6 +25,7 @@
       <el-table-column label="分录数" align="center" width="90">
         <template #default="scope">{{ scope.row.entries.length }}</template>
       </el-table-column>
+      <!-- @vue-generic {FmsVoucherTemplateVO} -->
       <el-table-column label="操作" align="center" width="130">
         <template #default="scope">
           <el-button link type="primary" @click="selectTemplate(scope.row)">套用</el-button>

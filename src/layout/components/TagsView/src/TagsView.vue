@@ -393,7 +393,7 @@ watch(
                   <Icon
                     :class="`${prefixCls}__item--close`"
                     :size="12"
-                    color="#333"
+                    color="currentColor"
                     icon="ep:close"
                     @click.prevent.stop="closeSelectedTag(item)"
                   />
@@ -531,15 +531,22 @@ $prefix-cls: #{$namespace}-tags-view;
 
   &__item {
     position: relative;
-    top: 3px;
-    height: calc(100% - 6px);
-    padding-right: 15px;
-    margin-left: 4px;
+    top: 4px;
+    height: calc(100% - 8px);
+    padding-right: 16px;
+    margin-left: 5px;
     font-size: 12px;
+    font-weight: 500;
+    color: var(--el-text-color-regular);
     cursor: pointer;
-    border: 1px solid #d9d9d9;
-    border-radius: 2px;
+    background-color: var(--caiyi-surface-muted);
+    border: 1px solid var(--el-border-color);
+    border-radius: 7px;
     box-sizing: border-box;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
 
     &--close {
       position: absolute;
@@ -557,23 +564,26 @@ $prefix-cls: #{$namespace}-tags-view;
   }
 
   &__item--icon {
-    padding-right: 20px;
+    padding-right: 22px;
   }
 
   &__item:not(.is-active) {
     &:hover {
       color: var(--el-color-primary);
+      background-color: var(--caiyi-canvas);
+      border-color: var(--caiyi-border-strong);
     }
   }
 
   &__item.is-active {
-    color: var(--el-color-white);
-    background-color: var(--el-color-primary);
-    border: 1px solid var(--el-color-primary);
+    font-weight: 600;
+    color: var(--el-color-primary);
+    background-color: var(--caiyi-accent-soft);
+    border: 1px solid var(--caiyi-accent-border);
 
     .#{$prefix-cls}__item--close {
       :deep(span) {
-        color: var(--el-color-white) !important;
+        color: var(--el-color-primary) !important;
       }
     }
   }
@@ -584,7 +594,7 @@ $prefix-cls: #{$namespace}-tags-view;
     padding-right: 35px;
     margin: 0 -10px;
     border: none !important;
-    -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg width='68' height='34' viewBox='0 0 68 34' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='m27,0c-7.99582,0 -11.95105,0.00205 -12,12l0,6c0,8.284 -0.48549,16.49691 -8.76949,16.49691l54.37857,-0.11145c-8.284,0 -8.60908,-8.10146 -8.60908,-16.38546l0,-6c0.11145,-12.08445 -4.38441,-12 -12,-12l-13,0z' fill='%23409eff'/%3E%3C/svg%3E")
+    -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg width='68' height='34' viewBox='0 0 68 34' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='m27,0c-7.99582,0 -11.95105,0.00205 -12,12l0,6c0,8.284 -0.48549,16.49691 -8.76949,16.49691l54.37857,-0.11145c-8.284,0 -8.60908,-8.10146 -8.60908,-16.38546l0,-6c0.11145,-12.08445 -4.38441,-12 -12,-12l-13,0z' fill='%23c41e3a'/%3E%3C/svg%3E")
       12 27 15;
 
     .#{$prefix-cls}__item--label {

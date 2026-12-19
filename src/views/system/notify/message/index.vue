@@ -128,6 +128,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {NotifyMessageApi.NotifyMessageVO} -->
       <el-table-column label="操作" align="center" fixed="right">
         <template #default="scope">
           <el-button

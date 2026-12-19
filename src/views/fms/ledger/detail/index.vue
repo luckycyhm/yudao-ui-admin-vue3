@@ -47,6 +47,7 @@
         class="flex-1"
       >
         <el-table-column align="center" label="日期" prop="accountDate" width="110" />
+        <!-- @vue-generic {FmsLedgerDetailVO} -->
         <el-table-column align="center" label="凭证字号" width="110">
           <template #default="scope">
             <el-button

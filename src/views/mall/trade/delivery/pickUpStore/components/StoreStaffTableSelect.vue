@@ -69,6 +69,7 @@
         </ContentWrap>
         <ContentWrap>
           <el-table v-loading="loading" :data="list">
+            <!-- @vue-generic {UserVO} -->
             <el-table-column width="55">
               <template #header>
                 <el-checkbox

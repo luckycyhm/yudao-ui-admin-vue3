@@ -194,7 +194,7 @@ onMounted(() => {
           </el-checkbox>
           <el-link
             type="primary"
-            :underline="false"
+            underline="never"
             :disabled="loginLoading"
             @click="resetPassword"
           >

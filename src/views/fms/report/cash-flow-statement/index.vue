@@ -124,10 +124,11 @@
     <el-table
       id="fms-cash-flow-statement-table"
       v-loading="loading"
-      :data="adjustmentMode ? adjustmentList : list"
+      :data="tableRows"
       border
       height="calc(100vh - 240px)"
     >
+      <!-- @vue-generic {FmsCashFlowAdjustmentVO} -->
       <el-table-column label="项目" min-width="480">
         <template #default="scope">
           <div :class="itemClass(scope.row)">
@@ -154,6 +155,7 @@
       <el-table-column label="行次" width="90" align="center">
         <template #default="scope">{{ scope.row.rowNo || '' }}</template>
       </el-table-column>
+      <!-- @vue-generic {FmsReportItemVO} -->
       <el-table-column
         :label="adjustmentMode ? '本年数' : '本年累计金额'"
         min-width="180"
@@ -179,6 +181,7 @@
           <span v-else>{{ formatMoney(scope.row.yearAmount) }}</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {FmsReportItemVO} -->
       <el-table-column
         :label="adjustmentMode ? '本期数' : '本期金额'"
         min-width="180"
@@ -246,6 +249,9 @@ const statementAdjustmentMode = ref(false) // 是否为现金流量表人工调�
 const list = ref<FmsReportItemVO[]>([]) // 现金流量表的项目列表
 const checkResult = ref<FmsCashFlowCheckVO>() // 检查结果
 const adjustmentList = ref<FmsCashFlowAdjustmentVO[]>([]) // 现金流量辅助数据列表
+const tableRows = computed<FmsCashFlowAdjustmentVO[]>(() =>
+  adjustmentMode.value ? adjustmentList.value : list.value
+)
 const periodLabel = ref('') // 会计期间文本，用于导出文件名
 const formulaFormRef = ref<InstanceType<typeof FmsReportFormulaForm>>() // 公式编辑弹窗
 const queryParams = reactive<FmsReportListReqVO>({
@@ -424,7 +430,7 @@ async function returnToAdjustment() {
 }
 
 /** 是否允许直接修改现金流量表金额 */
-function isAmountAdjustable(item: FmsReportItemVO) {
+function isAmountAdjustable(item: Pick<FmsReportItemVO, 'rowNo' | 'formula'>) {
   return Boolean(item.rowNo && !item.formula?.includes('L'))
 }
 

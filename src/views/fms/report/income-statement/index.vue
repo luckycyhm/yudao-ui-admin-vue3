@@ -34,6 +34,7 @@
       border
       height="calc(100vh - 220px)"
     >
+      <!-- @vue-generic {FmsReportItemVO} -->
       <el-table-column label="项目" min-width="420">
         <template #default="scope">
           <div class="flex items-center gap-4px">

@@ -84,15 +84,13 @@ watch(
       :tabindex="isMobileCollapsed ? -1 : undefined"
       :aria-hidden="isMobileCollapsed ? 'true' : undefined"
     >
-      <img
-        class="brand-logo__mark h-[calc(var(--logo-height)-14px)] w-[calc(var(--logo-height)-14px)] shrink-0 rounded-8px object-contain"
-        src="@/assets/imgs/logo.png"
-        alt=""
-      />
+      <div class="brand-logo__mark-wrap">
+        <img class="brand-logo__mark" src="@/assets/imgs/logo.png" alt="" />
+      </div>
       <div
         v-if="show"
         :class="[
-          'brand-logo__title ml-10px text-15px font-600 tracking-0.2px truncate',
+          'brand-logo__meta ml-10px min-w-0',
           {
             'text-[var(--logo-title-text-color)]': getLayoutRenderMode(layout) === 'classic',
             'text-[var(--top-header-text-color)]':
@@ -102,7 +100,9 @@ watch(
           }
         ]"
       >
-        {{ title }}
+        <div class="brand-logo__title text-15px font-700 tracking-0.2px truncate">
+          {{ title }}
+        </div>
       </div>
     </router-link>
   </div>
@@ -110,6 +110,7 @@ watch(
 
 <style scoped lang="scss">
 .brand-logo {
+  border-bottom: 1px solid rgb(255 255 255 / 7%);
   transition: opacity 0.16s ease;
 
   &:focus-visible {
@@ -117,12 +118,43 @@ watch(
     outline-offset: -2px;
   }
 
+  &__mark-wrap {
+    display: flex;
+    width: 34px;
+    height: 34px;
+    padding: 3px;
+    background: rgb(255 255 255 / 96%);
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 9px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
   &__mark {
     display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  &__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
   }
 
   &__title {
-    line-height: 1.25;
+    line-height: 1.2;
+  }
+
+  &__sub {
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.14em;
+    opacity: 0.62;
   }
 }
 

@@ -12,6 +12,7 @@
   </div>
   <!-- 子工作项列表 -->
   <el-table v-loading="loading" :data="subtaskList" size="small">
+    <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
     <el-table-column align="center" label="完成" width="64">
       <template #default="scope">
         <el-checkbox
@@ -21,6 +22,7 @@
         />
       </template>
     </el-table-column>
+    <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
     <el-table-column label="标题" min-width="240">
       <template #default="scope">
         <div v-if="editingId === scope.row.id" class="flex gap-8px">
@@ -38,6 +40,7 @@
     </el-table-column>
     <el-table-column label="状态" prop="statusName" width="120" />
     <el-table-column label="负责人" prop="assigneeUserName" width="110" />
+    <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
     <el-table-column v-if="editable" align="center" label="操作" width="120">
       <template #default="scope">
         <el-button link type="primary" @click="startRename(scope.row)">改名</el-button>

@@ -84,6 +84,7 @@
       <el-table-column label="字符数" align="center" prop="contentLength" />
       <el-table-column label="token 数量" align="center" prop="tokens" />
       <el-table-column label="召回次数" align="center" prop="retrievalCount" />
+      <!-- @vue-generic {KnowledgeSegmentVO} -->
       <el-table-column label="是否启用" align="center" prop="status">
         <template #default="scope">
           <el-switch

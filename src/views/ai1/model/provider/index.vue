@@ -81,6 +81,7 @@
         :formatter="dateFormatter"
         width="180px"
       />
+      <!-- @vue-generic {Provider} -->
       <el-table-column label="操作" align="center" width="240px" fixed="right">
         <template #default="scope">
           <el-button
@@ -108,6 +109,7 @@
             编辑
           </el-button>
           <el-button
+            v-if="scope.row.id != null"
             link
             type="danger"
             @click="handleDelete(scope.row.id)"

@@ -61,47 +61,55 @@ watch(activeTab, (tab) => {
 .caiyi-member-page {
   font-variant-numeric: tabular-nums;
 }
+
 .page-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .page-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 12px;
 }
+
 .page-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
 }
+
 .workspace-tabs :deep(.el-tabs__header) {
   margin-bottom: 14px;
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;

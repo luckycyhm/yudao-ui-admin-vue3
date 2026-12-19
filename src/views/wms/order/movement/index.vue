@@ -508,8 +508,9 @@ const getDetailTotalPrice = (detail: MovementOrderDetailVO) => {
 }
 
 /** 展开明细 */
-const handleExpandChange = async (row: MovementOrderVO, expandedRows: MovementOrderVO[]) => {
-  if (!row.id || !expandedRows.some((item) => item.id === row.id)) {
+const handleExpandChange = async (row: MovementOrderVO, expanded: MovementOrderVO[] | boolean) => {
+  const isExpanded = Array.isArray(expanded) ? expanded.some((item) => item.id === row.id) : expanded
+  if (!row.id || !isExpanded) {
     return
   }
   delete detailMap[row.id]

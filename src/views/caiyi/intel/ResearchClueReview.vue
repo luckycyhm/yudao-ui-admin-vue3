@@ -6,8 +6,11 @@ import {
   type ResearchReviewDecision,
   type ResearchReviewRequest
 } from '@/api/caiyi/intel/researchCosts'
+import { useAppStore } from '@/store/modules/app'
 import { checkPermi } from '@/utils/permission'
 import { beijingTime } from '../beijingTime'
+
+const appStore = useAppStore()
 
 defineProps<{
   questionLabel: (value?: string | null) => string
@@ -308,7 +311,7 @@ defineExpose({ refreshIfLoaded })
           <template #default="{ row }">
             {{ row.fixtureId }}
             <span class="cell-sub">{{ sideLabel(row.side) }} / {{ questionLabel(row.question) }}</span>
-            <details>
+            <details v-if="selectedReviewClue?.executionId !== row.executionId">
               <summary>执行号与定位依据</summary>
               <span class="cell-sub">执行号</span>
               <span class="mono digest">{{ row.executionId }}</span>
@@ -332,6 +335,7 @@ defineExpose({ refreshIfLoaded })
             <span class="cell-sub">截止 {{ beijingTime(row.cutoffAt) }}</span>
           </template>
         </el-table-column>
+        <!-- @vue-generic {ResearchReview} -->
         <el-table-column label="定位域 / 来源组" min-width="160">
           <template #default="{ row }">
             {{ row.originalDomain || '未记录' }}
@@ -362,7 +366,13 @@ defineExpose({ refreshIfLoaded })
             </template>
           </template>
         </el-table-column>
-        <el-table-column v-if="canReviewResearch" label="操作" width="118" fixed="right">
+        <!-- @vue-generic {ResearchReview} -->
+        <el-table-column
+          v-if="canReviewResearch"
+          label="操作"
+          width="118"
+          :fixed="appStore.getMobile ? false : 'right'"
+        >
           <template #default="{ row }">
             <template v-if="row.status === 'PENDING'">
               <el-button
@@ -391,57 +401,24 @@ defineExpose({ refreshIfLoaded })
         class="review-panel"
       >
         <h5 ref="reviewHeading" tabindex="-1">运营核实</h5>
-        <dl class="detail-grid" aria-label="已选待核线索">
+        <dl class="detail-grid" aria-label="已选待核线索定位">
           <div>
             <dt>执行号</dt>
             <dd class="mono">{{ selectedReviewClue.executionId }}</dd>
-          </div>
-          <div>
-            <dt>比赛 / 主客侧 / 问题</dt>
-            <dd>
-              {{ selectedReviewClue.fixtureId }} · {{ sideLabel(selectedReviewClue.side) }} /
-              {{ questionLabel(selectedReviewClue.question) }}
-            </dd>
           </div>
           <div>
             <dt>主体标识</dt>
             <dd class="mono">{{ selectedReviewClue.subjectKey }}</dd>
           </div>
           <div>
-            <dt>定位域</dt>
-            <dd>{{ selectedReviewClue.originalDomain || '未记录' }}</dd>
-          </div>
-          <div>
             <dt>定位摘要</dt>
             <dd class="mono digest">{{ selectedReviewClue.locatorDigest || '未记录' }}</dd>
-          </div>
-          <div>
-            <dt>来源组（仅采纳后）</dt>
-            <dd>{{ reviewSourceGroupText(selectedReviewClue) }}</dd>
-          </div>
-          <div>
-            <dt>发布时间 / 采集时间</dt>
-            <dd>
-              {{ beijingTime(selectedReviewClue.publishedAt) }} /
-              {{ beijingTime(selectedReviewClue.availableAt) }}
-            </dd>
-          </div>
-          <div>
-            <dt>研究开始</dt>
-            <dd>{{ beijingTime(selectedReviewClue.frozenAt) }}</dd>
-          </div>
-          <div>
-            <dt>实际可核截止</dt>
-            <dd>{{ beijingTime(selectedReviewClue.cutoffAt) }}</dd>
           </div>
         </dl>
         <p v-if="selectedReviewBlockedReason" role="alert" class="cost-warn">
           {{ selectedReviewBlockedReason }}
         </p>
         <el-form class="research-form" label-position="top" @submit.prevent="openReviewConfirm">
-          <el-form-item label="执行号">
-            <el-input :model-value="reviewForm.executionId" disabled />
-          </el-form-item>
           <div class="research-form-grid">
             <el-form-item label="核实决定">
               <el-select v-model="reviewForm.decision" :disabled="reviewSubmitting">
@@ -578,28 +555,28 @@ defineExpose({ refreshIfLoaded })
 .cost-section {
   padding-top: 18px;
   margin-top: 20px;
+  color: var(--caiyi-ink-secondary);
   border-top: 1px solid var(--el-border-color-lighter);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .cost-section h4 {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .cost-section h4::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
@@ -607,7 +584,7 @@ defineExpose({ refreshIfLoaded })
   margin: 14px 0 8px;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .cost-note,
@@ -615,7 +592,7 @@ defineExpose({ refreshIfLoaded })
 .cell-sub {
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .cost-note,
@@ -624,22 +601,22 @@ defineExpose({ refreshIfLoaded })
 }
 
 .cost-empty {
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  padding: 10px 14px;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .cost-error,
 .cost-warn {
+  padding: 10px 14px;
   margin: 10px 0 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-color-danger-light-9);
-  border: 1px solid var(--el-color-danger-light-7);
-  color: var(--el-color-danger);
   font-size: 12.5px;
   line-height: 1.55;
+  color: var(--caiyi-accent);
+  background: var(--caiyi-accent-soft);
+  border: 1px solid var(--caiyi-accent-border);
+  border-radius: 10px;
 }
 
 .cost-table {
@@ -648,16 +625,18 @@ defineExpose({ refreshIfLoaded })
 }
 
 .cost-section :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .cost-section :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .cell-sub {
@@ -668,36 +647,37 @@ defineExpose({ refreshIfLoaded })
 .detail-grid,
 .confirm-grid {
   display: grid;
+  margin: 12px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   gap: 10px;
-  margin: 12px 0;
 }
 
 .detail-grid div,
 .confirm-grid div {
   min-width: 0;
-  padding: 10px 12px;
+  padding: 11px 14px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .confirm-grid div {
-  background: var(--el-fill-color-lighter);
+  background: var(--caiyi-surface-muted);
 }
 
 .detail-grid dt,
 .confirm-grid dt {
   font-size: 12px;
   font-weight: 500;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .detail-grid dd,
 .confirm-grid dd {
   margin: 4px 0 0;
   font-size: 13.5px;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
   overflow-wrap: anywhere;
 }
 
@@ -711,46 +691,46 @@ defineExpose({ refreshIfLoaded })
 }
 
 .review-panel {
+  padding: 16px 18px;
   margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .review-panel h5 {
   margin: 0 0 8px;
-  scroll-margin-top: 14px;
   font-size: 14px;
+  scroll-margin-top: 14px;
 }
 
 .reconcile-success {
+  padding: 10px 14px;
   margin: 10px 0 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-color-success-light-9);
-  border: 1px solid var(--el-color-success-light-7);
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-color-success);
+  color: var(--caiyi-emerald);
+  background: var(--caiyi-emerald-soft);
+  border: 1px solid var(--el-color-success-light-7);
+  border-radius: 10px;
 }
 
 .confirm-warn {
+  padding: 10px 14px;
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-7);
   font-size: 12.5px;
   line-height: 1.6;
-  color: #a53617;
+  color: var(--caiyi-amber);
+  background: var(--caiyi-amber-soft);
+  border: 1px solid var(--el-color-warning-light-7);
+  border-radius: 10px;
 }
 
 summary {
-  cursor: pointer;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--el-color-primary);
+  cursor: pointer;
 }
 
 summary:focus-visible,
@@ -773,11 +753,11 @@ summary:focus-visible,
 
 .research-form {
   max-width: 760px;
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .research-form :deep(.el-form-item:last-of-type) {
@@ -790,10 +770,10 @@ summary:focus-visible,
   gap: 0 14px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .review-panel,
   .research-form {
-    padding: 10px 12px;
+    padding: 12px;
   }
 }
 </style>

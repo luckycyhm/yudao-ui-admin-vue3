@@ -84,6 +84,7 @@
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {WarehouseVO} -->
       <el-table-column label="是否默认" align="center" prop="defaultStatus">
         <template #default="scope">
           <el-switch

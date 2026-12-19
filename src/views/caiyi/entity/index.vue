@@ -37,7 +37,6 @@
                 placeholder="全部"
                 clearable
                 class="!w-150px"
-                @keyup.enter="handleQuery"
               />
             </el-form-item>
             <el-form-item label="关键词">
@@ -46,11 +45,10 @@
                 placeholder="来源ID/名称/标准ID"
                 clearable
                 class="!w-220px"
-                @keyup.enter="handleQuery"
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" native-type="submit" @click="handleQuery">
+              <el-button type="primary" native-type="submit">
                 <Icon icon="ep:search" class="mr-5px" />搜索
               </el-button>
             </el-form-item>
@@ -78,11 +76,12 @@
           >
             <template #default="{ row }">{{ citationLabel(row.citationRefs) }}</template>
           </el-table-column>
+          <!-- @vue-generic {EntityApi.AliasVO} -->
           <el-table-column
             v-if="queryParams.scope === 'PUBLISHED'"
             label="操作"
             width="230"
-            fixed="right"
+            :fixed="appStore.getMobile ? false : 'right'"
             class-name="table-actions"
           >
             <template #default="{ row }">
@@ -124,6 +123,22 @@
             width="180"
             :formatter="dateFormatter"
           />
+          <template #empty>
+            <div class="table-empty">
+              <span>{{
+                loading
+                  ? '正在读取映射记录…'
+                  : aliasFiltered
+                    ? '没有符合当前筛选条件的映射'
+                    : queryParams.scope === 'RECORDED'
+                      ? '暂无管理登记记录'
+                      : '暂无数据服务映射'
+              }}</span>
+              <el-button v-if="aliasFiltered && !loading" link type="primary" @click="resetAliasQuery">
+                重置筛选
+              </el-button>
+            </div>
+          </template>
         </el-table>
         <Pagination
           :total="total"
@@ -154,11 +169,10 @@
                 placeholder="名称/来源 ID/内部 ID"
                 class="!w-200px"
                 clearable
-                @keyup.enter="getConflicts"
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" native-type="submit" @click="getConflicts">查询</el-button>
+              <el-button type="primary" native-type="submit">查询</el-button>
             </el-form-item>
           </el-form>
           <span v-if="conflictChecked > 0" class="toolbar-meta">
@@ -277,7 +291,14 @@
         <el-alert v-if="correctionsError" type="error" show-icon :closable="false" :title="correctionsError" class="mb-12px">
           <el-button link type="primary" @click="getCorrections">重新读取</el-button>
         </el-alert>
-        <el-table v-else :data="corrections" :stripe="true" border size="small">
+        <el-table
+          v-else
+          :data="corrections"
+          :stripe="true"
+          border
+          size="small"
+          empty-text="暂无数据更正记录"
+        >
           <el-table-column label="实体" prop="entityId" min-width="150" show-overflow-tooltip />
           <el-table-column label="字段" prop="field" width="100" />
           <el-table-column label="原值" prop="oldValue" min-width="140" show-overflow-tooltip />
@@ -337,7 +358,6 @@
                 placeholder="标准 ID"
                 clearable
                 class="!w-160px"
-                @keyup.enter="queryMerges"
               />
             </el-form-item>
             <el-form-item v-if="historyKind === 'merge'" label="目标">
@@ -346,11 +366,10 @@
                 placeholder="标准 ID"
                 clearable
                 class="!w-160px"
-                @keyup.enter="queryMerges"
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" native-type="submit" @click="queryMerges">
+              <el-button type="primary" native-type="submit">
                 <Icon icon="ep:search" class="mr-5px" />搜索
               </el-button>
             </el-form-item>
@@ -438,9 +457,11 @@
 
       <div class="impact-subhead">公开链接</div>
       <el-table :data="impact.publicLinks" size="small" border stripe empty-text="没有受影响公开链接" class="mb-12px">
+        <!-- @vue-generic {EntityApi.LinkImpact} -->
         <el-table-column label="类型" width="108">
           <template #default="{ row }">{{ linkLabel(row) }}</template>
         </el-table-column>
+        <!-- @vue-generic {EntityApi.LinkImpact} -->
         <el-table-column label="关联对象 / 指纹" min-width="230">
           <template #default="{ row }">
             <el-tooltip :content="row.id" placement="top">
@@ -448,6 +469,7 @@
             </el-tooltip>
           </template>
         </el-table-column>
+        <!-- @vue-generic {EntityApi.LinkImpact} -->
         <el-table-column label="状态" width="94">
           <template #default="{ row }">{{ linkStatus(row) }}</template>
         </el-table-column>
@@ -647,8 +669,10 @@
 <script setup lang="ts">
 import { dateFormatter } from '@/utils/formatTime'
 import * as EntityApi from '@/api/caiyi/entity'
+import { useAppStore } from '@/store/modules/app'
 
 defineOptions({ name: 'CaiyiEntity' })
+const appStore = useAppStore()
 
 const message = useMessage()
 const activeTab = ref('alias')
@@ -690,6 +714,15 @@ const getList = async () => {
 const handleQuery = () => {
   queryParams.pageNo = 1
   getList()
+}
+const aliasFiltered = computed(() =>
+  Boolean(queryParams.entityType || queryParams.source.trim() || queryParams.keyword.trim())
+)
+const resetAliasQuery = () => {
+  queryParams.entityType = ''
+  queryParams.source = ''
+  queryParams.keyword = ''
+  handleQuery()
 }
 
 const formVisible = ref(false)
@@ -1148,254 +1181,307 @@ onMounted(async () => {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
 .caiyi-entity-page {
   font-variant-numeric: tabular-nums;
 }
+
 .page-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .page-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
 }
+
 .page-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .toolbar-row {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  width: 100%;
 }
+
 .toolbar-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 :deep(td.table-actions .cell) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
 }
+
 :deep(td.table-actions .el-button + .el-button) {
   margin-left: 0;
 }
+
 .panel-card {
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-blank, var(--el-bg-color));
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
 }
+
 .panel-card-head {
   display: flex;
+  margin-bottom: 12px;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
-  margin-bottom: 10px;
 }
+
 .panel-card-title {
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .correction-editor {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--el-border-color-light);
   display: flex;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed var(--el-border-color);
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
+
 .correction-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 10px 14px;
 }
+
 .fact-chip {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 10px;
-  border-radius: 4px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+  padding: 10px 14px;
   font-size: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  flex-direction: column;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
 }
+
 .fact-chip span {
+  font-weight: 500;
   color: var(--el-text-color-secondary);
 }
+
 .fact-chip strong {
+  font-size: 14px;
+  font-weight: 700;
   color: var(--el-text-color-primary);
-  font-size: 13px;
 }
+
 .fixture-links {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 8px;
 }
+
 .fixture-links .el-button + .el-button {
   margin-left: 0;
 }
+
 .impact-dialog {
   font-variant-numeric: tabular-nums;
 }
+
 .impact-counts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
-  gap: 8px;
+  gap: 10px;
 }
+
 .impact-stat {
   display: flex;
+  padding: 10px 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  gap: 4px;
 }
+
 .impact-stat span {
   font-size: 12px;
+  font-weight: 500;
   color: var(--el-text-color-secondary);
 }
+
 .impact-stat strong {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
 }
+
 .impact-score-banner {
   display: flex;
+  padding: 10px 14px;
+  font-size: 13px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 12px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
+
 .impact-subhead {
   margin-bottom: 6px;
   font-size: 13px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .dialog-context-card {
   display: flex;
+  padding: 12px 16px;
+  font-size: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
+
 .context-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 10px;
 }
+
 .context-row > span:first-child {
-  color: var(--el-text-color-secondary);
   min-width: 72px;
+  color: var(--el-text-color-secondary);
 }
+
 .field-hint {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
+
 .split-confirm-box {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
   font-size: 13px;
   line-height: 1.6;
+  flex-direction: column;
+  gap: 10px;
 }
+
 .split-confirm-head {
   display: flex;
+  padding: 12px 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
 }
+
 .split-confirm-list {
-  padding: 8px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color-lighter);
+  padding: 10px 14px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .split-confirm-item {
   padding: 2px 0;
   font-size: 12px;
 }
+
 .split-confirm-reason {
   margin: 0;
   color: var(--el-text-color-regular);
 }
+
 .split-keys-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   width: 100%;
   margin-bottom: 6px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
+
 .split-keys-actions {
   display: flex;
   gap: 8px;
 }
+
 .split-keys-box {
-  padding: 6px 10px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
-  background: var(--el-fill-color-lighter);
+  padding: 8px 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .split-keys :deep(.el-checkbox) {
   height: auto;
-  min-height: 28px;
   max-width: 100%;
+  min-height: 28px;
 }
+
 .split-keys :deep(.el-checkbox__label) {
   white-space: normal;
   overflow-wrap: anywhere;

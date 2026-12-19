@@ -51,6 +51,7 @@
       @row-click="handleSelect"
       @row-dblclick="handleConfirmRow"
     >
+      <!-- @vue-generic {TravelApplyVO} -->
       <el-table-column width="55" align="center">
         <template #default="{ row }">
           <el-radio

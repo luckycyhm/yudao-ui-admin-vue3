@@ -65,6 +65,7 @@ const fee = (row: TransferRow) =>
         </template>
       </el-table-column>
       <el-table-column prop="feeText" label="来源费用说明" min-width="130" />
+      <!-- @vue-generic {TransferRow} -->
       <el-table-column label="金额" min-width="140" align="right">
         <template #default="{ row }">
           <span class="tabular">{{ fee(row) }}</span>
@@ -92,13 +93,15 @@ const fee = (row: TransferRow) =>
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
 .transfer-panel {
-  margin-top: 10px;
   display: flex;
+  margin-top: 10px;
   flex-direction: column;
   gap: 10px;
   font-variant-numeric: tabular-nums;
 }
+
 .transfer-head {
   display: flex;
   flex-wrap: wrap;
@@ -106,75 +109,90 @@ const fee = (row: TransferRow) =>
   justify-content: space-between;
   gap: 8px;
 }
+
 .transfer-title {
   font-size: 13px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .transfer-count {
-  padding: 1px 8px;
-  border-radius: 10px;
+  padding: 2px 9px;
   font-size: 12px;
-  background: var(--el-fill-color);
-  color: var(--el-text-color-regular);
+  font-weight: 500;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-section);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
+
 .transfer-expand {
-  padding: 8px 12px;
+  padding: 10px 14px;
 }
+
 .transfer-pager {
   display: flex;
   justify-content: flex-end;
 }
+
 .transfer-fold {
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 5px;
-  background: var(--el-bg-color);
   overflow: hidden;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .transfer-fold-summary {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  cursor: pointer;
-  user-select: none;
+  padding: 10px 14px;
   font-size: 13px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-  background: var(--el-fill-color-lighter);
   list-style: none;
+  cursor: pointer;
+  background: var(--caiyi-surface-muted);
+  user-select: none;
+  align-items: center;
+  gap: 8px;
 }
+
 .transfer-fold-summary::-webkit-details-marker {
   display: none;
 }
+
 .transfer-fold-summary::before {
-  content: '▸';
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  content: '▸';
   transition: transform 0.15s ease;
 }
+
 .transfer-fold[open] > .transfer-fold-summary::before {
   transform: rotate(90deg);
 }
+
 .transfer-fold-summary:focus-visible {
   outline: 2px solid var(--el-color-primary);
   outline-offset: -2px;
 }
+
 .transfer-fold-body {
-  padding: 10px 12px;
+  padding: 12px 14px;
 }
+
 .source-json {
-  margin: 0;
   max-height: 320px;
+  padding: 12px 14px;
+  margin: 0;
   overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding: 10px 12px;
-  border-radius: 4px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
 }
 </style>

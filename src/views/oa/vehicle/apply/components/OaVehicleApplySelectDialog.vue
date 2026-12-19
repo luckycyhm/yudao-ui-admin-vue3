@@ -43,6 +43,7 @@
         row-key="id"
         @row-click="handleSelect"
       >
+        <!-- @vue-generic {VehicleApplyApi.VehicleApplyVO} -->
         <el-table-column label="选择" width="60" align="center">
           <template #default="{ row }">
             <el-radio

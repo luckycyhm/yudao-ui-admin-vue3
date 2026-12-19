@@ -121,6 +121,7 @@
           <dict-tag :type="DICT_TYPE.INFRA_OPERATE_TYPE" :value="scope.row.operateType" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {ApiAccessLogApi.ApiAccessLogVO} -->
       <el-table-column label="操作" align="center" fixed="right" width="60">
         <template #default="scope">
           <el-button

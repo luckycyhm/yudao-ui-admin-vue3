@@ -125,6 +125,7 @@
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.cash" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {FmsSubjectVO} -->
       <el-table-column align="center" label="状态" width="100">
         <template #default="scope">
           <el-switch
@@ -136,6 +137,7 @@
           />
         </template>
       </el-table-column>
+      <!-- @vue-generic {FmsSubjectVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="190">
         <template #default="scope">
           <el-button

@@ -42,6 +42,7 @@
       @row-dblclick="selectDigest"
     >
       <el-table-column label="摘要内容" prop="content" min-width="360" show-overflow-tooltip />
+      <!-- @vue-generic {FmsDigestVO} -->
       <el-table-column label="操作" align="center" width="160">
         <template #default="scope">
           <el-button

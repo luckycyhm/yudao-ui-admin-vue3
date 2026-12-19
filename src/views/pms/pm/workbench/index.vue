@@ -101,6 +101,7 @@
       <el-table-column align="center" label="ID" width="90">
         <template #default="scope">#{{ scope.row.serialNumber }}</template>
       </el-table-column>
+      <!-- @vue-generic {WorkbenchApi.PmsWorkbenchWorkItemVO} -->
       <el-table-column label="标题" min-width="240">
         <template #default="scope">
           <el-button link type="primary" @click="openWorkItem(scope.row)">
@@ -108,6 +109,7 @@
           </el-button>
         </template>
       </el-table-column>
+      <!-- @vue-generic {WorkbenchApi.PmsWorkbenchWorkItemVO} -->
       <el-table-column align="center" label="优先级" width="120">
         <template #default="scope">
           <el-select
@@ -134,6 +136,7 @@
           <span v-else>{{ getPriorityName(scope.row.priority) }}</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {WorkbenchApi.PmsWorkbenchWorkItemVO} -->
       <el-table-column align="center" label="状态" width="140">
         <template #default="scope">
           <el-select
@@ -161,6 +164,7 @@
           <span v-else>{{ scope.row.statusName }}</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {WorkbenchApi.PmsWorkbenchWorkItemVO} -->
       <el-table-column label="处理人" min-width="150">
         <template #default="scope">
           <el-select
@@ -192,6 +196,7 @@
       </el-table-column>
       <el-table-column label="创建人" min-width="120" prop="creatorUserName" />
       <el-table-column label="所属项目" min-width="180" prop="projectName" />
+      <!-- @vue-generic {WorkbenchApi.PmsWorkbenchWorkItemVO} -->
       <el-table-column align="center" label="截止日期" width="190">
         <template #default="scope">
           <el-date-picker
@@ -224,6 +229,7 @@
     <!-- 迭代列表 -->
     <el-table v-else v-loading="loading" :data="iterationList" :show-overflow-tooltip="true">
       <el-table-column align="center" label="ID" width="100" prop="id" />
+      <!-- @vue-generic {WorkbenchApi.PmsWorkbenchIterationVO} -->
       <el-table-column label="标题" min-width="260">
         <template #default="scope">
           <el-button link type="primary" @click="openIteration(scope.row)">

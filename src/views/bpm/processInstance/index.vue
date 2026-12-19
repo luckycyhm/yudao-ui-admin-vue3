@@ -135,6 +135,7 @@
         min-width="100"
         fixed="left"
       />
+      <!-- @vue-generic {ProcessInstanceVO} -->
       <el-table-column label="流程状态" prop="status" min-width="200">
         <template #default="scope">
           <!-- 审批中状态 -->
@@ -182,6 +183,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {ProcessInstanceVO} -->
       <el-table-column label="操作" align="center" fixed="right" width="180">
         <template #default="scope">
           <el-button

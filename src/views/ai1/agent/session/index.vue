@@ -67,6 +67,7 @@
         :formatter="dateFormatter"
         width="180px"
       />
+      <!-- @vue-generic {Session} -->
       <el-table-column label="操作" align="center" width="120px" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="openDetail(scope.row)">查看</el-button>

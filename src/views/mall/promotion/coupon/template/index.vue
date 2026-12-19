@@ -91,6 +91,7 @@
           <dict-tag :type="DICT_TYPE.PROMOTION_PRODUCT_SCOPE" :value="scope.row.productScope" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {CouponTemplateApi.CouponTemplateVO} -->
       <el-table-column label="优惠" min-width="110" prop="discount">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.PROMOTION_DISCOUNT_TYPE" :value="scope.row.discountType" />

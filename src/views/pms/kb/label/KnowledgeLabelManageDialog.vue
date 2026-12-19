@@ -20,6 +20,7 @@
         </template>
       </el-table-column>
       <el-table-column align="center" label="颜色" prop="color" width="140" />
+      <!-- @vue-generic {KnowledgeDocumentLabelApi.PmsKnowledgeDocumentLabelVO} -->
       <el-table-column align="center" label="操作" width="160">
         <template #default="scope">
           <el-button

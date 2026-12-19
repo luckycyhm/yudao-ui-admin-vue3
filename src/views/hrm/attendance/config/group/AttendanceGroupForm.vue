@@ -126,6 +126,7 @@
               min-width="260"
               show-overflow-tooltip
             />
+            <!-- @vue-generic {AttendanceGroupApi.HrmAttendancePoint} -->
             <el-table-column label="经纬度" min-width="220">
               <template #default="scope">
                 {{ formatPointCoordinate(scope.row) }}

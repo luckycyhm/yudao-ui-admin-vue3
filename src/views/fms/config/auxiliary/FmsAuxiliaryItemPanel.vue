@@ -76,6 +76,7 @@
       <el-table-column label="规格" min-width="130" prop="specification" />
       <el-table-column label="单位" min-width="100" prop="unit" />
     </template>
+    <!-- @vue-generic {FmsAuxiliaryItemVO} -->
     <el-table-column label="状态" width="90">
       <template #default="scope">
         <el-switch
@@ -87,6 +88,7 @@
         />
       </template>
     </el-table-column>
+    <!-- @vue-generic {FmsAuxiliaryItemVO} -->
     <el-table-column
       v-if="
         fmsStore.isAccountSetWritable &&

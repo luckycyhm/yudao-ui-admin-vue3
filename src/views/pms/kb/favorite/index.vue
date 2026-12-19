@@ -11,6 +11,7 @@
     </el-tabs>
     <!-- 列表 -->
     <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true">
+      <!-- @vue-generic {KnowledgeFavoriteApi.PmsKnowledgeInteractionItemVO} -->
       <el-table-column label="名称" min-width="260">
         <template #default="scope">
           <el-link type="primary" @click="openItem(scope.row)">
@@ -50,6 +51,7 @@
         prop="createTime"
         width="180"
       />
+      <!-- @vue-generic {KnowledgeFavoriteApi.PmsKnowledgeInteractionItemVO} -->
       <el-table-column align="center" fixed="right" label="是否关注" width="100">
         <template #default="scope">
           <el-switch :model-value="true" @change="handleCancelFavorite(scope.row)" />

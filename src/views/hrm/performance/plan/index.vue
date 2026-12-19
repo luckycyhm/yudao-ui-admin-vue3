@@ -89,6 +89,7 @@
           <dict-tag :type="DICT_TYPE.HRM_PERFORMANCE_STAGE_STATUS" :value="scope.row.stageType" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {PerformancePlanApi.PerformancePlanVO} -->
       <el-table-column label="阶段人数" min-width="260">
         <template #default="scope">
           <div v-if="getStageCountList(scope.row).length" class="flex flex-wrap gap-6px">
@@ -113,6 +114,7 @@
         width="170"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {PerformancePlanApi.PerformancePlanVO} -->
       <el-table-column label="操作" align="center" min-width="380" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="openForm('view', scope.row.id)">

@@ -36,6 +36,7 @@
       <el-table-column label="Token 数" align="center" prop="tokens" />
       <el-table-column label="分片最大 Token 数" align="center" prop="segmentMaxTokens" />
       <el-table-column label="召回次数" align="center" prop="retrievalCount" />
+      <!-- @vue-generic {KnowledgeDocumentVO} -->
       <el-table-column label="是否启用" align="center" prop="status">
         <template #default="scope">
           <el-switch

@@ -27,6 +27,7 @@
         row-key="id"
         @row-click="handleCategoryChange"
       >
+        <!-- @vue-generic {FmsVoucherTemplateCategoryVO} -->
         <el-table-column min-width="230">
           <template #default="scope">
             <div class="flex items-center justify-between">
@@ -80,6 +81,7 @@
         <el-table-column label="分录数" align="center" width="100">
           <template #default="scope">{{ scope.row.entries.length }}</template>
         </el-table-column>
+        <!-- @vue-generic {FmsVoucherTemplateVO} -->
         <el-table-column label="操作" align="center" width="120">
           <template #default="scope">
             <el-button

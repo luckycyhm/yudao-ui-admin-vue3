@@ -165,6 +165,7 @@
         width="180px"
       />
       <el-table-column align="center" label="创建人" prop="creatorName" width="100px" />
+      <!-- @vue-generic {ReceivablePlanApi.ReceivablePlanVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="180px">
         <template #default="scope">
           <el-button
@@ -172,7 +173,7 @@
             link
             type="success"
             @click="openReceivableForm(scope.row)"
-            :disabled="scope.row.receivableId"
+            :disabled="Boolean(scope.row.receivableId)"
           >
             创建回款
           </el-button>

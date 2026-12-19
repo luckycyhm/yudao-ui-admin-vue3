@@ -29,6 +29,7 @@
         <el-button @click="addMember">添加协作者</el-button>
       </div>
       <el-table :data="memberList">
+        <!-- @vue-generic {EditableMember} -->
         <el-table-column label="类型" width="100">
           <template #default="scope">
             <el-tag v-if="scope.row.ownerStatus" type="success">拥有者</el-tag>

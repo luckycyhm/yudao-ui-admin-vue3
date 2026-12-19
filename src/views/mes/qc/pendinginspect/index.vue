@@ -72,6 +72,7 @@
       <el-table-column label="规格型号" align="center" prop="specification" width="130" />
       <el-table-column label="待检数量" align="center" prop="quantity" width="100" />
       <el-table-column label="单位" align="center" prop="unitName" width="80" />
+      <!-- @vue-generic {QcPendingInspectVO} -->
       <el-table-column label="操作" align="center" fixed="right" width="130">
         <template #default="scope">
           <el-button

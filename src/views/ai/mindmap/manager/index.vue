@@ -72,6 +72,7 @@
         width="180px"
       />
       <el-table-column label="错误信息" align="center" prop="errorMessage" />
+      <!-- @vue-generic {MindMapVO} -->
       <el-table-column label="操作" align="center" width="120" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="openPreview(scope.row)"> 预览 </el-button>

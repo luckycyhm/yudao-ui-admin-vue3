@@ -359,6 +359,7 @@
         prop="createTime"
         width="180"
       />
+      <!-- @vue-generic {RecruitCandidateApi.HrmRecruitCandidateVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="180">
         <template #default="scope">
           <el-button

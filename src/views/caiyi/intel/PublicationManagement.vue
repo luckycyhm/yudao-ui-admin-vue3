@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { useAppStore } from '@/store/modules/app'
 import { beijingTime } from '../beijingTime'
 import { usePageResults } from '../usePageResults'
+const appStore = useAppStore()
 const message = useMessage()
 const detail = shallowRef<IntelApi.ReportPublication>()
 const pageNo = ref(1),
@@ -87,11 +89,21 @@ onMounted(load)
           row.links.filter((link) => link.state === 'ACTIVE').length
         }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="128" fixed="right" align="center">
+      <el-table-column
+        label="操作"
+        width="128"
+        :fixed="appStore.getMobile ? false : 'right'"
+        align="center"
+      >
         <template #default="{ row }">
           <el-button type="primary" link @click="open(row.id)">查看与管理</el-button>
         </template>
       </el-table-column>
+      <template #empty>
+        <div class="table-empty">
+          <span>{{ loading ? '正在读取发布记录…' : '暂无发布记录' }}</span>
+        </div>
+      </template>
     </el-table>
     <div v-if="total" class="pager-row">
       <Pagination
@@ -181,74 +193,76 @@ onMounted(load)
 
 <style scoped>
 .publication-mgmt {
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .toolbar {
   display: flex;
+  margin-bottom: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin-bottom: 12px;
 }
 
 .section-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .section-heading::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .publication-mgmt :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .publication-mgmt :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .pub-title {
   font-weight: 500;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 
 .publication-body {
+  color: var(--caiyi-ink-secondary);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .pub-header-card {
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  padding: 16px 18px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .pub-header-top {
@@ -263,52 +277,52 @@ onMounted(load)
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .pub-meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
   margin-top: 8px;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
+  flex-wrap: wrap;
+  gap: 6px 14px;
 }
 
 .pub-meta code {
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-primary);
+  padding: 1px 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
+  color: var(--caiyi-ink);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
 }
 
 .pub-summary {
+  padding: 12px 14px;
   margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  white-space: pre-wrap;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  white-space: pre-wrap;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .pub-reason {
   margin: 8px 0 0;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .moderate-form {
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .moderate-form :deep(.el-form-item:last-of-type) {
@@ -320,26 +334,26 @@ onMounted(load)
 }
 
 .list-card {
-  padding: 10px 12px;
+  padding: 12px 14px;
   margin-bottom: 8px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .list-card-head {
   display: flex;
+  font-size: 12.5px;
+  color: var(--caiyi-ink);
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  font-size: 12.5px;
-  color: var(--el-text-color-primary);
 }
 
 .list-card-time {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .link-url {
@@ -354,18 +368,18 @@ onMounted(load)
   margin: 6px 0 4px;
   font-size: 13px;
   line-height: 1.55;
-  color: var(--el-text-color-regular);
+  color: var(--caiyi-ink-secondary);
 }
 
 .history-actor {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .empty-note {
   padding: 8px 4px;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .mb-12px {

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
+import { useAppStore } from '@/store/modules/app'
 import { generateUUID } from '@/utils'
 import EntitlementHistory from './EntitlementHistory.vue'
 import { statusText } from './OrderStatusSummary.vue'
 import MemberOrderTable from './MemberOrderTable.vue'
+const appStore = useAppStore()
 const message = useMessage()
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const query = reactive({ pageNo: 1, pageSize: 10, search: '' })
 const members = ref<MemberApi.MemberView[]>([]),
   total = ref(0),
-  loading = ref(false)
+  loading = ref(false),
+  loadFailed = ref(false)
 const selected = ref<any>(),
   detailsLoading = ref(false)
 const orderFilters = computed(() => ({ memberId: selected.value?.member.id }))
@@ -25,6 +28,7 @@ const load = async () => {
   detailsLoading.value = false
   selected.value = undefined
   loading.value = true
+  loadFailed.value = false
   try {
     const data = await MemberApi.getMemberPage({ ...query })
     if (request !== listRequest) return
@@ -34,6 +38,7 @@ const load = async () => {
     if (request === listRequest) {
       members.value = []
       total.value = 0
+      loadFailed.value = true
       message.error('会员列表读取失败，请重新查询')
     }
   } finally {
@@ -167,6 +172,10 @@ const searchMembers = () => {
   query.pageNo = 1
   void load()
 }
+const resetMembers = () => {
+  query.search = ''
+  searchMembers()
+}
 onMounted(load)
 </script>
 <template>
@@ -202,11 +211,39 @@ onMounted(load)
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
+      <el-table-column
+        label="操作"
+        width="180"
+        :fixed="appStore.getMobile ? false : 'right'"
+      >
         <template #default="{ row }">
           <el-button link type="primary" @click="select(row.id)">查看权益与订单</el-button>
         </template>
       </el-table-column>
+      <template #empty>
+        <div class="table-empty">
+          <span>{{
+            loading
+              ? '正在读取会员…'
+              : loadFailed
+                ? '会员列表读取失败，请重试'
+                : query.search.trim()
+                  ? '没有符合当前搜索条件的会员'
+                  : '暂无会员记录'
+          }}</span>
+          <el-button v-if="loadFailed && !loading" link type="primary" @click="load">
+            重新读取
+          </el-button>
+          <el-button
+            v-else-if="query.search.trim() && !loading"
+            link
+            type="primary"
+            @click="resetMembers"
+          >
+            清除搜索
+          </el-button>
+        </div>
+      </template>
     </el-table>
 
     <div class="pager-row">
@@ -264,7 +301,7 @@ onMounted(load)
 
       <div class="sub-block">
         <h4 class="sub-title">软件权益</h4>
-        <el-table :data="selected.entitlements" border stripe>
+        <el-table :data="selected.entitlements" border stripe empty-text="暂无软件权益记录">
           <el-table-column prop="id" label="权益ID" width="85" />
           <el-table-column prop="packageName" label="套餐" min-width="130" />
           <el-table-column prop="orderId" label="软件订单ID" width="115" />
@@ -290,7 +327,12 @@ onMounted(load)
             <template #default="{ row }">{{ time(row.grantedAt) }} / {{ time(row.expireAt) }}</template>
           </el-table-column>
           <el-table-column prop="note" label="支持说明" min-width="150" />
-          <el-table-column label="操作" width="168" fixed="right">
+          <!-- @vue-generic {MemberApi.EntitlementView} -->
+          <el-table-column
+            label="操作"
+            width="168"
+            :fixed="appStore.getMobile ? false : 'right'"
+          >
             <template #default="{ row }">
               <span v-if="row.settlementLocked" class="settlement-note">原发放已结清，不能调整</span>
               <el-button
@@ -315,7 +357,7 @@ onMounted(load)
 
       <div class="sub-block">
         <h4 class="sub-title">成功用量记录（最近100条）</h4>
-        <el-table :data="selected.usage.entries" border stripe>
+        <el-table :data="selected.usage.entries" border stripe empty-text="暂无成功用量记录">
           <el-table-column label="业务" width="110">
             <template #default="{ row }">{{ row.operation === 'ASK' ? '追问' : '报告生成' }}</template>
           </el-table-column>
@@ -420,55 +462,64 @@ onMounted(load)
 .member-support-panel {
   font-variant-numeric: tabular-nums;
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 .toolbar-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
+
 .status-note {
+  padding: 12px 16px;
   margin: 12px 0;
-  padding: 10px 14px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-secondary);
   font-size: 13px;
+  color: var(--el-text-color-secondary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .member-detail {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  padding: 18px;
   margin-top: 16px;
-  padding: 16px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  flex-direction: column;
+  gap: 16px;
 }
+
 .detail-header {
   display: flex;
   flex-wrap: wrap;
@@ -476,57 +527,68 @@ onMounted(load)
   justify-content: space-between;
   gap: 10px 16px;
 }
+
 .detail-title-group {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 12px;
 }
+
 .detail-title {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .detail-subtitle {
   font-size: 13px;
   color: var(--el-text-color-secondary);
 }
+
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .detail-actions .el-button {
   margin-left: 0;
 }
+
 .usage-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--el-border-color-light);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  overflow: hidden;
+  gap: 10px;
 }
+
 .kpi-card {
   display: flex;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
   flex-direction: column;
   gap: 4px;
-  padding: 10px 14px;
-  background: var(--el-bg-color);
-  min-width: 0;
 }
+
 .kpi-head {
   font-size: 12px;
+  font-weight: 500;
   color: var(--el-text-color-secondary);
 }
+
 .kpi-value {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
 }
+
 .kpi-sub,
 .kpi-rule {
   font-size: 12px;
@@ -534,71 +596,86 @@ onMounted(load)
   color: var(--el-text-color-regular);
   overflow-wrap: anywhere;
 }
+
 .sub-block {
-  padding: 12px 14px;
+  padding: 16px 18px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
 }
+
 .sub-title {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .settlement-note {
   display: block;
-  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.45;
+  color: var(--el-text-color-secondary);
 }
+
 .form-field-stack {
   display: flex;
+  width: 100%;
   flex-direction: column;
   gap: 4px;
-  width: 100%;
 }
+
 .field-hint {
   font-size: 12px;
   line-height: 1.45;
   color: var(--el-text-color-secondary);
 }
+
 .field-error {
   font-size: 12px;
   line-height: 1.45;
   color: var(--el-color-danger);
 }
+
 .form-note-box {
-  padding: 10px 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 12px 14px;
   font-size: 12px;
   line-height: 1.55;
   color: var(--el-text-color-regular);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .form-note-box p {
   margin: 0;
 }
+
 .form-note-box p + p {
   margin-top: 4px;
 }
+
 .support-form :deep(.el-input-number),
 .support-form :deep(.el-date-editor) {
   max-width: 100%;
 }
-@media (max-width: 900px) {
+
+@media (width <= 900px) {
   .usage-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 520px) {
+
+@media (width <= 520px) {
   .usage-kpi-grid {
     grid-template-columns: 1fr;
   }
+
   .support-form :deep(.el-form-item) {
     display: block;
   }
+
   .support-form :deep(.el-form-item__label) {
     width: auto !important;
     height: auto;

@@ -11,6 +11,7 @@
           {{ getDictLabel(DICT_TYPE.OA_FILE_SUBJECT_TYPE, row.subjectType) }}
         </template>
       </el-table-column>
+      <!-- @vue-generic {PermissionApi.OaFilePermissionVO} -->
       <el-table-column label="共享对象" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">{{ getSubjectName(row) }}</template>
       </el-table-column>
@@ -25,14 +26,17 @@
         </template>
       </el-table-column>
       <el-table-column label="到期时间" prop="expireTime" :formatter="dateFormatter" width="165" />
+      <!-- @vue-generic {PermissionApi.OaFilePermissionVO} -->
       <el-table-column label="操作" align="center" width="150">
         <template #default="{ row }">
-          <el-button :disabled="loading" link type="primary" @click="openForm('update', row)">
-            修改
-          </el-button>
-          <el-button :disabled="loading" link type="danger" @click="handleDelete(row.id)">
-            取消共享
-          </el-button>
+          <template v-if="row.id != null">
+            <el-button :disabled="loading" link type="primary" @click="openForm('update', row)">
+              修改
+            </el-button>
+            <el-button :disabled="loading" link type="danger" @click="handleDelete(row.id)">
+              取消共享
+            </el-button>
+          </template>
         </template>
       </el-table-column>
     </el-table>

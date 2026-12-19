@@ -114,6 +114,7 @@
           />
         </template>
       </el-table-column>
+      <!-- @vue-generic {ApiErrorLogApi.ApiErrorLogVO} -->
       <el-table-column label="操作" align="center" width="200">
         <template #default="scope">
           <el-button

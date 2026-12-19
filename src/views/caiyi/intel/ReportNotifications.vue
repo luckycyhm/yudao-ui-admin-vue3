@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { useAppStore } from '@/store/modules/app'
 import { checkPermi } from '@/utils/permission'
+const appStore = useAppStore()
 const message = useMessage()
 const jobs = ref<IntelApi.ReportCheckJobs>({ jobs: [], subscriptions: [] })
 const runs = ref<IntelApi.ReportCheckRun[]>([])
@@ -165,7 +167,19 @@ onMounted(refresh)
       </el-form-item>
     </el-form>
 
-    <el-table :data="runs" size="small" border stripe>
+    <el-table
+      :data="runs"
+      size="small"
+      border
+      stripe
+      :empty-text="
+        loading
+          ? '正在读取检查运行记录…'
+          : runQuery.state != null
+            ? '没有符合当前状态的检查运行记录'
+            : '暂无检查运行记录'
+      "
+    >
       <el-table-column label="运行ID" prop="id" width="110" align="center" />
       <el-table-column label="任务ID" prop="jobId" width="100" align="center" />
       <el-table-column label="状态" width="96" align="center">
@@ -184,7 +198,13 @@ onMounted(refresh)
         <template #default="{ row }">{{ fmt(row.startedAt) }}</template>
       </el-table-column>
       <el-table-column label="结果/原错误" prop="result" min-width="200" show-overflow-tooltip />
-      <el-table-column label="操作" width="84" fixed="right" align="center">
+      <!-- @vue-generic {IntelApi.ReportCheckRun} -->
+      <el-table-column
+        label="操作"
+        width="84"
+        :fixed="appStore.getMobile ? false : 'right'"
+        align="center"
+      >
         <template #default="{ row }">
           <el-button link type="primary" @click="openRun(row)">详情</el-button>
         </template>
@@ -202,7 +222,7 @@ onMounted(refresh)
 
     <el-collapse class="mt-14px sub-collapse">
       <el-collapse-item :title="`报告订阅与当前检查错误（${jobs.subscriptions.length}）`">
-        <el-table :data="jobs.subscriptions" size="small" border stripe>
+        <el-table :data="jobs.subscriptions" size="small" border stripe empty-text="暂无报告订阅记录">
           <el-table-column label="报告" prop="reportId" min-width="220" show-overflow-tooltip>
             <template #default="{ row }">
               <span class="mono">{{ row.reportId }}</span>
@@ -248,7 +268,19 @@ onMounted(refresh)
       </el-form-item>
     </el-form>
 
-    <el-table :data="notices" size="small" border stripe>
+    <el-table
+      :data="notices"
+      size="small"
+      border
+      stripe
+      :empty-text="
+        loading
+          ? '正在读取通知记录…'
+          : noticeQuery.ownerId.trim() || noticeQuery.reportId.trim() || noticeQuery.eventKind
+            ? '没有符合当前筛选条件的通知记录'
+            : '暂无通知记录'
+      "
+    >
       <el-table-column label="通知ID" prop="id" min-width="200" show-overflow-tooltip>
         <template #default="{ row }">
           <span class="mono">{{ row.id }}</span>
@@ -256,6 +288,7 @@ onMounted(refresh)
       </el-table-column>
       <el-table-column label="会员" prop="ownerId" width="145" />
       <el-table-column label="报告版本" prop="reportVersion" width="96" align="center" />
+      <!-- @vue-generic {IntelApi.ReportNotice} -->
       <el-table-column label="事件" width="136">
         <template #default="{ row }">{{ eventLabel(row) }}</template>
       </el-table-column>
@@ -272,7 +305,13 @@ onMounted(refresh)
       <el-table-column label="入箱时间" width="184">
         <template #default="{ row }">{{ fmt(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="84" fixed="right" align="center">
+      <!-- @vue-generic {IntelApi.ReportNotice} -->
+      <el-table-column
+        label="操作"
+        width="84"
+        :fixed="appStore.getMobile ? false : 'right'"
+        align="center"
+      >
         <template #default="{ row }">
           <el-button link type="primary" @click="openNotice(row)">详情</el-button>
         </template>
@@ -321,27 +360,27 @@ onMounted(refresh)
 
 <style scoped>
 .report-notifications {
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .toolbar {
   display: flex;
+  margin-bottom: 10px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin-bottom: 10px;
 }
 
 .section-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .toolbar .section-heading {
@@ -349,25 +388,25 @@ onMounted(refresh)
 }
 
 .section-heading::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .filter-bar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .filter-bar :deep(.el-form-item) {
@@ -376,8 +415,8 @@ onMounted(refresh)
 }
 
 .filter-bar :deep(.el-form-item__label) {
-  color: var(--el-text-color-regular);
   font-weight: 500;
+  color: var(--caiyi-ink-secondary);
 }
 
 .select-state {
@@ -393,27 +432,29 @@ onMounted(refresh)
 }
 
 .report-notifications :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .report-notifications :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 
 .sub-collapse {
-  border-radius: 6px;
   overflow: hidden;
+  border-radius: 10px;
 }
 
 .mono {
@@ -422,26 +463,26 @@ onMounted(refresh)
 }
 
 .notice-json {
-  margin: 0;
-  padding: 12px 14px;
   max-height: 560px;
+  padding: 12px 16px;
+  margin: 0;
   overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
 }
 
 .retry-box {
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .mt-10px {
@@ -464,25 +505,25 @@ onMounted(refresh)
   margin-bottom: 12px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .filter-bar {
+    padding: 10px 12px;
     flex-direction: column;
     align-items: stretch;
-    padding: 10px 12px;
     gap: 8px;
   }
 
   .filter-bar :deep(.el-form-item) {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
-    width: 100%;
   }
 
   .filter-bar :deep(.el-form-item__label) {
-    justify-content: flex-start;
     padding-bottom: 4px;
     line-height: 1.4;
+    justify-content: flex-start;
   }
 
   .select-state,

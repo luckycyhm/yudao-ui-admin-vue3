@@ -119,6 +119,7 @@
             type="selection"
             width="55"
           />
+          <!-- @vue-generic {NoteApi.OaNoteVO} -->
           <el-table-column label="收藏" width="80">
             <template #default="scope">
               <el-button

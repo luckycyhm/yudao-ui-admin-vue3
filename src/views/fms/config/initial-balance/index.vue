@@ -89,6 +89,7 @@
           </span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {ViewRow} -->
       <el-table-column fixed="left" label="科目名称" min-width="240">
         <template #default="scope">
           <span
@@ -124,6 +125,7 @@
       </el-table-column>
 
       <el-table-column label="期初余额" align="center">
+        <!-- @vue-generic {ViewRow} -->
         <el-table-column align="right" label="数量" min-width="135">
           <template #default="scope">
             <AmountInput
@@ -137,6 +139,7 @@
             </span>
           </template>
         </el-table-column>
+        <!-- @vue-generic {ViewRow} -->
         <el-table-column align="right" label="金额" min-width="145">
           <template #default="scope">
             <AmountInput
@@ -151,6 +154,7 @@
 
       <template v-if="!isJanuary">
         <el-table-column label="本年累计借方" align="center">
+          <!-- @vue-generic {ViewRow} -->
           <el-table-column align="right" label="数量" min-width="135">
             <template #default="scope">
               <AmountInput
@@ -164,6 +168,7 @@
               </span>
             </template>
           </el-table-column>
+          <!-- @vue-generic {ViewRow} -->
           <el-table-column align="right" label="金额" min-width="145">
             <template #default="scope">
               <AmountInput
@@ -176,6 +181,7 @@
           </el-table-column>
         </el-table-column>
         <el-table-column label="本年累计贷方" align="center">
+          <!-- @vue-generic {ViewRow} -->
           <el-table-column align="right" label="数量" min-width="135">
             <template #default="scope">
               <AmountInput
@@ -189,6 +195,7 @@
               </span>
             </template>
           </el-table-column>
+          <!-- @vue-generic {ViewRow} -->
           <el-table-column align="right" label="金额" min-width="145">
             <template #default="scope">
               <AmountInput
@@ -215,6 +222,7 @@
           align="center"
           label="实际损益发生额"
         >
+          <!-- @vue-generic {ViewRow} -->
           <el-table-column align="right" label="数量" min-width="135">
             <template #default="scope">
               <AmountInput
@@ -228,6 +236,7 @@
               </span>
             </template>
           </el-table-column>
+          <!-- @vue-generic {ViewRow} -->
           <el-table-column align="right" label="金额" min-width="145">
             <template #default="scope">
               <AmountInput

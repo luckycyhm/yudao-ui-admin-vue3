@@ -165,6 +165,7 @@
           </template>
         </el-table-column>
         <!-- 触发条件列 -->
+        <!-- @vue-generic {IotSceneRule} -->
         <el-table-column label="触发条件" min-width="280">
           <template #default="{ row }">
             <div class="space-y-4px">
@@ -190,6 +191,7 @@
           </template>
         </el-table-column>
         <!-- 执行动作列 -->
+        <!-- @vue-generic {IotSceneRule} -->
         <el-table-column label="执行动作" min-width="250">
           <template #default="{ row }">
             <div class="flex flex-wrap gap-4px">
@@ -212,6 +214,7 @@
             {{ formatDate(row.createTime) }}
           </template>
         </el-table-column>
+        <!-- @vue-generic {IotSceneRule} -->
         <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <div>
@@ -227,7 +230,7 @@
                 <Icon :icon="row.status === 0 ? 'ep:video-pause' : 'ep:video-play'" />
                 {{ getDictLabel(DICT_TYPE.COMMON_STATUS, row.status) }}
               </el-button>
-              <el-button type="danger" class="!mr-10px" link @click="handleDelete(row.id)">
+              <el-button v-if="row.id != null" type="danger" class="!mr-10px" link @click="handleDelete(row.id)">
                 <Icon icon="ep:delete" />
                 删除
               </el-button>

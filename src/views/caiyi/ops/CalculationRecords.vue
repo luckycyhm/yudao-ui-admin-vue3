@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import * as OpsApi from '@/api/caiyi/ops'
+import { useAppStore } from '@/store/modules/app'
+
+const appStore = useAppStore()
 // 管理接口保留原算法标识以便核账，展示时省略采集渠道前缀。
 const optimizationVersionLabel = (value?: string | null) => value?.replace(/^500-(?=\d+\.)/, '')
 const kinds: Record<OpsApi.CalculationRecordKind, string> = {
@@ -55,7 +58,12 @@ async function publishRule() {
     rulePublishing.value = false
   }
 }
-const versionReports = computed(() => [
+interface VersionReport {
+  key: string
+  label: string
+  rows: (OpsApi.SavedVersionGroup & { version: string | null | undefined })[]
+}
+const versionReports = computed<VersionReport[]>(() => [
   {
     key: 'calculation',
     label: '金额计算',
@@ -245,7 +253,12 @@ onMounted(async () => {
           <h4 class="calc-card-title">当前生效规则</h4>
           <span class="calc-card-hint">实时读取服务端与求解器当前登记版本</span>
         </div>
-        <el-descriptions :column="2" border class="calc-descriptions">
+        <el-descriptions
+          :column="appStore.getMobile ? 1 : 2"
+          :direction="appStore.getMobile ? 'vertical' : 'horizontal'"
+          border
+          class="calc-descriptions"
+        >
           <el-descriptions-item label="计算引擎当前规则">{{
             rules.currentCalculationRule
           }}</el-descriptions-item>
@@ -352,6 +365,7 @@ onMounted(async () => {
         <el-table-column label="保存时间" width="190"
           ><template #default="{ row }">{{ fmt(row.createdAt) }}</template></el-table-column
         >
+        <!-- @vue-generic {OpsApi.CalculationRecord} -->
         <el-table-column label="操作" width="80" fixed="right"
           ><template #default="{ row }"
             ><el-button type="primary" link @click="open(row)">详情</el-button></template
@@ -426,124 +440,157 @@ onMounted(async () => {
 </template>
 <style scoped>
 .caiyi-ops-calc {
+  margin-top: 14px;
   font-variant-numeric: tabular-nums;
 }
+
 .section-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .section-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
 }
+
 .section-title {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .calc-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
+
 .calc-card {
-  padding: 12px 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  padding: 16px 18px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
+
 .calc-card-head {
   display: flex;
+  margin-bottom: 12px;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
-  margin-bottom: 10px;
 }
+
 .calc-card-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .calc-card-hint {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .rule-publish-form :deep(.el-form-item:last-of-type) {
   margin-bottom: 0;
 }
+
 .calc-alert {
   margin-top: 10px;
 }
+
 .calc-descriptions :deep(.el-descriptions__body) {
-  background: var(--el-bg-color);
-}
-.calc-collapse {
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
   overflow: hidden;
+  background: var(--el-bg-color);
+  border-radius: 10px;
 }
+
+.calc-descriptions :deep(.el-descriptions__table) {
+  border-color: var(--el-border-color);
+}
+
+.calc-collapse {
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+}
+
 .calc-collapse :deep(.el-collapse-item__header) {
-  padding: 0 14px;
-  background: var(--el-fill-color-lighter);
+  padding: 0 16px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--el-text-color-primary);
+  background: var(--caiyi-surface-muted);
 }
+
 .calc-collapse :deep(.el-collapse-item__wrap) {
   border-bottom: none;
 }
+
 .calc-collapse :deep(.el-collapse-item__content) {
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 .record-detail {
   font-variant-numeric: tabular-nums;
 }
+
 .record-json {
   max-height: 460px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  padding: 12px 14px;
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 4px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
+  color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
 }
-@media (max-width: 768px) {
+
+@media (width <= 768px) {
   .rule-publish-form :deep(.el-form-item) {
     display: block;
   }
+
   .rule-publish-form :deep(.el-form-item__label) {
     justify-content: flex-start;
   }

@@ -20,6 +20,7 @@
       </el-table-column>
       <el-table-column label="删除人" prop="deleteUserName" width="130" />
       <el-table-column :formatter="dateFormatter" label="删除时间" prop="deleteTime" width="180" />
+      <!-- @vue-generic {KnowledgeRecycleApi.PmsKnowledgeRecycleVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="150">
         <template #default="scope">
           <el-button link type="primary" @click="handleRestore(scope.row)">恢复</el-button>

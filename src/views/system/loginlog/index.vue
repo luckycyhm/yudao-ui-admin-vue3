@@ -79,6 +79,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {LoginLogApi.LoginLogVO} -->
       <el-table-column label="操作" align="center">
         <template #default="scope">
           <el-button

@@ -3,6 +3,7 @@
   <el-table v-loading="loading" :data="list" border>
     <el-table-column label="字段分组" prop="groupName" width="180" />
     <el-table-column label="字段名称" prop="title" min-width="220" />
+    <!-- @vue-generic {EmployeeConfigApi.HrmEmployeeFieldConfigVO} -->
     <el-table-column label="员工是否可见" align="center" width="160">
       <template #default="scope">
         <el-switch
@@ -12,6 +13,7 @@
         />
       </template>
     </el-table-column>
+    <!-- @vue-generic {EmployeeConfigApi.HrmEmployeeFieldConfigVO} -->
     <el-table-column label="员工是否可编辑" align="center" width="160">
       <template #default="scope">
         <el-switch

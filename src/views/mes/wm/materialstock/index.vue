@@ -117,6 +117,7 @@
             :formatter="dateFormatter2"
             width="180px"
           />
+          <!-- @vue-generic {WmMaterialStockVO} -->
           <el-table-column label="冻结" align="center" prop="frozen" min-width="80">
             <template #default="scope">
               <el-switch

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import * as DiscussionApi from '@/api/caiyi/discussion'
+import { useAppStore } from '@/store/modules/app'
 import { checkPermi } from '@/utils/permission'
 import { beijingTime } from '../beijingTime'
 import FeedbackReplyDialog from './FeedbackReplyDialog.vue'
 
+const appStore = useAppStore()
 const labels = { PENDING: '待处理', PROCESSING: '处理中', RESOLVED: '已处理' }
 const rows = shallowRef<DiscussionApi.FeedbackVO[]>([])
 const filters = reactive({ id: '', state: undefined as DiscussionApi.FeedbackVO['state'] | undefined })
@@ -55,7 +57,7 @@ onMounted(load)
     <div class="filter-toolbar">
       <el-form inline class="query-form" @submit.prevent="search">
         <el-form-item label="反馈编号">
-          <el-input v-model="filters.id" clearable placeholder="输入完整反馈编号" class="!w-280px" />
+          <el-input v-model="filters.id" clearable placeholder="输入完整反馈编号" class="feedback-id" />
         </el-form-item>
         <el-form-item label="处理状态">
           <el-select v-model="filters.state" clearable class="!w-130px" placeholder="全部状态">
@@ -126,7 +128,7 @@ onMounted(load)
       <el-table-column label="更新于（北京时间）" width="176">
         <template #default="{ row }">{{ beijingTime(row.updatedAt).slice(0, 16) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="116" fixed="right">
+      <el-table-column label="操作" width="116" :fixed="appStore.getMobile ? false : 'right'">
         <template #default="{ row }">
           <el-button type="primary" link @click="selected = row.id">
             {{ checkPermi(['caiyi:ops:update']) ? '查看与处理' : '查看记录' }}
@@ -149,75 +151,106 @@ onMounted(load)
 .feedback-panel {
   font-variant-numeric: tabular-nums;
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
+  max-width: 100%;
   margin-right: 0;
   margin-bottom: 0;
 }
+
+.query-form .feedback-id {
+  width: 280px;
+  max-width: 100%;
+}
+
+@media (width <= 600px) {
+  .query-form :deep(.el-form-item) {
+    width: 100%;
+  }
+
+  .query-form :deep(.el-form-item__content) {
+    min-width: 0;
+  }
+}
+
 .toolbar-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .feedback-table {
   font-variant-numeric: tabular-nums;
 }
+
 .category-chip {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 4px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
+  padding: 2px 9px;
   font-size: 12px;
+  font-weight: 500;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
 }
+
 .feedback-summary {
   display: -webkit-box;
   overflow: hidden;
-  word-break: break-word;
+  line-height: 1.55;
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  color: var(--el-text-color-primary);
-  line-height: 1.5;
 }
+
 .feedback-summary.is-empty {
   color: var(--el-text-color-secondary);
 }
+
 .feedback-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
   margin-top: 4px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
 }
+
 .meta-pill {
-  padding: 0 6px;
-  border-radius: 3px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
+  padding: 1px 7px;
   font-size: 11px;
+  font-weight: 500;
   line-height: 18px;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-section);
+  border-radius: 6px;
 }
+
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 </style>

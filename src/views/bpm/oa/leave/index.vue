@@ -113,6 +113,7 @@
         prop="createTime"
         width="180"
       />
+      <!-- @vue-generic {LeaveApi.LeaveVO} -->
       <el-table-column align="center" label="操作" width="200">
         <template #default="scope">
           <el-button

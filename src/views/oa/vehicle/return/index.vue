@@ -124,6 +124,7 @@
       <el-table-column label="申请人" prop="userName" width="120" />
       <el-table-column label="申请部门" prop="deptName" width="160" show-overflow-tooltip />
       <el-table-column label="创建时间" prop="createTime" :formatter="dateFormatter" width="180" />
+      <!-- @vue-generic {VehicleReturnApi.VehicleReturnVO} -->
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
           <el-button
@@ -135,7 +136,7 @@
           >
             进度
           </el-button>
-          <template v-if="row.status === BpmProcessInstanceStatus.NOT_START">
+          <template v-if="row.id != null && row.status === BpmProcessInstanceStatus.NOT_START">
             <el-button
               v-hasPermi="['oa:vehicle-return:update']"
               link
@@ -162,7 +163,7 @@
             </el-button>
           </template>
           <el-button
-            v-if="row.status === BpmProcessInstanceStatus.RUNNING"
+            v-if="row.id != null && row.status === BpmProcessInstanceStatus.RUNNING"
             v-hasPermi="['oa:vehicle-return:update']"
             link
             type="danger"

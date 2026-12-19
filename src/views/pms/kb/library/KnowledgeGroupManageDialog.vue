@@ -26,6 +26,7 @@
         </template>
       </el-table-column>
       <el-table-column label="分组名称" min-width="220" prop="name" />
+      <!-- @vue-generic {KnowledgeGroupApi.PmsKnowledgeGroupVO} -->
       <el-table-column align="center" label="操作" width="140">
         <template #default="scope">
           <template v-if="scope.row.type === PmsKnowledgeGroupType.CUSTOM">

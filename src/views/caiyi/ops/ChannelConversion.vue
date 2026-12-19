@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MetricTrack from '../MetricTrack.vue'
 import { getConversionSummary, type ConversionSummary } from '@/api/caiyi/ops'
 import { beijingTime } from '../beijingTime'
 
@@ -107,11 +108,13 @@ function toggle() {
                 <div>
                   <dt>点击入口</dt>
                   <dd>{{ summary.clicks.toLocaleString() }}</dd>
+                  <MetricTrack tone="emerald" :value="summary.clicks" :total="summary.reads" />
                   <span>占阅读访问 {{ rate(summary.clicks, summary.reads) }}</span>
                 </div>
                 <div>
                   <dt>点击后完成使用</dt>
                   <dd>{{ summary.usesAfterClick.toLocaleString() }}</dd>
+                  <MetricTrack tone="emerald" :value="summary.usesAfterClick" :total="summary.clicks" />
                   <span>占点击访问 {{ rate(summary.usesAfterClick, summary.clicks) }}</span>
                 </div>
               </dl>
@@ -144,6 +147,7 @@ function toggle() {
                 <div>
                   <dt>回访会员占比</dt>
                   <dd>{{ rate(summary.returningMembers, summary.identifiedMembers) }}</dd>
+                  <MetricTrack tone="emerald" :value="summary.returningMembers" :total="summary.identifiedMembers" />
                   <span>按北京时间分日，前次访问可早于本期</span>
                 </div>
               </dl>
@@ -160,6 +164,7 @@ function toggle() {
                 <div v-for="item in retention" :key="item.label">
                   <dt>{{ item.label }}</dt>
                   <dd>{{ rate(item.returned, item.eligible) }}</dd>
+                  <MetricTrack tone="emerald" :value="item.returned" :total="item.eligible" />
                   <span v-if="item.eligible">
                     {{ item.eligible.toLocaleString() }} 人已满观察期，{{ item.returned.toLocaleString() }} 人复访
                   </span>
@@ -200,8 +205,10 @@ function toggle() {
 
 <style scoped>
 .caiyi-ops-conversion {
+  margin-top: 14px;
   font-variant-numeric: tabular-nums;
 }
+
 .conversion-title,
 .conversion-tools {
   display: flex;
@@ -209,146 +216,173 @@ function toggle() {
   gap: 8px 12px;
   align-items: center;
 }
+
 .conversion-title {
   justify-content: space-between;
 }
+
 .conversion-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
 }
+
 .conversion-title h3 {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .conversion-tools {
+  padding: 12px 16px;
   margin-top: 12px;
-  padding: 10px 14px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
+
 .conversion-body {
   display: flex;
+  margin-top: 14px;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 14px;
 }
+
 .conversion-loading {
   margin: 0;
   font-size: 13px;
   color: var(--el-text-color-secondary);
 }
+
 #channel-conversion p {
   margin: 0;
   font-size: 13px;
   line-height: 1.55;
 }
+
 #channel-conversion .conversion-range {
-  padding: 7px 12px;
-  border-radius: 4px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-regular);
+  padding: 9px 14px;
   font-size: 12px;
+  color: var(--el-text-color-regular);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .conversion-block {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-blank, var(--el-bg-color));
   min-width: 0;
+  padding: 16px 18px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
+  flex-direction: column;
+  gap: 12px;
 }
+
 .conversion-block-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .conversion-subhead {
+  padding-top: 14px;
   margin: 4px 0 0;
-  padding-top: 12px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
-  border-top: 1px dashed var(--el-border-color-light);
+  border-top: 1px dashed var(--el-border-color);
 }
+
 .conversion-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.conversion-stages {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 12px;
 }
-.conversion-stages {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: 10px;
-}
+
 .conversion-stages div {
-  padding: 12px 14px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
   min-width: 0;
+  padding: 14px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .conversion-stages dt {
   font-size: 12px;
+  font-weight: 500;
   color: var(--el-text-color-secondary);
 }
+
 .conversion-stages dd {
-  margin: 4px 0 6px;
+  margin: 5px 0 6px;
   font-size: 24px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
 }
+
 .conversion-stages span {
   display: block;
-  color: var(--el-text-color-regular);
   font-size: 12px;
   line-height: 1.5;
+  color: var(--el-text-color-regular);
 }
+
 .first-read-range {
   margin-top: 4px;
   color: var(--el-text-color-secondary) !important;
 }
+
 .conversion-summary-strip {
   display: flex;
+  padding: 10px 14px;
+  color: var(--el-text-color-primary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-extra-light);
-  color: var(--el-text-color-primary);
 }
+
 #channel-conversion .conversion-note {
-  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.55;
-}
-.conversion-empty {
-  padding: 10px 12px;
-  border-radius: 4px;
-  background: var(--el-fill-color-lighter);
   color: var(--el-text-color-secondary);
 }
-.conversion-error {
-  margin-top: 10px !important;
-  padding: 8px 12px;
-  border-radius: 4px;
-  background: var(--el-color-danger-light-9);
-  border: 1px solid var(--el-color-danger-light-5);
-  color: var(--el-color-danger);
+
+.conversion-empty {
+  padding: 12px 14px;
+  color: var(--el-text-color-secondary);
+  background: var(--caiyi-surface-muted);
+  border: 1px dashed var(--el-border-color);
+  border-radius: 10px;
 }
-@media (max-width: 960px) {
+
+.conversion-error {
+  padding: 10px 14px;
+  margin-top: 10px !important;
+  color: var(--caiyi-accent);
+  background: var(--caiyi-accent-soft);
+  border: 1px solid var(--caiyi-accent-border);
+  border-radius: 10px;
+}
+
+@media (width <= 960px) {
   .conversion-grid-2 {
     grid-template-columns: 1fr;
   }

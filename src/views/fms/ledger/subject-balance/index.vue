@@ -36,6 +36,7 @@
       stripe
       height="calc(100vh - 245px)"
     >
+      <!-- @vue-generic {FmsSubjectBalanceVO} -->
       <el-table-column label="科目编码" prop="subjectCode" min-width="125">
         <template #default="scope">
           <el-button

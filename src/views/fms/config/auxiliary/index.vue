@@ -27,6 +27,7 @@
         row-key="id"
         @row-click="handleTypeChange"
       >
+        <!-- @vue-generic {FmsAuxiliaryTypeVO} -->
         <el-table-column min-width="170">
           <template #default="scope">
             <div class="flex items-center justify-between">

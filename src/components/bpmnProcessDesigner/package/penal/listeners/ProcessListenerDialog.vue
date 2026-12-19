@@ -19,6 +19,7 @@
           </template>
         </el-table-column>
         <el-table-column label="值" align="center" prop="value" />
+        <!-- @vue-generic {ProcessListenerVO} -->
         <el-table-column label="操作" align="center">
           <template #default="scope">
             <el-button link type="primary" @click="select(scope.row)"> 选择 </el-button>

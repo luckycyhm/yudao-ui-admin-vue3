@@ -122,6 +122,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {ManagerFriendApi.ImManagerFriendVO} -->
       <el-table-column label="操作" align="center" width="100" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="goConversation(row)"> 查看对话 </el-button>

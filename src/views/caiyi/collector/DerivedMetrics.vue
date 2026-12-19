@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import * as CollectorApi from '@/api/caiyi/collector'
+import { useAppStore } from '@/store/modules/app'
 
+const appStore = useAppStore()
 const rows = ref<CollectorApi.DerivedMetricSummary[]>([])
 const total = ref(0)
 const fixtureId = ref('')
@@ -47,6 +49,7 @@ const load = async () => {
   }
 }
 const search = () => {
+  if (loading.value) return
   page.value = 1
   void load()
 }
@@ -96,7 +99,7 @@ onMounted(load)
           <el-input v-model="fixtureId" clearable placeholder="输入比赛 ID" class="!w-200px" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" native-type="submit" :loading="loading" @click="search">
+          <el-button type="primary" native-type="submit" :loading="loading">
             查询
           </el-button>
         </el-form-item>
@@ -132,7 +135,7 @@ onMounted(load)
           <span class="tabular">{{ time(row.computedAt) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="84" fixed="right">
+      <el-table-column label="操作" width="84" :fixed="appStore.getMobile ? false : 'right'">
         <template #default="{ row }">
           <el-button link type="primary" :disabled="detailLoading" @click="open(row.id)">
             查看
@@ -232,86 +235,102 @@ onMounted(load)
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
 .caiyi-derived-page {
-  margin-top: 12px;
+  margin-top: 14px;
   font-variant-numeric: tabular-nums;
 }
+
 .section-header {
   display: flex;
+  margin-bottom: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .section-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
 }
+
 .section-title {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .toolbar-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
+
 .metric-detail {
   font-variant-numeric: tabular-nums;
 }
+
 .detail-actions {
   display: flex;
+  margin: 12px 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 12px 0;
 }
+
 .metric-collapse {
-  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .metric-json {
-  margin: 0;
-  padding: 10px 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   max-height: 60vh;
+  padding: 12px 14px;
+  margin: 0;
   overflow: auto;
-  border-radius: 4px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
 }
 </style>

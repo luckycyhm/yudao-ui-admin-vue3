@@ -111,10 +111,12 @@ export default defineComponent({
       const sourceRouters =
         props.menus ||
         (props.split ? permissionStore.getMenuTabRouters : permissionStore.getRouters)
-      if (!props.rootOnly) {
-        return sourceRouters
-      }
-      return sourceRouters.map(getRootOnlyMenuRoute)
+      const caiyi = sourceRouters.find((route) => route.path === '/caiyi')
+      const home = sourceRouters.find((route) => route.name === 'Home')
+      const ordered = caiyi
+        ? [...(home ? [home] : []), caiyi, ...sourceRouters.filter((route) => route !== home && route !== caiyi)]
+        : sourceRouters
+      return props.rootOnly ? ordered.map(getRootOnlyMenuRoute) : ordered
     })
 
     const activeMenu = computed(() => {
@@ -692,11 +694,13 @@ $prefix-cls: #{$namespace}-menu;
 
   :deep(.#{$elNamespace}-menu) {
     width: 100% !important;
+    padding: 8px 0;
     border-right: none;
 
     // 设置选中时子标题的颜色
     .is-active {
       & > .#{$elNamespace}-sub-menu__title {
+        font-weight: 600;
         color: var(--left-menu-text-active-color) !important;
       }
     }
@@ -704,9 +708,18 @@ $prefix-cls: #{$namespace}-menu;
     // 设置子菜单悬停的高亮和背景色
     .#{$elNamespace}-sub-menu__title,
     .#{$elNamespace}-menu-item {
+      height: 42px;
+      margin: 2px 8px;
+      font-size: 13px;
+      line-height: 42px;
+      border-radius: 9px;
+      transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
+
       &:hover {
         color: var(--left-menu-text-active-color) !important;
-        background-color: var(--left-menu-bg-color) !important;
+        background-color: rgb(255 255 255 / 7%) !important;
       }
 
       &:focus-visible {
@@ -717,23 +730,29 @@ $prefix-cls: #{$namespace}-menu;
 
     // 设置选中时的高亮背景和高亮颜色
     .#{$elNamespace}-menu-item.is-active {
+      position: relative;
+      font-weight: 600;
       color: var(--left-menu-text-active-color) !important;
       background-color: var(--left-menu-bg-active-color) !important;
+      box-shadow: 0 4px 12px rgb(196 30 58 / 28%);
 
       &:hover {
         background-color: var(--left-menu-bg-active-color) !important;
       }
     }
 
-    .#{$elNamespace}-menu-item.is-active {
-      position: relative;
-    }
-
     // 设置子菜单的背景颜色
     .#{$elNamespace}-menu {
+      padding: 2px 0 4px;
+
       .#{$elNamespace}-sub-menu__title,
       .#{$elNamespace}-menu-item:not(.is-active) {
         background-color: var(--left-menu-bg-light-color) !important;
+      }
+
+      .#{$elNamespace}-sub-menu__title:hover,
+      .#{$elNamespace}-menu-item:not(.is-active):hover {
+        background-color: rgb(255 255 255 / 8%) !important;
       }
     }
   }
@@ -741,6 +760,11 @@ $prefix-cls: #{$namespace}-menu;
   // 折叠时的最小宽度
   :deep(.#{$elNamespace}-menu--collapse) {
     width: var(--left-menu-min-width);
+
+    .#{$elNamespace}-sub-menu__title,
+    .#{$elNamespace}-menu-item {
+      margin: 3px 8px;
+    }
 
     & > .is-active,
     & > .is-active > .#{$elNamespace}-sub-menu__title {
@@ -777,7 +801,17 @@ $prefix-cls: #{$namespace}-menu;
     :deep(.#{$elNamespace}-menu--horizontal) {
       height: calc(var(--top-tool-height));
       min-width: 100%;
+      padding: 0;
       border-bottom: none;
+
+      .#{$elNamespace}-sub-menu__title,
+      .#{$elNamespace}-menu-item {
+        height: calc(var(--top-tool-height));
+        margin: 0 2px;
+        line-height: calc(var(--top-tool-height));
+        border-radius: 0;
+        box-shadow: none;
+      }
       // 重新设置底部高亮颜色
       & > .#{$elNamespace}-sub-menu.is-active {
         .#{$elNamespace}-sub-menu__title {

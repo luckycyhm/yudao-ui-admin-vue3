@@ -174,11 +174,11 @@ function submit() {
 
 <style scoped>
 .news-binding {
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .binding-title {
@@ -186,7 +186,7 @@ function submit() {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.5;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .binding-form {
@@ -202,8 +202,8 @@ function submit() {
 }
 
 .binding-form :deep(.el-form-item__label) {
-  color: var(--el-text-color-regular);
   font-weight: 500;
+  color: var(--caiyi-ink-secondary);
 }
 
 .field-wide {
@@ -221,7 +221,7 @@ function submit() {
   max-width: 100%;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .news-binding {
     padding: 10px 12px;
   }
@@ -234,15 +234,15 @@ function submit() {
 
   .binding-form :deep(.el-form-item) {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
-    width: 100%;
   }
 
   .binding-form :deep(.el-form-item__label) {
-    justify-content: flex-start;
     padding-bottom: 4px;
     line-height: 1.4;
+    justify-content: flex-start;
   }
 
   .binding-form :deep(.el-form-item__content),

@@ -1167,6 +1167,7 @@ onMounted(() => {
                   {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
+              <!-- @vue-generic {AnswerCostRow} -->
               <el-table-column label="每次交付成本" min-width="130" align="right">
                 <template #default="{ row }">
                   <span class="cell-amount">{{ answerCostText(row) }}</span>
@@ -1241,6 +1242,7 @@ onMounted(() => {
               <el-table-column label="未报" min-width="96" align="right">
                 <template #default="{ row }">{{ fmtCount(row.unknownCount) }} 笔</template>
               </el-table-column>
+              <!-- @vue-generic {ReadCostRow} -->
               <el-table-column label="每千次有效阅读成本" min-width="155" align="right">
                 <template #default="{ row }">
                   <span class="cell-amount">{{ readCostText(row, summary.perThousandReads.reportReads) }}</span>
@@ -1343,12 +1345,14 @@ onMounted(() => {
                   {{ row.reconciledCount ? fmtVariance(row.billingVarianceAmount) : '—' }}
                 </template>
               </el-table-column>
+              <!-- @vue-generic {MatchCostRow} -->
               <el-table-column label="每场成本" min-width="150" align="right">
                 <template #default="{ row }">
                   <span class="cell-amount">{{ matchCostText(row) }}</span>
                   <span class="cell-sub">{{ matchCostNote(row) }}</span>
                 </template>
               </el-table-column>
+              <!-- @vue-generic {MatchCostRow} -->
               <el-table-column label="状态" min-width="140">
                 <template #default="{ row }">
                   <el-tag
@@ -1461,12 +1465,14 @@ onMounted(() => {
                   {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
+              <!-- @vue-generic {MatchCostRow} -->
               <el-table-column label="每场成本" min-width="145" align="right">
                 <template #default="{ row }">
                   <span class="cell-amount">{{ matchCostText(row) }}</span>
                   <span class="cell-sub">{{ matchCostNote(row) }}</span>
                 </template>
               </el-table-column>
+              <!-- @vue-generic {MatchCostRow} -->
               <el-table-column label="状态" min-width="130">
                 <template #default="{ row }">
                   <el-tag :type="matchCostStateTagType(row)" size="small" class="status-tag">
@@ -1514,12 +1520,14 @@ onMounted(() => {
                   {{ fmtMoney(row.actualAmount) }}
                 </template>
               </el-table-column>
+              <!-- @vue-generic {MatchCostRow} -->
               <el-table-column label="每场成本" min-width="145" align="right">
                 <template #default="{ row }">
                   <span class="cell-amount">{{ matchCostText(row) }}</span>
                   <span class="cell-sub">{{ matchCostNote(row) }}</span>
                 </template>
               </el-table-column>
+              <!-- @vue-generic {MatchCostRow} -->
               <el-table-column label="状态" min-width="130">
                 <template #default="{ row }">
                   <el-tag :type="matchCostStateTagType(row)" size="small" class="status-tag">
@@ -1738,6 +1746,7 @@ onMounted(() => {
                 {{ fmtCount(row.pendingVerification) }}
               </template>
             </el-table-column>
+            <!-- @vue-generic {ResearchOutcomeSummary} -->
             <el-table-column label="增量成本" min-width="175" align="right">
               <template #default="{ row }">
                 <span class="cell-amount">{{ summaryCostText(row) }}</span>
@@ -2089,13 +2098,6 @@ onMounted(() => {
               label-position="top"
               @submit.prevent="openConfirm"
             >
-              <el-form-item label="执行号">
-                <el-input :model-value="detail.executionId" disabled />
-              </el-form-item>
-              <el-form-item label="币种">
-                <el-input :model-value="detail.currency" disabled />
-                <span class="field-hint">币种取自费用记录，不能修改。</span>
-              </el-form-item>
               <el-form-item label="供应商账单金额">
                 <el-input
                   v-model="reconcileForm.billedAmount"
@@ -2255,21 +2257,21 @@ onMounted(() => {
 
 .cost-header h3 {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .cost-header h3::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 16px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
@@ -2283,70 +2285,70 @@ onMounted(() => {
 .cell-sub {
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .cost-tools {
   display: flex;
+  padding: 12px 16px;
+  margin-top: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   gap: 10px 12px;
   align-items: center;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .cost-error,
 .cost-warn {
+  padding: 10px 14px;
   margin: 10px 0 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-color-danger-light-9);
-  border: 1px solid var(--el-color-danger-light-7);
-  color: var(--el-color-danger);
   font-size: 12.5px;
   line-height: 1.55;
+  color: var(--caiyi-accent);
+  background: var(--caiyi-accent-soft);
+  border: 1px solid var(--caiyi-accent-border);
+  border-radius: 10px;
 }
 
 .cost-range {
   display: inline-flex;
-  align-items: center;
+  padding: 4px 12px;
   margin: 12px 0 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--el-fill-color-lighter);
+  color: var(--caiyi-ink);
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-primary);
+  border-radius: 999px;
+  align-items: center;
   font-variant-numeric: tabular-nums;
 }
 
 .cost-section {
   padding-top: 18px;
   margin-top: 20px;
+  color: var(--caiyi-ink-secondary);
   border-top: 1px solid var(--el-border-color-lighter);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .cost-section h4 {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .cost-section h4::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
@@ -2354,7 +2356,7 @@ onMounted(() => {
   margin: 14px 0 8px;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .cost-note,
@@ -2363,10 +2365,10 @@ onMounted(() => {
 }
 
 .cost-empty {
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  padding: 10px 14px;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .cost-table {
@@ -2375,23 +2377,25 @@ onMounted(() => {
 }
 
 .cost-section :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .cost-section :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .cell-amount {
   display: block;
-  font-variant-numeric: tabular-nums;
   font-weight: 500;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -2406,17 +2410,18 @@ onMounted(() => {
 
 .metric-grid {
   display: grid;
+  margin: 10px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 10px;
-  margin: 10px 0;
 }
 
 .metric-grid div {
   min-width: 0;
-  padding: 12px 14px;
-  background: var(--el-fill-color-lighter);
+  padding: 14px 16px;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-grid.compact {
@@ -2426,14 +2431,14 @@ onMounted(() => {
 .metric-grid dt {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .metric-grid dd {
   margin: 6px 0 4px;
   font-size: 20px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+  font-weight: 700;
+  color: var(--caiyi-ink);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -2443,37 +2448,37 @@ onMounted(() => {
 }
 
 .denominator-block + .denominator-block {
-  margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px dashed var(--el-border-color-light);
+  margin-top: 18px;
+  border-top: 1px dashed var(--el-border-color);
 }
 
 .gap-list,
 .note-list {
-  margin: 8px 0 0;
   padding: 10px 14px 10px 28px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  margin: 8px 0 0;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .gap-list li,
 .note-list li {
   margin: 4px 0;
+  color: var(--caiyi-ink-secondary);
   overflow-wrap: anywhere;
-  color: var(--el-text-color-regular);
 }
 
 .reconcile-tools {
   display: flex;
+  padding: 12px 16px;
+  margin: 10px 0;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   gap: 10px 12px;
   align-items: center;
-  margin: 10px 0;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .execution-input {
@@ -2483,32 +2488,33 @@ onMounted(() => {
 .detail-grid,
 .confirm-grid {
   display: grid;
+  margin: 12px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   gap: 10px;
-  margin: 12px 0;
 }
 
 .detail-grid div,
 .confirm-grid div {
   min-width: 0;
-  padding: 10px 12px;
-  background: var(--el-fill-color-lighter);
+  padding: 11px 14px;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .detail-grid dt,
 .confirm-grid dt {
   font-size: 12px;
   font-weight: 500;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .detail-grid dd,
 .confirm-grid dd {
   margin: 4px 0 0;
   font-size: 13.5px;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
   overflow-wrap: anywhere;
 }
 
@@ -2518,17 +2524,17 @@ onMounted(() => {
 }
 
 .money {
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
 }
 
 .reconcile-form,
 .research-form {
+  padding: 16px 18px;
   margin-top: 12px;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .reconcile-form {
@@ -2544,34 +2550,26 @@ onMounted(() => {
   margin-bottom: 0;
 }
 
-.field-hint {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--el-text-color-secondary);
-}
-
 .reconcile-success {
+  padding: 10px 14px;
   margin: 10px 0 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-color-success-light-9);
-  border: 1px solid var(--el-color-success-light-7);
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-color-success);
+  color: var(--caiyi-emerald);
+  background: var(--caiyi-emerald-soft);
+  border: 1px solid var(--el-color-success-light-7);
+  border-radius: 10px;
 }
 
 .confirm-warn {
+  padding: 10px 14px;
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-7);
   font-size: 12.5px;
   line-height: 1.6;
-  color: #a53617;
+  color: var(--caiyi-amber);
+  background: var(--caiyi-amber-soft);
+  border: 1px solid var(--el-color-warning-light-7);
+  border-radius: 10px;
 }
 
 .research-head {
@@ -2594,23 +2592,23 @@ onMounted(() => {
 
 .execution-row {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  width: 100%;
 }
 
 .execution-id-input {
-  flex: 1 1 260px;
   min-width: 0;
+  flex: 1 1 260px;
 }
 
 .research-result {
+  padding: 16px 18px;
   margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 8px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .research-result h5 {
@@ -2618,13 +2616,13 @@ onMounted(() => {
   font-size: 14px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .cost-tools,
   .reconcile-tools,
   .reconcile-form,
   .research-form,
   .research-result {
-    padding: 10px 12px;
+    padding: 12px;
   }
 
   .execution-input {

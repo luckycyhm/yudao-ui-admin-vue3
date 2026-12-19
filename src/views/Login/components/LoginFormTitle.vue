@@ -1,5 +1,7 @@
 <template>
-  <h2 class="enter-x mb-3 text-center text-2xl font-bold xl:text-center xl:text-3xl">
+  <h2
+    class="enter-x mb-3 text-center text-18px font-700 tracking-tight text-[var(--el-text-color-primary)] xl:text-20px"
+  >
     {{ getFormTitle }}
   </h2>
 </template>

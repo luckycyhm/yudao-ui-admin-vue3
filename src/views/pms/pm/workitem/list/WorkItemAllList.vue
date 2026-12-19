@@ -172,6 +172,7 @@
     <el-table-column label="类型" width="80">
       <template #default="scope">{{ getWorkItemTypeName(scope.row.type) }}</template>
     </el-table-column>
+    <!-- @vue-generic {WorkItemApi.PmsWorkItemVO} -->
     <el-table-column label="标题" min-width="240">
       <template #default="scope">
         <el-button link type="primary" @click="openDetail(scope.row)">

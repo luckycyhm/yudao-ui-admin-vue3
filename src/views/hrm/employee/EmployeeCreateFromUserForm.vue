@@ -84,6 +84,7 @@
             </el-form-item>
           </template>
         </el-table-column>
+        <!-- @vue-generic {EmployeeRow} -->
         <el-table-column label="聘用形式" min-width="130">
           <template #default="{ row }">
             <el-select v-model="row.type" class="!w-1/1" @change="handleTypeChange(row)">

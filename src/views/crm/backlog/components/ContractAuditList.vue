@@ -148,6 +148,7 @@
           <dict-tag :type="DICT_TYPE.CRM_AUDIT_STATUS" :value="scope.row.auditStatus" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {ContractApi.ContractVO} -->
       <el-table-column fixed="right" label="操作" width="90">
         <template #default="scope">
           <el-button

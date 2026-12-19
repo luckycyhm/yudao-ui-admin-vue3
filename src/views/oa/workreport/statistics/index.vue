@@ -127,6 +127,7 @@
               show-overflow-tooltip
             />
             <el-table-column label="应填" prop="expectedCount" min-width="100" align="center" />
+            <!-- @vue-generic {WorkReportApi.OaWorkReportUserStatisticsVO} -->
             <el-table-column label="已填" prop="submittedCount" min-width="100" align="center">
               <template #default="scope">
                 <el-link
@@ -138,6 +139,7 @@
                 </el-link>
               </template>
             </el-table-column>
+            <!-- @vue-generic {WorkReportApi.OaWorkReportUserStatisticsVO} -->
             <el-table-column label="未填" prop="missingCount" min-width="100" align="center">
               <template #default="scope">
                 <el-link

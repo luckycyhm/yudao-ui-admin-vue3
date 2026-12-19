@@ -302,12 +302,12 @@ async function save() {
 
 <style scoped>
 .fact-corrections {
+  padding: 16px 18px;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   margin-block: 12px 16px;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
-  color: var(--el-text-color-regular);
   font-variant-numeric: tabular-nums;
 }
 
@@ -321,21 +321,21 @@ async function save() {
 
 .correction-title {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .correction-title::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
@@ -357,28 +357,28 @@ async function save() {
 }
 
 .original-card {
-  padding: 10px 12px;
-  border-radius: 6px;
+  padding: 12px 14px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .sub-heading {
   margin: 0 0 6px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .code-box,
 .cell-json {
   margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .code-box {
@@ -393,59 +393,62 @@ async function save() {
 
 .section-heading {
   display: flex;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--caiyi-ink);
   align-items: center;
   gap: 8px;
   margin-block: 14px 8px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
 }
 
 .section-heading::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 13px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .fact-corrections :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .fact-corrections :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .confirm-meta {
   font-size: 12px;
   line-height: 1.55;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
   overflow-wrap: anywhere;
 }
 
 .confirm-meta-title {
-  font-weight: 600;
-  color: var(--el-text-color-primary);
   margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--caiyi-ink);
 }
 
 .text-muted {
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .edit-panel {
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .edit-toggle {
@@ -464,20 +467,20 @@ async function save() {
 }
 
 .edit-reason-input {
-  flex: 1 1 280px;
   min-width: 0;
+  flex: 1 1 280px;
 }
 
 .empty-note {
   margin: 4px 0 0;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 10px;
+  justify-content: flex-end;
 }
 
 .mt-8px {
@@ -488,14 +491,14 @@ async function save() {
   margin-top: 10px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .fact-corrections {
-    padding: 10px 12px;
+    padding: 12px;
   }
 
   .correction-toolbar {
-    justify-content: flex-start;
     width: 100%;
+    justify-content: flex-start;
   }
 
   .fact-span-select {
@@ -503,7 +506,7 @@ async function save() {
   }
 
   .edit-panel {
-    padding: 10px 12px;
+    padding: 12px;
   }
 }
 </style>

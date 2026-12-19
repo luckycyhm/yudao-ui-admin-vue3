@@ -59,6 +59,7 @@
           type="selection"
           width="50"
         />
+        <!-- @vue-generic {EmployeeSelectRow} -->
         <el-table-column v-else align="center" width="50">
           <template #default="{ row }">
             <el-radio

@@ -121,6 +121,7 @@
       <el-table-column label="属性标识符" align="center" prop="identifier" />
       <el-table-column label="属性名称" align="center" prop="name" />
       <el-table-column label="数据类型" align="center" prop="dataType" />
+      <!-- @vue-generic {IotDevicePropertyDetailRespVO} -->
       <el-table-column label="属性值" align="center" prop="value">
         <template #default="scope">
           {{ formatValueWithUnit(scope.row) }}

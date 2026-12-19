@@ -102,6 +102,7 @@
       <el-table-column align="center" label="已入职人数" prop="hasEntryNum" width="110">
         <template #default="scope">{{ scope.row.hasEntryNum ?? 0 }}</template>
       </el-table-column>
+      <!-- @vue-generic {RecruitPostApi.HrmRecruitPostVO} -->
       <el-table-column align="center" label="招聘进度" prop="recruitSchedule" width="100">
         <template #default="scope">{{ formatRecruitPostSchedule(scope.row) }}</template>
       </el-table-column>
@@ -118,9 +119,11 @@
           />
         </template>
       </el-table-column>
+      <!-- @vue-generic {RecruitPostApi.HrmRecruitPostVO} -->
       <el-table-column align="center" label="薪资范围" prop="minSalary" width="180">
         <template #default="scope">{{ formatRecruitPostSalary(scope.row) }}</template>
       </el-table-column>
+      <!-- @vue-generic {RecruitPostApi.HrmRecruitPostVO} -->
       <el-table-column align="center" label="年龄要求" prop="minAge" width="110">
         <template #default="scope">{{ formatRecruitPostAge(scope.row) }}</template>
       </el-table-column>
@@ -151,6 +154,7 @@
           <dict-tag :type="DICT_TYPE.HRM_RECRUIT_POST_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {RecruitPostApi.HrmRecruitPostVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="160">
         <template #default="scope">
           <el-button

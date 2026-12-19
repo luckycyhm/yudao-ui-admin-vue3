@@ -23,10 +23,11 @@
       <el-table-column label="单位" align="center" prop="unitName" width="80" />
       <el-table-column label="用料比例" align="center" prop="quantity" width="100" />
       <el-table-column label="备注" align="center" prop="remark" min-width="120" />
+      <!-- @vue-generic {ProRouteProductBomVO} -->
       <el-table-column label="操作" align="center" width="130" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="openForm('update', scope.row)">编辑</el-button>
-          <el-button link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+          <el-button v-if="scope.row.id != null" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

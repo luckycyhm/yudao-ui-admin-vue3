@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts'
+import { useMediaQuery } from '@vueuse/core'
 import type { OperationsDashboard } from '@/api/caiyi/intel/operations'
 import { Echart } from '@/components/Echart'
 import { useAppStore } from '@/store/modules/app'
@@ -14,20 +15,55 @@ const appStore = useAppStore()
 const isDark = computed(() => appStore.getIsDark)
 const mode = ref<'calls' | 'tokens'>('calls')
 
+// 窄屏下把图例移到绘图区下方，避免图例与坐标轴互相遮挡。
+const isNarrow = useMediaQuery('(max-width: 768px)')
+const chartHeight = computed(() => (isNarrow.value ? '220px' : '260px'))
+
+const legendConfig = computed<EChartsOption['legend']>(() =>
+  isNarrow.value
+    ? {
+        type: 'scroll',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        itemWidth: 9,
+        itemHeight: 9,
+        itemGap: 10,
+        textStyle: { color: isDark.value ? '#94a3b8' : '#6d7787', fontSize: 11 }
+      }
+    : {
+        top: 0,
+        right: 0,
+        itemWidth: 10,
+        itemHeight: 10,
+        textStyle: { color: isDark.value ? '#94a3b8' : '#6d7787', fontSize: 12 }
+      }
+)
+
+const gridConfig = computed<EChartsOption['grid']>(() =>
+  isNarrow.value
+    ? { top: 10, right: 8, bottom: 44, left: 4, containLabel: true }
+    : { top: 34, right: 16, bottom: 24, left: 12, containLabel: true }
+)
+
 const hasTokenData = computed(() =>
   props.daily.some(
-    (item) =>
-      item.totalTokens !== null || item.inputTokens !== null || item.outputTokens !== null
+    (item) => item.totalTokens !== null || item.inputTokens !== null || item.outputTokens !== null
   )
 )
 
 const chartOptions = computed<EChartsOption>(() => {
   const days = props.daily
-  const axisLabelColor = isDark.value ? '#a3abb8' : '#64748b'
-  const splitLineColor = isDark.value ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)'
-  const tooltipBg = isDark.value ? '#1e2430' : '#ffffff'
-  const tooltipBorder = isDark.value ? '#334155' : '#e2e8f0'
-  const tooltipText = isDark.value ? '#e2e8f0' : '#1e293b'
+  const axisLabelColor = isDark.value ? '#94a3b8' : '#6d7787'
+  const splitLineColor = isDark.value ? 'rgba(255, 255, 255, 0.08)' : 'rgba(20, 25, 35, 0.07)'
+  const tooltipBg = isDark.value ? '#151d2c' : '#ffffff'
+  const tooltipBorder = isDark.value ? '#273244' : '#e6e9ef'
+  const tooltipText = isDark.value ? '#f1f5f9' : '#141923'
+  const callsColor = isDark.value ? '#60a5fa' : '#141923'
+  const emeraldColor = isDark.value ? '#22b58e' : '#0d7a5f'
+  const cobaltColor = isDark.value ? '#60a5fa' : '#1d4ed8'
+  const amberColor = isDark.value ? '#f59e0b' : '#b45309'
+  const crimsonColor = isDark.value ? '#e03c58' : '#c41e3a'
 
   const xLabels = days.map((item) => item.day.slice(5))
 
@@ -53,14 +89,8 @@ const chartOptions = computed<EChartsOption>(() => {
           ].join('')
         }
       },
-      legend: {
-        top: 0,
-        right: 0,
-        itemWidth: 10,
-        itemHeight: 10,
-        textStyle: { color: axisLabelColor, fontSize: 12 }
-      },
-      grid: { top: 34, right: 16, bottom: 24, left: 12, containLabel: true },
+      legend: legendConfig.value,
+      grid: gridConfig.value,
       xAxis: {
         type: 'category',
         data: xLabels,
@@ -82,8 +112,8 @@ const chartOptions = computed<EChartsOption>(() => {
           connectNulls: false,
           symbol: 'circle',
           symbolSize: 6,
-          itemStyle: { color: '#0f766e' },
-          lineStyle: { width: 2 },
+          itemStyle: { color: emeraldColor },
+          lineStyle: { width: 2.2 },
           data: days.map((item) => item.totalTokens)
         },
         {
@@ -92,9 +122,11 @@ const chartOptions = computed<EChartsOption>(() => {
           connectNulls: false,
           symbol: 'circle',
           symbolSize: 5,
-          itemStyle: { color: '#3b82f6' },
+          itemStyle: { color: cobaltColor },
           lineStyle: { width: 1.75 },
-          areaStyle: { color: 'rgba(59, 130, 246, 0.08)' },
+          areaStyle: {
+            color: isDark.value ? 'rgba(96, 165, 250, 0.12)' : 'rgba(29, 78, 216, 0.08)'
+          },
           data: days.map((item) => item.inputTokens)
         },
         {
@@ -103,9 +135,11 @@ const chartOptions = computed<EChartsOption>(() => {
           connectNulls: false,
           symbol: 'circle',
           symbolSize: 5,
-          itemStyle: { color: '#8b5cf6' },
+          itemStyle: { color: crimsonColor },
           lineStyle: { width: 1.75 },
-          areaStyle: { color: 'rgba(139, 92, 246, 0.08)' },
+          areaStyle: {
+            color: isDark.value ? 'rgba(224, 60, 88, 0.12)' : 'rgba(196, 30, 58, 0.08)'
+          },
           data: days.map((item) => item.outputTokens)
         }
       ]
@@ -136,14 +170,8 @@ const chartOptions = computed<EChartsOption>(() => {
         ].join('')
       }
     },
-    legend: {
-      top: 0,
-      right: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      textStyle: { color: axisLabelColor, fontSize: 12 }
-    },
-    grid: { top: 34, right: 16, bottom: 24, left: 12, containLabel: true },
+    legend: legendConfig.value,
+    grid: gridConfig.value,
     xAxis: {
       type: 'category',
       data: xLabels,
@@ -162,14 +190,14 @@ const chartOptions = computed<EChartsOption>(() => {
         name: '外发调用',
         type: 'bar',
         barMaxWidth: 22,
-        itemStyle: { color: '#3b82f6', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: callsColor, borderRadius: [5, 5, 0, 0] },
         data: days.map((item) => item.calls)
       },
       {
         name: '缓存复用',
         type: 'bar',
         barMaxWidth: 22,
-        itemStyle: { color: '#14b8a6', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: emeraldColor, borderRadius: [5, 5, 0, 0] },
         data: days.map((item) => item.reused)
       },
       {
@@ -177,7 +205,7 @@ const chartOptions = computed<EChartsOption>(() => {
         type: 'line',
         symbol: 'circle',
         symbolSize: 5,
-        itemStyle: { color: '#f59e0b' },
+        itemStyle: { color: amberColor },
         lineStyle: { width: 2 },
         data: days.map((item) => item.httpErrors)
       },
@@ -186,7 +214,7 @@ const chartOptions = computed<EChartsOption>(() => {
         type: 'line',
         symbol: 'circle',
         symbolSize: 5,
-        itemStyle: { color: '#ef4444' },
+        itemStyle: { color: crimsonColor },
         lineStyle: { width: 2 },
         data: days.map((item) => item.transportFailures)
       }
@@ -222,11 +250,17 @@ const chartOptions = computed<EChartsOption>(() => {
       </div>
     </div>
 
-    <div v-if="!daily.length" class="trend-empty">暂无逐日统计记录</div>
-    <div v-else-if="mode === 'tokens' && !hasTokenData" class="trend-empty">
+    <div v-if="!daily.length" class="trend-empty" :style="{ height: chartHeight }">
+      暂无逐日统计记录
+    </div>
+    <div
+      v-else-if="mode === 'tokens' && !hasTokenData"
+      class="trend-empty"
+      :style="{ height: chartHeight }"
+    >
       所选区间暂无已回报的 Token 记录
     </div>
-    <Echart v-else :options="chartOptions" :not-merge="true" width="100%" height="260px" />
+    <Echart v-else :options="chartOptions" :not-merge="true" width="100%" :height="chartHeight" />
   </div>
 </template>
 
@@ -245,24 +279,25 @@ const chartOptions = computed<EChartsOption>(() => {
 
 .trend-tabs {
   display: inline-flex;
-  padding: 2px;
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 3px;
+  background: var(--caiyi-section);
+  border: 1px solid var(--el-border-color);
+  border-radius: 9px;
 }
 
 .trend-tab {
-  padding: 4px 12px;
+  padding: 4px 13px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--el-text-color-regular);
   cursor: pointer;
   background: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   transition:
     color 0.15s ease,
-    background-color 0.15s ease;
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .trend-tab:hover {
@@ -272,7 +307,7 @@ const chartOptions = computed<EChartsOption>(() => {
 .trend-tab.is-active {
   color: var(--el-color-primary);
   background: var(--el-bg-color);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  box-shadow: 0 1px 3px rgb(20 25 35 / 10%);
 }
 
 .trend-tab:focus-visible {
@@ -282,12 +317,20 @@ const chartOptions = computed<EChartsOption>(() => {
 
 .trend-empty {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 260px;
+  padding: 0 12px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-lighter);
-  border-radius: 6px;
+  text-align: center;
+  background: var(--caiyi-surface-muted);
+  border: 1px dashed var(--el-border-color);
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (width <= 768px) {
+  .trend-toolbar {
+    justify-content: flex-start;
+  }
 }
 </style>

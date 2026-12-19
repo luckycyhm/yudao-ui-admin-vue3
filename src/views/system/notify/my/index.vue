@@ -145,6 +145,7 @@
         width="175"
         :formatter="formatReadTime"
       />
+      <!-- @vue-generic {NotifyMessageApi.NotifyMessageVO} -->
       <el-table-column label="操作" align="center" width="110" fixed="right">
         <template #default="scope">
           <el-button

@@ -46,6 +46,7 @@
       </el-form>
       <el-table v-loading="loading" :data="list" show-overflow-tooltip>
         <!-- 1. 多选模式（不能使用type="selection"，Element会忽略Header插槽） -->
+        <!-- @vue-generic {CombinationActivityVO} -->
         <el-table-column width="55" v-if="multiple">
           <template #header>
             <el-checkbox
@@ -62,6 +63,7 @@
           </template>
         </el-table-column>
         <!-- 2. 单选模式 -->
+        <!-- @vue-generic {CombinationActivityVO} -->
         <el-table-column label="#" width="55" v-else>
           <template #default="{ row }">
             <el-radio

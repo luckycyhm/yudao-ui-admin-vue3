@@ -56,6 +56,7 @@
           </el-tag>
         </template>
       </el-table-column>
+      <!-- @vue-generic {RecruitChannelApi.HrmRecruitChannelVO} -->
       <el-table-column label="状态" align="center" prop="status" width="100">
         <template #default="scope">
           <el-switch
@@ -82,6 +83,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {RecruitChannelApi.HrmRecruitChannelVO} -->
       <el-table-column label="操作" align="center" width="120" fixed="right">
         <template #default="scope">
           <el-button

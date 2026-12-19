@@ -134,6 +134,7 @@
       </el-table-column>
       <el-table-column label="打卡地点" prop="address" width="130" show-overflow-tooltip />
       <el-table-column label="备注" prop="remark" min-width="140" show-overflow-tooltip />
+      <!-- @vue-generic {AttendanceClockApi.HrmAttendanceClockVO} -->
       <el-table-column label="操作" width="120" fixed="right">
         <template #default="scope">
           <el-button

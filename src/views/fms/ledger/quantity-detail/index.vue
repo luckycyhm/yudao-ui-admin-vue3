@@ -29,6 +29,7 @@
       height="calc(100vh - 245px)"
     >
       <el-table-column align="center" label="日期" prop="accountDate" width="110" />
+      <!-- @vue-generic {FmsLedgerDetailVO} -->
       <el-table-column align="center" label="凭证字号" width="110">
         <template #default="scope">
           <el-button
@@ -47,6 +48,7 @@
         <el-table-column align="right" label="数量" width="105">
           <template #default="scope">{{ formatMoney(scope.row.debitQuantity) }}</template>
         </el-table-column>
+        <!-- @vue-generic {FmsLedgerDetailVO} -->
         <el-table-column align="right" label="单价" width="110">
           <template #default="scope">{{ formatMoney(getDebitUnitPrice(scope.row)) }}</template>
         </el-table-column>
@@ -58,6 +60,7 @@
         <el-table-column align="right" label="数量" width="105">
           <template #default="scope">{{ formatMoney(scope.row.creditQuantity) }}</template>
         </el-table-column>
+        <!-- @vue-generic {FmsLedgerDetailVO} -->
         <el-table-column align="right" label="单价" width="110">
           <template #default="scope">{{ formatMoney(getCreditUnitPrice(scope.row)) }}</template>
         </el-table-column>
@@ -70,6 +73,7 @@
         <el-table-column align="right" label="数量" width="105">
           <template #default="scope">{{ formatMoney(scope.row.balanceQuantity) }}</template>
         </el-table-column>
+        <!-- @vue-generic {FmsLedgerDetailVO} -->
         <el-table-column align="right" label="单价" width="110">
           <template #default="scope">{{ formatMoney(getBalanceUnitPrice(scope.row)) }}</template>
         </el-table-column>

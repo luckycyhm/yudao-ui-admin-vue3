@@ -184,6 +184,7 @@
 
     <!-- 列表 -->
     <el-table v-loading="loading" :data="projectList" :show-overflow-tooltip="true">
+      <!-- @vue-generic {ProjectApi.PmsProjectVO} -->
       <el-table-column fixed="left" label="项目名称" min-width="220">
         <template #default="scope">
           <div class="flex items-center">
@@ -206,6 +207,7 @@
           </div>
         </template>
       </el-table-column>
+      <!-- @vue-generic {ProjectApi.PmsProjectVO} -->
       <el-table-column label="完成度" min-width="200">
         <template #default="scope">
           <div class="flex items-center gap-12px">
@@ -240,6 +242,7 @@
       <el-table-column label="管理员" min-width="140">
         <template #default="scope">{{ scope.row.adminNames.join('、') || '-' }}</template>
       </el-table-column>
+      <!-- @vue-generic {ProjectApi.PmsProjectVO} -->
       <el-table-column
         v-if="queryParams.sceneType !== PmsProjectSceneType.ALL"
         align="center"
@@ -254,6 +257,7 @@
           <el-switch :model-value="scope.row.favoriteStatus" @change="handleCollect(scope.row)" />
         </template>
       </el-table-column>
+      <!-- @vue-generic {ProjectApi.PmsProjectVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="76">
         <template #default="scope">
           <el-dropdown @command="(command) => handleProjectCommand(command, scope.row)">

@@ -31,6 +31,7 @@
                         {{ row.property?.dataType ?? '-' }}
                       </template>
                     </el-table-column>
+                    <!-- @vue-generic {ThingModelData} -->
                     <el-table-column align="left" label="数据定义" min-width="200">
                       <template #default="{ row }">
                         <DataDefinition :data="row" />
@@ -79,6 +80,7 @@
                         {{ row.event?.dataType ?? '-' }}
                       </template>
                     </el-table-column>
+                    <!-- @vue-generic {ThingModelData} -->
                     <el-table-column align="left" label="数据定义" min-width="200">
                       <template #default="{ row }">
                         <DataDefinition :data="row" />
@@ -96,6 +98,7 @@
                         />
                       </template>
                     </el-table-column>
+                    <!-- @vue-generic {ThingModelData} -->
                     <el-table-column fixed="right" align="center" label="操作" width="100">
                       <template #default="scope">
                         <el-button type="primary" size="small" @click="handleEventPost(scope.row)">
@@ -149,6 +152,7 @@
                         {{ row.property?.dataType ?? '-' }}
                       </template>
                     </el-table-column>
+                    <!-- @vue-generic {ThingModelData} -->
                     <el-table-column align="left" label="数据定义" min-width="200">
                       <template #default="{ row }">
                         <DataDefinition :data="row" />
@@ -195,6 +199,7 @@
                       prop="identifier"
                       width="120"
                     />
+                    <!-- @vue-generic {ThingModelData} -->
                     <el-table-column align="left" label="输入参数" min-width="200">
                       <template #default="{ row }">
                         <DataDefinition :data="row" />
@@ -212,6 +217,7 @@
                         />
                       </template>
                     </el-table-column>
+                    <!-- @vue-generic {ThingModelData} -->
                     <el-table-column fixed="right" align="center" label="操作" width="100">
                       <template #default="scope">
                         <el-button

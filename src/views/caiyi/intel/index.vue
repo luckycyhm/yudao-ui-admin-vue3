@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { useAppStore } from '@/store/modules/app'
 import { beijingTime as sourceTime } from '../beijingTime'
 import ReportManagement from './ReportManagement.vue'
 import PublicationManagement from './PublicationManagement.vue'
@@ -13,20 +14,27 @@ import NewsArticleBinding from './NewsArticleBinding.vue'
 import { checkPermi } from '@/utils/permission'
 
 defineOptions({ name: 'CaiyiIntel' })
+const appStore = useAppStore()
 const message = useMessage()
 const activeTab = ref('venue')
 
 const venues = ref<any[]>([])
 const venueTotal = ref(0)
 const venueLoading = ref(false)
+const venueError = ref('')
 const venueQuery = reactive({ pageNo: 1, pageSize: 10 })
 const venueForm = reactive({ teamId: '', city: '', venueName: '', note: '' })
 const getVenues = async () => {
   venueLoading.value = true
+  venueError.value = ''
   try {
     const data = await IntelApi.getVenuePage(venueQuery)
     venues.value = data.list
     venueTotal.value = data.total
+  } catch {
+    venues.value = []
+    venueTotal.value = 0
+    venueError.value = '场馆记录读取失败，请重试'
   } finally {
     venueLoading.value = false
   }
@@ -214,13 +222,19 @@ const canReadTasks = checkPermi(['caiyi:ops:query'])
 const facts = ref<any[]>([])
 const factTotal = ref(0)
 const factLoading = ref(false)
+const factError = ref('')
 const factQuery = reactive({ pageNo: 1, pageSize: 10, fixtureId: '' })
 const getFacts = async () => {
   factLoading.value = true
+  factError.value = ''
   try {
     const data = await IntelApi.getFactPage(factQuery)
     facts.value = data.list
     factTotal.value = data.total
+  } catch {
+    facts.value = []
+    factTotal.value = 0
+    factError.value = '事实记录读取失败，请重试'
   } finally {
     factLoading.value = false
   }
@@ -266,7 +280,19 @@ onMounted(async () => {
             </el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="venueLoading" :data="venues" size="small" border stripe>
+        <el-alert v-if="venueError" type="error" :closable="false" :title="venueError" class="mb-12px">
+          <el-button link type="primary" @click="getVenues">重新读取</el-button>
+        </el-alert>
+        <el-table
+          v-loading="venueLoading"
+          :data="venues"
+          size="small"
+          border
+          stripe
+          :empty-text="
+            venueLoading ? '正在读取场馆记录…' : venueError ? '场馆记录读取失败' : '暂无场馆记录'
+          "
+        >
           <el-table-column label="球队ID" prop="teamId" width="160">
             <template #default="{ row }"><span class="mono">{{ row.teamId }}</span></template>
           </el-table-column>
@@ -276,7 +302,12 @@ onMounted(async () => {
           <el-table-column label="更新时间（北京时间）" width="190">
             <template #default="{ row }">{{ sourceTime(row.updatedAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right" align="center">
+          <el-table-column
+            label="操作"
+            width="100"
+            :fixed="appStore.getMobile ? false : 'right'"
+            align="center"
+          >
             <template #default="{ row }">
               <el-button
                 link
@@ -572,7 +603,25 @@ onMounted(async () => {
             <el-button type="primary" native-type="submit" :loading="factLoading">查询</el-button>
           </el-form-item>
         </el-form>
-        <el-table v-loading="factLoading" :data="facts" size="small" border stripe>
+        <el-alert v-if="factError" type="error" :closable="false" :title="factError" class="mb-12px">
+          <el-button link type="primary" @click="getFacts">重新读取</el-button>
+        </el-alert>
+        <el-table
+          v-loading="factLoading"
+          :data="facts"
+          size="small"
+          border
+          stripe
+          :empty-text="
+            factLoading
+              ? '正在读取事实记录…'
+              : factError
+                ? '事实记录读取失败'
+                : factQuery.fixtureId.trim()
+                  ? '没有符合该比赛 ID 的事实记录'
+                  : '暂无事实记录'
+          "
+        >
           <el-table-column label="比赛ID" prop="fixtureId" width="180">
             <template #default="{ row }"><span class="mono">{{ row.fixtureId }}</span></template>
           </el-table-column>
@@ -598,12 +647,12 @@ onMounted(async () => {
 
 <style scoped>
 .caiyi-intel-page {
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .intel-tabs :deep(.el-tabs__header) {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .intel-tabs :deep(.el-tabs__item) {
@@ -617,13 +666,13 @@ onMounted(async () => {
 
 .panel-form {
   display: flex;
+  padding: 12px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .panel-form :deep(.el-form-item),
@@ -634,23 +683,23 @@ onMounted(async () => {
 
 .panel-form :deep(.el-form-item__label),
 .inline-grid-form :deep(.el-form-item__label) {
-  color: var(--el-text-color-regular);
   font-weight: 500;
+  color: var(--caiyi-ink-secondary);
 }
 
 .action-group {
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .group-title {
   margin: 0 0 10px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .inline-grid-form {
@@ -677,72 +726,75 @@ onMounted(async () => {
 }
 
 .context-section {
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .context-banner {
   display: flex;
+  padding: 11px 16px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  color: var(--caiyi-ink);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
-  font-size: 13.5px;
-  color: var(--el-text-color-primary);
 }
 
 .context-banner code {
-  padding: 1px 6px;
-  border-radius: 3px;
+  padding: 2px 7px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
 }
 
 .banner-sub {
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .section-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 16px 0 10px;
+  margin: 18px 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .section-heading::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .caiyi-intel-page :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .caiyi-intel-page :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .record-card {
   margin-top: 12px;
-  border-radius: 8px;
-  border-color: var(--el-border-color-light);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .record-header {
@@ -756,44 +808,44 @@ onMounted(async () => {
 .record-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .record-meta {
   margin-bottom: 10px;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .lineup-meta-box {
+  padding: 10px 14px;
   margin-bottom: 10px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .meta-reason {
   margin-top: 4px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .evidence-pre {
   margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .attribution-line {
   margin-top: 10px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .attribution-line a {
@@ -801,16 +853,17 @@ onMounted(async () => {
 }
 
 .limit-line {
+  padding: 8px 12px;
   margin-top: 8px;
-  padding: 6px 10px;
-  border-radius: 4px;
-  background: var(--el-fill-color-lighter);
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
 }
 
 .history-section {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .history-chips {
@@ -820,46 +873,46 @@ onMounted(async () => {
 }
 
 .source-meta-card {
-  padding: 12px 14px;
+  padding: 12px 16px;
   margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   overflow-wrap: anywhere;
 }
 
 .source-meta-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .source-meta-line {
   margin-top: 4px;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .source-body-box {
-  border-radius: 6px;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+  border-radius: 10px;
 }
 
 .source-body-pre {
+  padding: 12px 16px;
   margin: 0;
-  padding: 12px 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 
 .mono {
@@ -879,7 +932,7 @@ onMounted(async () => {
   margin-bottom: 12px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .panel-form,
   .inline-grid-form {
     flex-direction: column;
@@ -895,16 +948,16 @@ onMounted(async () => {
   .panel-form :deep(.el-form-item),
   .inline-grid-form :deep(.el-form-item) {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
-    width: 100%;
   }
 
   .panel-form :deep(.el-form-item__label),
   .inline-grid-form :deep(.el-form-item__label) {
-    justify-content: flex-start;
     padding-bottom: 4px;
     line-height: 1.4;
+    justify-content: flex-start;
   }
 
   .field-xs,

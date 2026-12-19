@@ -2,20 +2,20 @@
   <ContentWrap>
     <!-- 列表 -->
     <el-table
-      :data="candidate.resumeUrls || []"
+      :data="files"
       :show-header="false"
       :stripe="true"
       empty-text="暂无材料附件"
     >
       <el-table-column min-width="500">
         <template #default="scope">
-          {{ getFileNameFromUrl(scope.row) }}
+          {{ getFileNameFromUrl(scope.row.url) }}
         </template>
       </el-table-column>
       <el-table-column align="center" width="160">
         <template #default="scope">
-          <el-button link type="primary" @click="openSafeUrl(scope.row)">预览</el-button>
-          <el-button link type="primary" @click="handleDownload(scope.row)">下载</el-button>
+          <el-button link type="primary" @click="openSafeUrl(scope.row.url)">预览</el-button>
+          <el-button link type="primary" @click="handleDownload(scope.row.url)">下载</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -30,9 +30,10 @@ import { openSafeUrl } from '@/utils/url'
 
 defineOptions({ name: 'HrmRecruitCandidateMaterialFiles' })
 
-defineProps<{
+const props = defineProps<{
   candidate: RecruitCandidateApi.HrmRecruitCandidateVO
 }>()
+const files = computed(() => (props.candidate.resumeUrls ?? []).map((url) => ({ url })))
 
 /** 下载材料附件 */
 function handleDownload(url: string) {

@@ -18,6 +18,7 @@
       <el-table-column label="岗位名称" align="center" prop="postName" />
       <el-table-column label="数量" align="center" prop="quantity" width="100" />
       <el-table-column label="备注" align="center" prop="remark" />
+      <!-- @vue-generic {MdWorkstationWorkerVO} -->
       <el-table-column label="操作" align="center" width="120" v-if="!isDetail">
         <template #default="scope">
           <el-button link type="primary" @click="openForm('update', scope.row)">编辑</el-button>

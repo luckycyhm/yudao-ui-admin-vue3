@@ -43,7 +43,7 @@
           {{ t('login.remember') }}
         </el-checkbox>
         <el-link
-          :underline="false"
+          underline="never"
           :disabled="loginLoading"
           type="primary"
           @click="setLoginState(LoginStateEnum.RESET_PASSWORD)"
@@ -299,7 +299,7 @@ onMounted(() => {
   margin: 0;
 }
 
-@media (max-width: 400px) {
+@media (width <= 400px) {
   .auth-mode-actions {
     grid-template-columns: 1fr;
   }

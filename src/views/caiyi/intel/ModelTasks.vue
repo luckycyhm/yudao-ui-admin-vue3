@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import MetricTrack from '../MetricTrack.vue'
 import * as TaskApi from '@/api/caiyi/intel/modelTask'
+import { useAppStore } from '@/store/modules/app'
 import { ElMessageBox } from 'element-plus'
 import { beijingTime } from '../beijingTime'
+const appStore = useAppStore()
 const emit = defineEmits<{ (event: 'recovery-submitted'): void }>()
 const message = useMessage()
 const states: Record<string, string> = {
@@ -229,6 +232,12 @@ defineExpose({ refresh })
         筛选命中 <b>{{ total.toLocaleString() }}</b> 次执行，涉及
         <b>{{ summary.requests.toLocaleString() }}</b> 个用户请求
       </p>
+      <MetricTrack
+        :value="summary.completed"
+        :pending="summary.pending"
+        :failed="summary.failed"
+        :total="summary.requests"
+      />
       <dl class="outcomes-grid">
         <div class="outcome-card">
           <dt>已完成</dt>
@@ -295,14 +304,21 @@ defineExpose({ refresh })
       <el-table-column label="执行耗时" width="108" align="right">
         <template #default="{ row }">{{ duration(row.elapsedMs) }}</template>
       </el-table-column>
+      <!-- @vue-generic {TaskApi.ModelTask} -->
       <el-table-column label="计量方式" width="108">
         <template #default="{ row }">{{ billing(row) }}</template>
       </el-table-column>
+      <!-- @vue-generic {TaskApi.ModelTask} -->
       <el-table-column label="处理建议" min-width="202" show-overflow-tooltip>
         <template #default="{ row }">{{ problem(row) }}</template>
       </el-table-column>
       <el-table-column label="任务 ID" prop="id" min-width="143" show-overflow-tooltip />
-      <el-table-column label="操作" width="82" fixed="right" align="center">
+      <el-table-column
+        label="操作"
+        width="82"
+        :fixed="appStore.getMobile ? false : 'right'"
+        align="center"
+      >
         <template #default="{ row }">
           <el-button link type="primary" :aria-label="`查看任务详情 ${row.id}`" @click="open(row.id)">
             详情
@@ -522,41 +538,41 @@ defineExpose({ refresh })
 
 <style scoped>
 .model-tasks {
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .section-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .section-heading::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .filter-bar,
 .retry-bar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .filter-bar :deep(.el-form-item),
@@ -567,8 +583,8 @@ defineExpose({ refresh })
 
 .filter-bar :deep(.el-form-item__label),
 .retry-bar :deep(.el-form-item__label) {
-  color: var(--el-text-color-regular);
   font-weight: 500;
+  color: var(--caiyi-ink-secondary);
 }
 
 .select-state {
@@ -584,86 +600,89 @@ defineExpose({ refresh })
 }
 
 .request-outcomes {
+  padding: 14px 16px;
   margin: 0 0 14px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .outcomes-lead {
   margin: 0;
   font-size: 13px;
   line-height: 1.55;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .outcomes-grid {
   display: grid;
+  margin: 10px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   gap: 10px;
-  margin: 10px 0;
 }
 
 .outcome-card {
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 6px;
+  padding: 12px 14px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .outcome-card dt {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .outcome-card dd {
   margin: 4px 0 0;
   font-size: 20px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+  font-weight: 700;
+  color: var(--caiyi-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .outcome-card dd.is-success {
-  color: var(--el-color-success);
+  color: var(--caiyi-emerald);
 }
 
 .outcome-card dd.is-warning {
-  color: var(--el-color-warning);
+  color: var(--caiyi-amber);
 }
 
 .outcome-card dd.is-danger {
-  color: var(--el-color-danger);
+  color: var(--caiyi-accent);
 }
 
 .outcome-note {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .model-tasks :deep(.el-table),
 .task-detail :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .model-tasks :deep(.el-table th.el-table__cell),
 .task-detail :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 
 .task-detail {
@@ -671,18 +690,18 @@ defineExpose({ refresh })
 }
 
 .task-detail :deep(.el-descriptions__body) {
-  border-radius: 6px;
   overflow: hidden;
+  border-radius: 10px;
 }
 
 .task-detail :deep(.el-descriptions__label) {
-  font-weight: 500;
-  color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-light);
+  font-weight: 600;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .task-detail :deep(.el-descriptions__content) {
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
   overflow-wrap: anywhere;
 }
 
@@ -692,10 +711,10 @@ defineExpose({ refresh })
 }
 
 .action-card {
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  padding: 16px 18px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .action-card :deep(.el-form-item:last-of-type) {
@@ -703,29 +722,29 @@ defineExpose({ refresh })
 }
 
 .task-collapse {
-  border-radius: 6px;
   overflow: hidden;
+  border-radius: 10px;
 }
 
 .reused-note {
   margin: 0;
   font-size: 13px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .task-json {
   max-height: 440px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  padding: 12px 14px;
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
+  overflow: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
 }
 
 .mt-12px {
@@ -744,28 +763,28 @@ defineExpose({ refresh })
   margin-block: 12px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .filter-bar,
   .retry-bar {
+    padding: 10px 12px;
     flex-direction: column;
     align-items: stretch;
-    padding: 10px 12px;
     gap: 8px;
   }
 
   .filter-bar :deep(.el-form-item),
   .retry-bar :deep(.el-form-item) {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
-    width: 100%;
   }
 
   .filter-bar :deep(.el-form-item__label),
   .retry-bar :deep(.el-form-item__label) {
-    justify-content: flex-start;
     padding-bottom: 4px;
     line-height: 1.4;
+    justify-content: flex-start;
   }
 
   .select-state,

@@ -36,6 +36,7 @@
         <el-table-column align="right" label="单价" width="110">
           <template #default="scope">{{ formatMoney(scope.row.openingUnitPrice) }}</template>
         </el-table-column>
+        <!-- @vue-generic {FmsSubjectBalanceVO} -->
         <el-table-column align="right" label="金额" width="125">
           <template #default="scope">{{ formatMoney(getOpeningAmount(scope.row)) }}</template>
         </el-table-column>
@@ -80,6 +81,7 @@
         <el-table-column align="right" label="单价" width="110">
           <template #default="scope">{{ formatMoney(scope.row.endingUnitPrice) }}</template>
         </el-table-column>
+        <!-- @vue-generic {FmsSubjectBalanceVO} -->
         <el-table-column align="right" label="金额" width="125">
           <template #default="scope">{{ formatMoney(getEndingAmount(scope.row)) }}</template>
         </el-table-column>

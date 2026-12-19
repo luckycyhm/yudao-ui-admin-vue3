@@ -37,6 +37,7 @@
       />
       <el-table-column label="负责人" prop="ownerUserName" width="120" />
       <el-table-column align="center" label="备注" prop="remark" />
+      <!-- @vue-generic {ReceivablePlanApi.ReceivablePlanVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="200px">
         <template #default="scope">
           <el-button
@@ -44,7 +45,7 @@
             link
             type="primary"
             @click="createReceivable(scope.row)"
-            :disabled="scope.row.receivableId"
+            :disabled="Boolean(scope.row.receivableId)"
           >
             创建回款
           </el-button>

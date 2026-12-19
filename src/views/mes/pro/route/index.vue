@@ -78,6 +78,7 @@
       </el-table-column>
       <el-table-column label="路线名称" align="center" prop="name" min-width="200" />
       <el-table-column label="路线说明" align="center" prop="description" min-width="200" />
+      <!-- @vue-generic {ProRouteVO} -->
       <el-table-column label="状态" align="center" prop="status" min-width="100">
         <template #default="scope">
           <el-switch

@@ -43,6 +43,7 @@
         min-width="220"
         show-overflow-tooltip
       />
+      <!-- @vue-generic {SalaryGroupApi.SalaryGroupVO} -->
       <el-table-column align="center" label="适用范围" min-width="180">
         <template #default="scope">
           {{ formatSalaryGroupScope(scope.row) }}

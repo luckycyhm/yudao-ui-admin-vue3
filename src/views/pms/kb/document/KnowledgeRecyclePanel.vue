@@ -34,6 +34,7 @@
       </el-tabs>
       <!-- 列表 -->
       <el-table v-loading="loading" :data="filteredList" :show-overflow-tooltip="true">
+        <!-- @vue-generic {KnowledgeRecycleApi.PmsKnowledgeRecycleVO} -->
         <el-table-column label="名称" min-width="240">
           <template #default="scope">
             <el-button link type="primary" @click="handleDetail(scope.row)">
@@ -63,6 +64,7 @@
           prop="deleteTime"
           width="180"
         />
+        <!-- @vue-generic {KnowledgeRecycleApi.PmsKnowledgeRecycleVO} -->
         <el-table-column align="center" fixed="right" label="操作" width="150">
           <template #default="scope">
             <el-button link type="primary" @click="handleRestore(scope.row)">恢复</el-button>

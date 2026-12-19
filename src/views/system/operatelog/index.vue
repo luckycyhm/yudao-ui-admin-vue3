@@ -106,6 +106,7 @@
       />
       <el-table-column label="业务编号" align="center" prop="bizId" width="120" />
       <el-table-column label="操作 IP" align="center" prop="userIp" width="120" />
+      <!-- @vue-generic {OperateLogApi.OperateLogVO} -->
       <el-table-column label="操作" align="center" fixed="right" width="60">
         <template #default="scope">
           <el-button

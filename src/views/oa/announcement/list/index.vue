@@ -85,6 +85,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {AnnouncementApi.OaAnnouncementVO} -->
       <el-table-column label="公告标题" prop="title" min-width="220" show-overflow-tooltip>
         <template #default="scope">
           <el-button link type="primary" @click="openDetail(scope.row)">

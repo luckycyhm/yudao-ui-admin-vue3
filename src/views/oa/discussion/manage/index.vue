@@ -174,8 +174,8 @@ function resetQuery() {
 }
 
 /** 表格排序操作 */
-function handleSortChange(params: { prop: string; order: string | null }) {
-  queryParams.sortingFields = params.order ? [buildSortingField(params)] : []
+function handleSortChange(params: { prop: string | null; order: string | null }) {
+  queryParams.sortingFields = params.prop && params.order ? [buildSortingField(params)] : []
   handleQuery()
 }
 

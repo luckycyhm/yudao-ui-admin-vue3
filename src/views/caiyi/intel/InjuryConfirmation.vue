@@ -147,11 +147,11 @@ function selectLineup(source?: ContextSource) {
 
 <style scoped>
 .injury-confirm {
+  padding: 12px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   margin-block: 8px 10px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
   font-variant-numeric: tabular-nums;
 }
 
@@ -159,7 +159,7 @@ function selectLineup(source?: ContextSource) {
   margin: 0 0 10px;
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-text-color-regular);
+  color: var(--caiyi-ink-secondary);
 }
 
 .confirm-controls {
@@ -183,21 +183,21 @@ function selectLineup(source?: ContextSource) {
   margin: 8px 0 0;
   font-size: 12.5px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
   overflow-wrap: anywhere;
 }
 
 .confirm-span code {
   padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  color: var(--el-text-color-primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
+  color: var(--caiyi-ink);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .injury-confirm {
     padding: 10px 12px;
   }

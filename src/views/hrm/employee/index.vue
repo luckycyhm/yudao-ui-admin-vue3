@@ -308,6 +308,7 @@
         prop="accumulationFundNumber"
         min-width="160"
       />
+      <!-- @vue-generic {EmployeeApi.HrmEmployeeVO} -->
       <el-table-column label="操作" align="center" width="140" fixed="right">
         <template #default="{ row }">
           <el-button

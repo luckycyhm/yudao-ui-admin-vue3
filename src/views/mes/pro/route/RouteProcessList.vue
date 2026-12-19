@@ -61,10 +61,11 @@
           </div>
         </template>
       </el-table-column>
+      <!-- @vue-generic {ProRouteProcessVO} -->
       <el-table-column v-if="isEditable" label="操作" align="center" width="130" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="openForm('update', scope.row)">编辑</el-button>
-          <el-button link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+          <el-button v-if="scope.row.id != null" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

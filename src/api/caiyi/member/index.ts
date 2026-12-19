@@ -1,6 +1,22 @@
 import request from '@/config/axios'
 
-export const getPackagePage = (params: any) =>
+export interface PackageRow {
+  id: number
+  code: string
+  name: string
+  price: string
+  durationDays: number
+  quotaTotal: number
+  status: string
+  archived: boolean
+  version: number
+  publishedVersion: number | null
+}
+
+export const getPackagePage = (params: {
+  pageNo: number
+  pageSize: number
+}): Promise<{ list: PackageRow[]; total: number }> =>
   request.get({ url: '/caiyi/member/package/page', params })
 export const savePackage = (data: any) => request.post({ url: '/caiyi/member/package/save', data })
 

@@ -115,6 +115,7 @@
               <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.safeStockFlag" />
             </template>
           </el-table-column>
+          <!-- @vue-generic {MdItemVO} -->
           <el-table-column label="状态" align="center" prop="status" width="80">
             <template #default="scope">
               <el-switch

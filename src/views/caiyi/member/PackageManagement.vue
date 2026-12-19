@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
+import { useAppStore } from '@/store/modules/app'
 import { beijingTime as time } from '../beijingTime'
 import { usePageResults } from '../usePageResults'
 
+const appStore = useAppStore()
 const message = useMessage()
 const busy = shallowRef(false)
 const query = reactive({ pageNo: 1, pageSize: 10 })
@@ -35,7 +37,7 @@ const form = reactive({
   sort: 0,
   reason: ''
 })
-const edit = async (row?: any) => {
+const edit = async (row?: MemberApi.PackageRow) => {
   if (busy.value) return
   const request = ++packageRequest
   if (row) {
@@ -225,7 +227,8 @@ onMounted(load)
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="210" fixed="right">
+      <!-- @vue-generic {MemberApi.PackageRow} -->
+      <el-table-column label="操作" width="210" :fixed="appStore.getMobile ? false : 'right'">
         <template #default="{ row }">
           <el-button
             v-hasPermi="['caiyi:member:update']"
@@ -435,153 +438,183 @@ onMounted(load)
 .package-panel {
   font-variant-numeric: tabular-nums;
 }
+
 .action-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .action-group {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .action-group .el-button {
   margin-left: 0;
 }
+
 .toolbar-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .publish-cell {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
 }
+
 .draft-note {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
+
 .status-note {
+  padding: 12px 14px;
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-secondary);
   font-size: 13px;
+  color: var(--el-text-color-secondary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .package-detail {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 14px;
   overflow-wrap: anywhere;
-  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
+
 .preview-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
 }
+
 .version-form :deep(.el-form-item) {
   margin-bottom: 0;
 }
+
 .version-alert {
   flex: 1 1 280px;
 }
+
 .preview-card {
-  padding: 14px 16px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 16px 18px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
+
 .preview-card-head {
   display: flex;
+  margin-bottom: 8px;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 6px 12px;
-  margin-bottom: 8px;
 }
+
 .preview-title {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
+
 .preview-metrics {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--el-color-primary);
+  font-weight: 700;
+  color: var(--caiyi-accent);
+  font-variant-numeric: tabular-nums;
 }
+
 .feature-list {
-  margin: 0;
   padding-left: 18px;
-  color: var(--el-text-color-regular);
+  margin: 0;
   font-size: 13px;
   line-height: 1.65;
+  color: var(--el-text-color-regular);
 }
+
 .state-box {
   display: flex;
+  padding: 14px 16px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .field-label {
   font-size: 13px;
   font-weight: 500;
   color: var(--el-text-color-primary);
 }
+
 .reason-error {
   min-height: 18px;
   font-size: 12px;
   color: var(--el-color-danger);
 }
+
 .state-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
+
 .state-actions .el-button {
   margin-left: 0;
 }
+
 .sub-block {
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(20 25 35 / 3%);
 }
+
 .sub-title {
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .form-field-stack {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
+
 .field-hint {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .package-form :deep(.el-input-number) {
   max-width: 100%;
 }

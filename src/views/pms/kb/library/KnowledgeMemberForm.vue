@@ -6,6 +6,7 @@
       </el-alert>
       <!-- 成员列表 -->
       <el-table :data="memberList">
+        <!-- @vue-generic {EditableMember} -->
         <el-table-column label="类型" width="100">
           <template #default="scope">
             <el-tag

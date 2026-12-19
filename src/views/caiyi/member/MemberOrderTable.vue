@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import * as MemberApi from '@/api/caiyi/member'
+import { useAppStore } from '@/store/modules/app'
 import { beijingTime } from '../beijingTime'
 import OrderStatusSummary, { collectionChannel, orderStateLabel } from './OrderStatusSummary.vue'
 import RefundGroupDialog, { canPreviewRefund, refundStatusText } from './RefundGroupDialog.vue'
 import RefundRequestSummary from './RefundRequestSummary.vue'
 
+const appStore = useAppStore()
 const props = defineProps<{ filters: MemberApi.OrderFilters; refreshMember?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const pageNo = ref(1)
@@ -81,6 +83,7 @@ function entitlement(order: MemberApi.OrderView) {
         <small>{{ row.currency }}</small>
       </template>
     </el-table-column>
+    <!-- @vue-generic {MemberApi.OrderView} -->
     <el-table-column label="订单状态" min-width="148">
       <template #default="{ row }">
         <el-tag
@@ -94,12 +97,14 @@ function entitlement(order: MemberApi.OrderView) {
         </small>
       </template>
     </el-table-column>
+    <!-- @vue-generic {MemberApi.OrderView} -->
     <el-table-column label="收款渠道" min-width="142">
       <template #default="{ row }">
         <div class="cell-primary">{{ collectionChannel(row) }}</div>
         <small>{{ row.payOrderId ? '站内支付单 #' + row.payOrderId : '未关联支付单' }}</small>
       </template>
     </el-table-column>
+    <!-- @vue-generic {MemberApi.OrderView} -->
     <el-table-column label="权益 / 退款" min-width="150">
       <template #default="{ row }">
         <div class="cell-primary">{{ entitlement(row) }}</div>
@@ -108,7 +113,8 @@ function entitlement(order: MemberApi.OrderView) {
         <small v-else>无退款申请</small>
       </template>
     </el-table-column>
-    <el-table-column label="操作" width="132" fixed="right">
+    <!-- @vue-generic {MemberApi.OrderView} -->
+    <el-table-column label="操作" width="132" :fixed="appStore.getMobile ? false : 'right'">
       <template #default="{ row }">
         <div class="row-actions">
           <el-button link type="primary" :aria-label="'查看订单 ' + row.id + ' 详情'" @click="detail = row">查看详情</el-button>
@@ -135,7 +141,8 @@ function entitlement(order: MemberApi.OrderView) {
     <small class="order-zone">时间均为北京时间 · 共 {{ total }} 笔订单</small>
     <Pagination :total="total" v-model:page="pageNo" v-model:limit="pageSize" @pagination="load" />
   </div>
-  <el-dialog :model-value="!!detail" width="min(740px, 94vw)" :title="'订单详情 #' + detail?.id"
+  <el-dialog
+:model-value="!!detail" width="min(740px, 94vw)" :title="'订单详情 #' + detail?.id"
     append-to-body destroy-on-close @update:model-value="detail = undefined">
     <el-descriptions v-if="detail" :column="1" border label-width="140" class="order-facts">
       <el-descriptions-item label="订单号">{{ detail.orderNo }} · 会员 {{ detail.memberId }}</el-descriptions-item>

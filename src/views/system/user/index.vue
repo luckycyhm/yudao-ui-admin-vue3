@@ -127,6 +127,7 @@
             :show-overflow-tooltip="true"
           />
           <el-table-column label="手机号码" align="center" prop="mobile" width="120" />
+          <!-- @vue-generic {UserApi.UserVO} -->
           <el-table-column label="状态" key="status">
             <template #default="scope">
               <el-switch
@@ -145,6 +146,7 @@
             :formatter="dateFormatter"
             width="180"
           />
+          <!-- @vue-generic {UserApi.UserVO} -->
           <el-table-column label="操作" align="center" width="160">
             <template #default="scope">
               <div class="flex items-center justify-center">

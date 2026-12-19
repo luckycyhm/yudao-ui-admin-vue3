@@ -53,6 +53,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {FmsAccountSetVO} -->
       <el-table-column label="操作" align="center" fixed="right" width="200">
         <template #default="scope">
           <el-button

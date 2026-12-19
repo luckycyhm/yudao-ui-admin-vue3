@@ -149,6 +149,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {ManagerRtcCallApi.ImManagerRtcCallVO} -->
       <el-table-column label="操作" align="center" width="100" fixed="right">
         <template #default="{ row }">
           <el-button

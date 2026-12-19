@@ -119,6 +119,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {ManagerPrivateMessageApi.ImManagerPrivateMessageVO} -->
       <el-table-column label="操作" align="center" width="100" fixed="right">
         <template #default="{ row }">
           <el-button

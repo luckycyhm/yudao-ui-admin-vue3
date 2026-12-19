@@ -109,6 +109,7 @@
         min-width="100px"
         prop="frozenPrice"
       />
+      <!-- @vue-generic {BrokerageUserApi.BrokerageUserVO} -->
       <el-table-column align="center" label="推广资格" min-width="80px" prop="brokerageEnabled">
         <template #default="scope">
           <el-switch
@@ -136,6 +137,7 @@
         prop="bindUserTime"
         width="180px"
       />
+      <!-- @vue-generic {BrokerageUserApi.BrokerageUserVO} -->
       <el-table-column align="center" fixed="right" label="操作" width="150px">
         <template #default="scope">
           <el-dropdown

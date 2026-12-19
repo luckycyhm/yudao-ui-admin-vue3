@@ -75,6 +75,7 @@
         width="140"
         :show-overflow-tooltip="true"
       />
+      <!-- @vue-generic {AttendanceStatisticsApi.HrmAttendanceMonthDailyOverviewVO} -->
       <el-table-column
         v-for="day in dayColumns"
         :key="day.date"

@@ -37,6 +37,7 @@
       </el-form>
       <el-table v-loading="loading" :data="list" show-overflow-tooltip>
         <!-- 1. 多选模式（不能使用type="selection"，Element会忽略Header插槽） -->
+        <!-- @vue-generic {PointActivityVO} -->
         <el-table-column v-if="multiple" width="55">
           <template #header>
             <el-checkbox
@@ -53,6 +54,7 @@
           </template>
         </el-table-column>
         <!-- 2. 单选模式 -->
+        <!-- @vue-generic {PointActivityVO} -->
         <el-table-column v-else label="#" width="55">
           <template #default="{ row }">
             <el-radio

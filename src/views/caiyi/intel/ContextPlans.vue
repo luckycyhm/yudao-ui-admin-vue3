@@ -579,6 +579,7 @@ onMounted(load)
         </template>
       </el-table-column>
 
+      <!-- @vue-generic {IntelApi.ContextPlan} -->
       <el-table-column label="窗口状态与安排" min-width="190">
         <template #default="{ row }">
           <div class="status-line">
@@ -613,6 +614,7 @@ onMounted(load)
         </template>
       </el-table-column>
 
+      <!-- @vue-generic {IntelApi.ContextPlan} -->
       <el-table-column label="操作" min-width="255">
         <template #default="{ row }">
           <div class="row-actions">
@@ -696,6 +698,7 @@ onMounted(load)
         class="mt-10px"
         empty-text="本计划尚无执行记录"
       >
+        <!-- @vue-generic {IntelApi.ContextPlanRun} -->
         <el-table-column type="expand">
           <template #default="{ row }">
             <div class="run-expand-panel">
@@ -710,6 +713,7 @@ onMounted(load)
                       <strong>{{ source.title || sourceLabel(source.endpoint) }}</strong>
                     </template>
                   </el-table-column>
+                  <!-- @vue-generic {IntelApi.ContextPlanSource} -->
                   <el-table-column label="取得结果" min-width="270">
                     <template #default="{ row: source }">
                       <el-tag size="small" :type="source.ok ? 'success' : 'warning'">
@@ -726,6 +730,7 @@ onMounted(load)
                       </div>
                     </template>
                   </el-table-column>
+                  <!-- @vue-generic {IntelApi.ContextPlanSource} -->
                   <el-table-column label="固定原文" width="120">
                     <template #default="{ row: source }">
                       <el-button
@@ -830,40 +835,64 @@ onMounted(load)
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
 .plans-workspace {
   font-variant-numeric: tabular-nums;
 }
+
 .plans-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  margin-bottom: 12px;
 }
+
 .plans-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
 .plans-title {
+  display: flex;
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
+
+.plans-title::before {
+  display: inline-block;
+  width: 3px;
+  height: 15px;
+  background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
+  flex-shrink: 0;
+}
+
 .plans-title:focus {
+  border-radius: 4px;
   outline: 2px solid var(--el-color-primary);
   outline-offset: 3px;
-  border-radius: 3px;
 }
+
 .plans-toolbar {
   display: flex;
+  padding: 8px 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .plans-filter-form {
   display: flex;
   flex-wrap: wrap;
@@ -873,243 +902,295 @@ onMounted(load)
 
 /* Plan Editor Card */
 .plan-editor-card {
-  padding: 14px 16px;
-  margin-bottom: 14px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
+
 .plan-editor-head {
   display: flex;
+  margin-bottom: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin-bottom: 12px;
 }
+
 .plan-editor-title {
   display: flex;
+  font-size: 14px;
+  color: var(--caiyi-ink);
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
-  color: var(--el-text-color-primary);
 }
+
 .plan-editor-meta {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
+
 .plan-editor-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+
 .plan-form-grid {
   display: grid;
   grid-template-columns: auto minmax(180px, 1fr) minmax(200px, 1.3fr) auto;
   gap: 10px 14px;
   align-items: end;
 }
+
 .plan-timing-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px 14px;
 }
+
 .source-label-row {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  width: 100%;
 }
+
 .source-count-meta {
   font-size: 12px;
   font-weight: 400;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
+
 .source-checkbox-grid {
   display: grid;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 4px 12px;
-  width: 100%;
-  padding: 10px 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 5px;
 }
+
 .source-checkbox-grid :deep(.el-checkbox) {
-  margin-right: 0;
   height: auto;
   min-height: 28px;
+  margin-right: 0;
 }
+
 .plan-editor-footer {
   display: flex;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed var(--el-border-color);
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--el-border-color-light);
 }
+
 .plan-editor-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 /* Table & Expand Panels */
+.plans-workspace :deep(.el-table) {
+  overflow: hidden;
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plans-workspace :deep(.el-table th.el-table__cell) {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
+}
+
 .plan-name-line {
   font-weight: 500;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
+
 .cell-sub,
 .expand-meta {
-  overflow-wrap: anywhere;
-  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.5;
+  color: var(--caiyi-ink-muted);
+  overflow-wrap: anywhere;
 }
+
 .status-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
+
 .sale-block-box {
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-7);
+  padding: 6px 10px;
   font-size: 12px;
   line-height: 1.45;
+  color: var(--caiyi-amber);
+  background: var(--caiyi-amber-soft);
+  border: 1px solid var(--el-color-warning-light-7);
+  border-radius: 8px;
 }
+
 .row-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
 }
+
 .plan-expand-panel,
 .run-expand-panel {
   display: flex;
+  padding: 14px 16px;
+  background: var(--caiyi-surface-muted);
+  border-top: 1px solid var(--el-border-color-lighter);
   flex-direction: column;
   gap: 10px;
-  padding: 12px 16px;
-  background: var(--el-fill-color-lighter);
-  border-top: 1px solid var(--el-border-color-lighter);
 }
+
 .run-sub-card {
-  padding: 10px 12px;
+  padding: 12px 14px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
 }
+
 .expand-head {
   display: flex;
+  margin-bottom: 8px;
+  font-size: 13px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  margin-bottom: 8px;
-  font-size: 13px;
 }
+
 .guide {
-  overflow-wrap: anywhere;
-  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.5;
+  color: var(--caiyi-ink-muted);
+  overflow-wrap: anywhere;
 }
+
 .plans-pagination {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 
 /* Runs & Original Dialogs */
 .runs-context-bar {
   display: flex;
+  padding: 10px 14px;
+  font-size: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 8px 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  font-size: 12px;
 }
+
 .runs-context-meta {
   display: flex;
+  color: var(--caiyi-ink-secondary);
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  color: var(--el-text-color-regular);
 }
+
 .runs-context-meta code {
   padding: 1px 6px;
+  color: var(--caiyi-ink);
   background: var(--el-bg-color);
-  border-radius: 3px;
-  color: var(--el-text-color-primary);
-}
-.run-fold {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
-  background: var(--el-bg-color);
-  overflow: hidden;
 }
+
+.run-fold {
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+}
+
 .run-fold-summary {
-  padding: 8px 12px;
-  cursor: pointer;
-  user-select: none;
+  padding: 10px 14px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  cursor: pointer;
+  user-select: none;
 }
+
 .run-fold-summary:focus-visible {
   outline: 2px solid var(--el-color-primary);
   outline-offset: -2px;
 }
+
 .original {
-  margin: 0;
-  padding: 10px 12px;
-  border-top: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   max-height: 55vh;
+  padding: 12px 14px;
+  margin: 0;
   overflow: auto;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--caiyi-surface-muted);
+  border-top: 1px solid var(--el-border-color-lighter);
+  overflow-wrap: anywhere;
 }
+
 .original-modal {
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 5px;
   max-height: 68vh;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
+
 .mt-2px {
   margin-top: 2px;
 }
+
 .mt-4px {
   margin-top: 4px;
 }
+
 .mt-10px {
   margin-top: 10px;
 }
+
 .mb-12px {
   margin-bottom: 12px;
 }
 
-@media (max-width: 960px) {
+@media (width <= 960px) {
   .plan-form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 640px) {
+
+@media (width <= 640px) {
   .plan-form-grid,
   .plan-timing-grid {
     grid-template-columns: 1fr;
   }
+
   .plan-expand-panel,
   .run-expand-panel {
     padding-inline: 10px;

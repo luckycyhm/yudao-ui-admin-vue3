@@ -67,6 +67,7 @@
             ¥ {{ formatHrmMoney(scope.row.corporateProvidentFundAmount) }}
           </template>
         </el-table-column>
+        <!-- @vue-generic {InsuranceRecordApi.InsuranceRecordVO} -->
         <el-table-column label="合计" min-width="140" align="right">
           <template #default="scope">
             <b class="text-[var(--el-color-primary)]">
@@ -74,6 +75,7 @@
             </b>
           </template>
         </el-table-column>
+        <!-- @vue-generic {InsuranceRecordApi.InsuranceRecordVO} -->
         <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="scope">
             <el-button link type="primary" @click="openDetail(scope.row)">查看详情</el-button>

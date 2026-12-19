@@ -60,6 +60,7 @@
           align="center"
         />
         <!-- 单选：radio -->
+        <!-- @vue-generic {CalTeamVO} -->
         <el-table-column v-else width="50" align="center">
           <template #default="{ row }">
             <el-radio

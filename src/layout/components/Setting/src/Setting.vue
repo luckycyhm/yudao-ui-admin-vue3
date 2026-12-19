@@ -36,9 +36,9 @@ const headerTheme = ref(appStore.getTheme.topHeaderBgColor || '')
 
 const setHeaderTheme = (color: string) => {
   const isDarkColor = colorIsDark(color)
-  const textColor = isDarkColor ? '#fff' : 'inherit'
-  const textHoverColor = isDarkColor ? lighten(color!, 6) : '#f6f6f6'
-  const topToolBorderColor = isDarkColor ? color : '#eee'
+  const textColor = isDarkColor ? '#ffffff' : '#141923'
+  const textHoverColor = isDarkColor ? lighten(color!, 6) : '#f2f4f7'
+  const topToolBorderColor = isDarkColor ? color : '#e6e9ef'
   setCssVar('--top-header-bg-color', color)
   setCssVar('--top-header-text-color', textColor)
   setCssVar('--top-header-hover-color', textHoverColor)
@@ -61,7 +61,7 @@ const setMenuTheme = (color: string) => {
   const isDarkColor = colorIsDark(color)
   const theme: Recordable = {
     // 左侧菜单边框颜色
-    leftMenuBorderColor: isDarkColor ? 'inherit' : '#eee',
+    leftMenuBorderColor: isDarkColor ? 'inherit' : '#e6e9ef',
     // 左侧菜单背景颜色
     leftMenuBgColor: color,
     // 左侧菜单浅色背景颜色
@@ -69,19 +69,19 @@ const setMenuTheme = (color: string) => {
     // 左侧菜单选中背景颜色
     leftMenuBgActiveColor: isDarkColor
       ? 'var(--el-color-primary)'
-      : hexToRGB(unref(primaryColor) || '#409eff', 0.1),
+      : hexToRGB(unref(primaryColor) || '#c41e3a', 0.1),
     // 左侧菜单收起选中背景颜色
     leftMenuCollapseBgActiveColor: isDarkColor
       ? 'var(--el-color-primary)'
-      : hexToRGB(unref(primaryColor) || '#409eff', 0.1),
+      : hexToRGB(unref(primaryColor) || '#c41e3a', 0.1),
     // 左侧菜单字体颜色
-    leftMenuTextColor: isDarkColor ? '#bfcbd9' : '#333',
+    leftMenuTextColor: isDarkColor ? '#cbd5e1' : '#475263',
     // 左侧菜单选中字体颜色
-    leftMenuTextActiveColor: isDarkColor ? '#fff' : 'var(--el-color-primary)',
+    leftMenuTextActiveColor: isDarkColor ? '#ffffff' : 'var(--el-color-primary)',
     // logo字体颜色
-    logoTitleTextColor: isDarkColor ? '#fff' : 'inherit',
+    logoTitleTextColor: isDarkColor ? '#ffffff' : '#141923',
     // logo边框颜色
-    logoBorderColor: isDarkColor ? color : '#eee'
+    logoBorderColor: isDarkColor ? color : '#e6e9ef'
   }
   appStore.setTheme(theme)
   appStore.setCssVarTheme()
@@ -201,7 +201,7 @@ const clear = () => {
 </script>
 
 <template>
-  <ElDrawer v-model="drawerVisible" :z-index="4000" direction="rtl" size="350px">
+  <ElDrawer v-model="drawerVisible" :z-index="4000" direction="rtl" size="min(350px, 100vw)">
     <template #header>
       <span class="text-16px font-700">{{ t('setting.projectSetting') }}</span>
     </template>
@@ -220,14 +220,14 @@ const clear = () => {
       <ColorRadioPicker
         v-model="systemTheme"
         :schema="[
-          '#409eff',
-          '#009688',
-          '#536dfe',
-          '#ff5c93',
-          '#ee4f12',
-          '#0096c7',
-          '#9c27b0',
-          '#ff9800'
+          '#c41e3a',
+          '#0d7a5f',
+          '#1d4ed8',
+          '#b45309',
+          '#141923',
+          '#0f766e',
+          '#7c3aed',
+          '#e11d48'
         ]"
         @change="setSystemTheme"
       />
@@ -237,14 +237,14 @@ const clear = () => {
       <ColorRadioPicker
         v-model="headerTheme"
         :schema="[
-          '#fff',
-          '#151515',
-          '#5172dc',
-          '#e74c3c',
-          '#24292e',
-          '#394664',
-          '#009688',
-          '#383f45'
+          '#ffffff',
+          '#111827',
+          '#1b2436',
+          '#c41e3a',
+          '#0d7a5f',
+          '#1f2937',
+          '#273244',
+          '#f7f8fa'
         ]"
         @change="setHeaderTheme"
       />
@@ -255,14 +255,14 @@ const clear = () => {
         <ColorRadioPicker
           v-model="menuTheme"
           :schema="[
-            '#fff',
-            '#001529',
-            '#212121',
-            '#273352',
-            '#191b24',
-            '#383f45',
-            '#001628',
-            '#344058'
+            '#111827',
+            '#ffffff',
+            '#1b2436',
+            '#0f172a',
+            '#18181b',
+            '#1f2937',
+            '#14222e',
+            '#273244'
           ]"
           @change="setMenuTheme"
         />

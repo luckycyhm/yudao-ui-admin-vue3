@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import * as IntelApi from '@/api/caiyi/intel'
+import { useAppStore } from '@/store/modules/app'
 import { usePageResults } from '../usePageResults'
 import { beijingTime } from '../beijingTime'
 
+const appStore = useAppStore()
 const message = useMessage()
 const pageNo = shallowRef(1)
 const pageSize = shallowRef(20)
@@ -74,6 +76,12 @@ const { rows, total, loading, load, readError, previousResults } = usePageResult
 const search = () => {
   pageNo.value = 1
   return load()
+}
+const hasSearchFilter = computed(() => Boolean(filters.id.trim() || filters.fixtureId.trim()))
+const resetSearch = () => {
+  filters.id = ''
+  filters.fixtureId = ''
+  return search()
 }
 const closeReport = (done: () => void) => {
   if (!saving.value) done()
@@ -197,13 +205,33 @@ onMounted(load)
           <el-tag size="small" type="info">第 {{ row.version }} 版</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="124" fixed="right" align="center">
+      <!-- @vue-generic {IntelApi.ManagedReport} -->
+      <el-table-column
+        label="操作"
+        width="124"
+        :fixed="appStore.getMobile ? false : 'right'"
+        align="center"
+      >
         <template #default="{ row }">
           <el-button type="primary" link :disabled="!row.version" @click="open(row)">
             原文与更正
           </el-button>
         </template>
       </el-table-column>
+      <template #empty>
+        <div class="table-empty">
+          <span>{{
+            loading
+              ? '正在读取报告…'
+              : hasSearchFilter
+                ? '没有符合当前筛选条件的报告'
+                : '暂无报告记录'
+          }}</span>
+          <el-button v-if="hasSearchFilter && !loading" link type="primary" @click="resetSearch">
+            重置筛选
+          </el-button>
+        </div>
+      </template>
     </el-table>
 
     <div v-if="total" class="pager-row">
@@ -353,20 +381,20 @@ onMounted(load)
 
 <style scoped>
 .report-mgmt {
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .filter-bar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .filter-bar :deep(.el-form-item) {
@@ -375,8 +403,8 @@ onMounted(load)
 }
 
 .filter-bar :deep(.el-form-item__label) {
-  color: var(--el-text-color-regular);
   font-weight: 500;
+  color: var(--caiyi-ink-secondary);
 }
 
 .filter-input {
@@ -384,60 +412,62 @@ onMounted(load)
 }
 
 .report-mgmt :deep(.el-table) {
-  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .report-mgmt :deep(.el-table th.el-table__cell) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
 
 .pager-row {
   display: flex;
-  justify-content: flex-end;
   margin-top: 12px;
+  justify-content: flex-end;
 }
 
 .dialog-body {
+  color: var(--caiyi-ink-secondary);
   font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-regular);
 }
 
 .version-bar {
   display: flex;
+  padding: 12px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
 }
 
 .version-meta {
   display: flex;
+  font-size: 13px;
+  color: var(--caiyi-ink);
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
-  color: var(--el-text-color-primary);
 }
 
 .version-meta code {
-  padding: 1px 5px;
-  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 12px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  font-size: 12px;
+  border-radius: 6px;
 }
 
 .sub-meta {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .version-controls {
@@ -458,61 +488,61 @@ onMounted(load)
 .loading-status {
   margin: 10px 0 0;
   font-size: 13px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .report-body {
-  overflow-wrap: anywhere;
   margin-top: 12px;
+  overflow-wrap: anywhere;
 }
 
 .question-callout {
-  padding: 10px 12px;
+  padding: 11px 14px;
   margin-bottom: 10px;
-  border-radius: 6px;
-  background: var(--el-color-primary-light-9);
-  border: 1px solid var(--el-color-primary-light-7);
   font-size: 13px;
   line-height: 1.55;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  background: var(--caiyi-accent-soft);
+  border: 1px solid var(--caiyi-accent-border);
+  border-radius: 10px;
 }
 
 .summary-card {
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  padding: 12px 14px;
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .summary-label {
+  margin-bottom: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--el-text-color-secondary);
-  margin-bottom: 4px;
+  color: var(--caiyi-ink-muted);
 }
 
 .summary-text {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
 }
 
 .claims-panel {
+  padding: 10px 14px;
   margin: 10px 0 12px;
-  padding: 8px 12px;
-  border-radius: 8px;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .claim {
   display: flex;
   height: auto;
-  margin: 0;
   padding: 8px 6px;
-  align-items: flex-start;
+  margin: 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
+  align-items: flex-start;
 }
 
 .claim:last-child {
@@ -520,32 +550,32 @@ onMounted(load)
 }
 
 .claim :deep(.el-checkbox__label) {
-  white-space: normal;
   line-height: 1.55;
+  white-space: normal;
 }
 
 .claim-tag {
   display: inline-block;
+  padding: 0 7px;
   margin-right: 6px;
-  padding: 0 6px;
-  border-radius: 3px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-secondary);
   font-size: 11.5px;
   font-weight: 500;
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-section);
+  border-radius: 6px;
 }
 
 .claim-text {
-  color: var(--el-text-color-primary);
   font-size: 13px;
+  color: var(--caiyi-ink);
 }
 
 .correction-form {
+  padding: 14px 16px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
 }
 
 .correction-form :deep(.el-form-item:last-of-type) {
@@ -554,75 +584,75 @@ onMounted(load)
 
 .section-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  align-items: center;
+  gap: 8px;
 }
 
 .section-heading::before {
-  content: '';
   display: inline-block;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
   background: var(--el-color-primary);
+  border-radius: 999px;
+  content: '';
   flex-shrink: 0;
 }
 
 .correction-card {
-  padding: 12px 14px;
+  padding: 12px 16px;
   margin-bottom: 10px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  background: var(--caiyi-surface-muted);
   border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
 }
 
 .correction-card-head {
   display: flex;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--caiyi-ink);
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--el-text-color-primary);
 }
 
 .correction-claims {
+  padding: 8px 12px;
   margin-top: 8px;
-  padding: 6px 10px;
-  border-radius: 4px;
   background: var(--el-bg-color);
-  border-left: 3px solid var(--el-border-color);
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 6px;
 }
 
 .orig-claim {
   margin: 2px 0;
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .correction-explanation {
   margin: 8px 0 6px;
-  white-space: pre-wrap;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink);
+  white-space: pre-wrap;
 }
 
 .correction-citations {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .empty-note {
   margin: 4px 0 0;
   font-size: 12.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--caiyi-ink-muted);
 }
 
 .mono {
@@ -631,9 +661,9 @@ onMounted(load)
 }
 
 .form-error {
-  color: var(--el-color-danger);
-  font-size: 12.5px;
   margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--caiyi-accent);
 }
 
 .mt-10px {
@@ -652,25 +682,25 @@ onMounted(load)
   margin-bottom: 12px;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .filter-bar {
+    padding: 10px 12px;
     flex-direction: column;
     align-items: stretch;
-    padding: 10px 12px;
     gap: 8px;
   }
 
   .filter-bar :deep(.el-form-item) {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
-    width: 100%;
   }
 
   .filter-bar :deep(.el-form-item__label) {
-    justify-content: flex-start;
     padding-bottom: 4px;
     line-height: 1.4;
+    justify-content: flex-start;
   }
 
   .filter-input,

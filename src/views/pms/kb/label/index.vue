@@ -60,6 +60,7 @@
           :data="documentList"
           :show-overflow-tooltip="true"
         >
+          <!-- @vue-generic {KnowledgeDocumentApi.PmsKnowledgeDocumentVO} -->
           <el-table-column label="文档标题" min-width="240">
             <template #default="scope">
               <el-link type="primary" @click="openDocumentDetail(scope.row)">

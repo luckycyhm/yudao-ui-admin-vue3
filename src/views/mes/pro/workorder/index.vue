@@ -154,6 +154,7 @@
         :formatter="dateFormatter"
         width="180"
       />
+      <!-- @vue-generic {ProWorkOrderVO} -->
       <el-table-column label="操作" align="center" width="200" fixed="right">
         <template #default="scope">
           <!-- 草稿状态：编辑、确认、删除 -->

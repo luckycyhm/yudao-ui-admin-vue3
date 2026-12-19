@@ -99,6 +99,7 @@
         width="180"
         :formatter="dateFormatter"
       />
+      <!-- @vue-generic {ManagerFacePackApi.ImManagerFacePackVO} -->
       <el-table-column label="操作" align="center" width="220" fixed="right">
         <template #default="scope">
           <el-button

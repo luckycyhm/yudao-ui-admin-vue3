@@ -88,6 +88,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <!-- @vue-generic {AnnouncementApi.OaAnnouncementVO} -->
       <el-table-column label="公告标题" prop="title" min-width="220" show-overflow-tooltip>
         <template #default="scope">
           <el-button
@@ -137,11 +138,12 @@
         </template>
       </el-table-column>
       <el-table-column label="发布时间" prop="createTime" width="180" :formatter="dateFormatter" />
+      <!-- @vue-generic {AnnouncementApi.OaAnnouncementVO} -->
       <el-table-column label="操作" align="center" width="140" fixed="right">
         <template #default="scope">
           <el-button v-if="scope.row.forwarded" type="info" link disabled>已转发</el-button>
           <el-button
-            v-else
+            v-else-if="scope.row.id != null"
             type="primary"
             link
             :loading="forwardingIds.includes(scope.row.id)"
@@ -150,7 +152,7 @@
             转发
           </el-button>
           <el-button
-            v-if="scope.row.readStatus"
+            v-if="scope.row.id != null && scope.row.readStatus"
             type="danger"
             link
             @click="handleDelete(scope.row.id)"

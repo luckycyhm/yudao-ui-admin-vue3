@@ -58,6 +58,7 @@
             {{ getDataTypeOptionsLabel(row.property?.dataType) ?? '-' }}
           </template>
         </el-table-column>
+        <!-- @vue-generic {ThingModelData} -->
         <el-table-column align="left" label="数据定义" prop="identifier">
           <template #default="{ row }">
             <DataDefinition :data="row" />

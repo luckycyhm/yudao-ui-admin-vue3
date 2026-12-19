@@ -113,6 +113,7 @@
           </el-breadcrumb-item>
         </el-breadcrumb>
         <el-table v-loading="loading" :data="list" row-key="id">
+          <!-- @vue-generic {NodeApi.OaFileNodeVO} -->
           <el-table-column label="名称" min-width="240" show-overflow-tooltip>
             <template #default="{ row }">
               <div class="flex items-center gap-8px">
@@ -144,6 +145,7 @@
             :formatter="dateFormatter"
             width="180"
           />
+          <!-- @vue-generic {NodeApi.OaFileNodeVO} -->
           <el-table-column label="操作" align="center" width="180" fixed="right">
             <template #default="{ row }">
               <div class="flex items-center justify-center gap-12px [&_.el-button]:!ml-0">
@@ -169,7 +171,7 @@
                   <el-button
                     v-if="
                       row.type === OA_FILE_NODE_TYPE.FILE &&
-                      row.level >= OA_FILE_PERMISSION_LEVEL.DOWNLOAD
+                      (row.level ?? 0) >= OA_FILE_PERMISSION_LEVEL.DOWNLOAD
                     "
                     link
                     type="primary"
@@ -179,7 +181,9 @@
                   </el-button>
                   <el-button
                     v-if="
-                      row.level >= OA_FILE_PERMISSION_LEVEL.MANAGE && checkPermi(['oa:file:share'])
+                      row.id != null &&
+                      (row.level ?? 0) >= OA_FILE_PERMISSION_LEVEL.MANAGE &&
+                      checkPermi(['oa:file:share'])
                     "
                     link
                     type="primary"
@@ -200,7 +204,7 @@
                         </el-dropdown-item>
                         <el-dropdown-item
                           v-if="
-                            row.level >= OA_FILE_PERMISSION_LEVEL.EDIT &&
+                            (row.level ?? 0) >= OA_FILE_PERMISSION_LEVEL.EDIT &&
                             checkPermi(['oa:file:update'])
                           "
                           command="rename"
@@ -209,7 +213,7 @@
                         </el-dropdown-item>
                         <el-dropdown-item
                           v-if="
-                            row.level >= OA_FILE_PERMISSION_LEVEL.DOWNLOAD &&
+                            (row.level ?? 0) >= OA_FILE_PERMISSION_LEVEL.DOWNLOAD &&
                             checkPermi(['oa:file:create'])
                           "
                           command="copy"

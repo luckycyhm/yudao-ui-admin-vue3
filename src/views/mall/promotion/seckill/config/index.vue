@@ -68,6 +68,7 @@
           />
         </template>
       </el-table-column>
+      <!-- @vue-generic {SeckillConfigVO} -->
       <el-table-column label="活动状态" align="center" prop="status">
         <template #default="scope">
           <el-switch

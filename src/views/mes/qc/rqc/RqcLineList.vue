@@ -18,6 +18,7 @@
       <el-table-column label="致命缺陷数" align="center" prop="criticalQuantity" width="100" />
       <el-table-column label="严重缺陷数" align="center" prop="majorQuantity" width="100" />
       <el-table-column label="轻微缺陷数" align="center" prop="minorQuantity" width="100" />
+      <!-- @vue-generic {QcRqcLineVO} -->
       <el-table-column label="操作" align="center" width="100" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="openDefectDialog(scope.row)"> 缺陷列表 </el-button>

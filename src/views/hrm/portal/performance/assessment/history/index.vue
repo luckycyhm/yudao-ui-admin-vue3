@@ -58,6 +58,7 @@
         <el-table-column label="归档时间" width="180">
           <template #default="scope">{{ formatHrmDateTime(scope.row.archiveTime) }}</template>
         </el-table-column>
+        <!-- @vue-generic {PerformanceAssessmentApi.PortalPerformanceAssessmentSummaryVO} -->
         <el-table-column label="操作" fixed="right" width="90" align="center">
           <template #default="scope">
             <el-button link type="primary" @click="openDetail(scope.row)">查看</el-button>

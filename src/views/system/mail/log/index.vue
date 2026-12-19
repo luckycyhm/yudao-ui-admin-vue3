@@ -155,6 +155,7 @@
         </template>
       </el-table-column>
       <el-table-column label="模板编号" align="center" prop="templateId" />
+      <!-- @vue-generic {MailLogApi.MailLogVO} -->
       <el-table-column label="操作" align="center" fixed="right" class-name="fixed-width">
         <template #default="scope">
           <el-button

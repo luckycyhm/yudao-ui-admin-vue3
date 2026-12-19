@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ElMessageBox } from 'element-plus'
 import * as OpsApi from '@/api/caiyi/ops'
+import { useAppStore } from '@/store/modules/app'
 import { checkPermi } from '@/utils/permission'
 import { beijingTime } from '../beijingTime'
 import { usePageResults } from '../usePageResults'
@@ -9,6 +10,7 @@ import ChannelConversion from './ChannelConversion.vue'
 import OpsClientPreview from './OpsClientPreview.vue'
 
 defineOptions({ name: 'CaiyiOps' })
+const appStore = useAppStore()
 
 const TYPE_OPTIONS = [
   { label: '公告', value: 'ANNOUNCEMENT' },
@@ -46,6 +48,12 @@ const { rows: list, total, loading, load: getList, readError, previousResults } 
 const handleQuery = () => {
   queryParams.pageNo = 1
   getList()
+}
+const hasQueryFilter = computed(() => Boolean(queryParams.type || queryParams.status))
+const resetQuery = () => {
+  queryParams.type = ''
+  queryParams.status = ''
+  handleQuery()
 }
 
 const formVisible = ref(false)
@@ -381,7 +389,7 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" native-type="submit" @click="handleQuery">
+          <el-button type="primary" native-type="submit">
             <Icon icon="ep:search" class="mr-5px" />搜索
           </el-button>
         </el-form-item>
@@ -443,7 +451,13 @@ onMounted(() => {
       <el-table-column label="发布时间（北京时间）" min-width="192">
         <template #default="{ row }">{{ beijingTime(row.publishedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="196" fixed="right" class-name="content-actions">
+      <!-- @vue-generic {OpsApi.OpsVO} -->
+      <el-table-column
+        label="操作"
+        width="196"
+        :fixed="appStore.getMobile ? false : 'right'"
+        class-name="content-actions"
+      >
         <template #default="{ row }">
           <el-button link type="primary" @click="openPreview(row)">预览</el-button>
           <el-button
@@ -480,8 +494,23 @@ onMounted(() => {
           </el-dropdown>
         </template>
       </el-table-column>
+      <template #empty>
+        <div class="table-empty">
+          <span>{{
+            loading
+              ? '正在读取运营配置…'
+              : hasQueryFilter
+                ? '没有符合当前筛选条件的运营配置'
+                : '暂无运营配置记录'
+          }}</span>
+          <el-button v-if="hasQueryFilter && !loading" link type="primary" @click="resetQuery">
+            重置筛选
+          </el-button>
+        </div>
+      </template>
     </el-table>
-    <Pagination v-if="total"
+    <Pagination
+v-if="total"
       :total="total"
       v-model:page="queryParams.pageNo"
       v-model:limit="queryParams.pageSize"
@@ -732,200 +761,253 @@ onMounted(() => {
 .caiyi-ops-page {
   font-variant-numeric: tabular-nums;
 }
+
 .page-header {
   display: flex;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 12px;
 }
+
 .page-title-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
 }
+
 .page-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
 }
+
 .filter-toolbar {
   display: flex;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
 }
+
 .query-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
 .query-form :deep(.el-form-item) {
   margin-right: 0;
   margin-bottom: 0;
 }
+
 .version-cell,
 .time-cell {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   font-size: 12px;
   line-height: 1.45;
+  flex-direction: column;
+  gap: 2px;
 }
+
 .version-sub {
   color: var(--el-text-color-secondary);
 }
+
 :deep(td.content-actions .cell) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
 }
-:deep(td.content-actions .el-button + .el-button) { margin-left: 0; }
+
+:deep(td.content-actions .el-button + .el-button) {
+  margin-left: 0;
+}
+
 .content-form :deep(.el-date-editor),
-.content-form :deep(.el-input-number) { max-width: 100%; }
+.content-form :deep(.el-input-number) {
+  max-width: 100%;
+}
+
 .time-input-row {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  width: 100%;
 }
+
 .time-zone-tag {
   padding: 2px 8px;
-  border-radius: 4px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
+  font-weight: 500;
+  color: var(--caiyi-ink-secondary);
   white-space: nowrap;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
 }
-@media (max-width: 520px) {
-  .content-form :deep(.el-form-item) { display: block; }
-  .content-form :deep(.el-form-item__label) { justify-content: flex-start; }
+
+@media (width <= 520px) {
+  .content-form :deep(.el-form-item) {
+    display: block;
+  }
+
+  .content-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+  }
 }
+
 .ops-dialog-stack {
   display: flex;
   flex-direction: column;
   gap: 12px;
   font-variant-numeric: tabular-nums;
 }
+
 .ops-meta-strip {
   display: flex;
+  padding: 10px 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  font-size: 13px;
-  color: var(--el-text-color-primary);
 }
+
 .ops-meta-chip {
   font-size: 12px;
   color: var(--el-text-color-regular);
 }
+
 .ops-callout {
+  padding: 10px 14px;
   margin: 0 0 12px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  background: var(--el-color-warning-light-9);
-  border: 1px solid var(--el-color-warning-light-7);
-  color: var(--el-text-color-regular);
   font-size: 12px;
   line-height: 1.55;
+  color: var(--caiyi-amber);
+  background: var(--caiyi-amber-soft);
+  border: 1px solid var(--el-color-warning-light-7);
+  border-radius: 10px;
 }
+
 .ops-dialog-stack .ops-callout,
 .ops-history .ops-callout {
   margin-bottom: 0;
 }
+
 .ops-note {
   margin: 0;
   font-size: 12px;
   line-height: 1.55;
   color: var(--el-text-color-secondary);
 }
+
 .reason-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+
 .reason-label {
   font-size: 13px;
   font-weight: 500;
   color: var(--el-text-color-primary);
 }
-.diff-scroll { max-width: 100%; overflow-x: auto; }
+
+.diff-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
 .diff-scroll:focus-visible {
   outline: 2px solid var(--el-color-primary);
   outline-offset: 2px;
-  border-radius: 4px;
 }
-.diff-scroll .ops-diff { min-width: 460px; }
+
+.diff-scroll .ops-diff {
+  min-width: 460px;
+}
+
 .ops-history {
   display: flex;
+  min-height: 110px;
   flex-direction: column;
   gap: 12px;
-  min-height: 110px;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+
 .ops-diff {
   width: 100%;
   margin: 4px 0;
-  table-layout: fixed;
-  border-collapse: collapse;
   font-size: 13px;
+  border-collapse: collapse;
+  table-layout: fixed;
 }
+
 .ops-diff caption {
   margin-bottom: 8px;
-  text-align: left;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  text-align: left;
 }
+
 .ops-diff th,
 .ops-diff td {
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color-light);
+  padding: 9px 12px;
   text-align: left;
-  vertical-align: top;
   white-space: pre-wrap;
+  vertical-align: top;
+  border: 1px solid var(--el-border-color);
 }
+
 .ops-diff th {
-  background: var(--el-fill-color-lighter);
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: var(--caiyi-ink-secondary);
+  background: var(--caiyi-surface-muted);
 }
-.ops-diff th:first-child { width: 88px; }
+
+.ops-diff th:first-child {
+  width: 88px;
+}
+
 .restore-form :deep(.el-form-item) {
   margin-bottom: 0;
 }
+
 .history-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
+
 .history-item {
   display: flex;
+  padding: 14px 16px;
+  background: var(--caiyi-surface-muted);
+  border: 1px solid var(--el-border-color);
+  border-radius: 12px;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+  gap: 8px;
 }
+
 .history-item-head {
   display: flex;
   flex-wrap: wrap;
@@ -933,36 +1015,43 @@ onMounted(() => {
   justify-content: space-between;
   gap: 6px 12px;
 }
+
 .history-item-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
 .history-time {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
 .history-title {
   font-size: 14px;
+  font-weight: 600;
   color: var(--el-text-color-primary);
 }
+
 .history-body {
   margin: 0;
-  white-space: pre-wrap;
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--el-text-color-regular);
+  white-space: pre-wrap;
 }
+
 .history-reason {
+  padding: 8px 12px;
   margin: 0;
-  padding: 6px 10px;
-  border-radius: 4px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-extra-light);
   font-size: 12px;
   color: var(--el-text-color-regular);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
 }
+
 .history-operator {
   font-size: 12px;
   color: var(--el-text-color-secondary);

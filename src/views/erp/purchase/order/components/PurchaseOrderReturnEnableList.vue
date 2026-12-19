@@ -61,6 +61,7 @@
 
     <ContentWrap>
       <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true">
+        <!-- @vue-generic {PurchaseOrderVO} -->
         <el-table-column align="center" width="65">
           <template #default="scope">
             <el-radio
