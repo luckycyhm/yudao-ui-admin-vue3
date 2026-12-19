@@ -26,50 +26,40 @@ const whiteList = [
 ]
 
 // 路由加载前
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to, from) => {
   start()
   loadStart()
-  if (getAccessToken()) {
-    if (to.path === '/login') {
-      next({ path: '/' })
-    } else {
-      const dictStore = useDictStoreWithOut()
-      const userStore = useUserStoreWithOut()
-      const permissionStore = usePermissionStoreWithOut()
-      // 异步加载字典
-      // 另外，间接 issue：https://gitee.com/yudaocode/yudao-ui-admin-vue3/issues/ID9FLI
-      if (!dictStore.getIsSetDict) {
-        dictStore.setDictMap().then()
-      }
-      if (!userStore.getIsSetUser) {
-        isRelogin.show = true
-        await userStore.setUserInfoAction()
-        isRelogin.show = false
-        // 后端过滤菜单
-        await permissionStore.generateRoutes()
-        permissionStore.getAddRouters.forEach((route) => {
-          router.addRoute(route as unknown as RouteRecordRaw) // 动态添加可访问路由表
-        })
-        const redirectPath = from.query.redirect
-        // 修复跳转时不带参数的问题
-        const redirect = typeof redirectPath === 'string' ? redirectPath : to.fullPath
-        const redirectLocation = parseRouteLocation(redirect)
-        const nextData =
-          to.fullPath === redirect
-            ? { ...to, replace: true }
-            : { ...redirectLocation, replace: true }
-        next(nextData)
-      } else {
-        next()
-      }
-    }
-  } else {
-    if (whiteList.some((path) => to.path === path || to.path.startsWith(`${path}/`))) {
-      next()
-    } else {
-      next(`/login?redirect=${encodeURIComponent(to.fullPath)}`) // 否则全部重定向到登录页
-    }
+  if (!getAccessToken()) {
+    if (whiteList.some((path) => to.path === path || to.path.startsWith(`${path}/`))) return
+    return `/login?redirect=${encodeURIComponent(to.fullPath)}`
   }
+  if (to.path === '/login') return { path: '/' }
+
+  const dictStore = useDictStoreWithOut()
+  const userStore = useUserStoreWithOut()
+  if (!dictStore.getIsSetDict) {
+    dictStore.setDictMap().then()
+  }
+  if (userStore.getIsSetUser) return
+
+  isRelogin.show = true
+  try {
+    await userStore.setUserInfoAction()
+  } finally {
+    isRelogin.show = false
+  }
+
+  const permissionStore = usePermissionStoreWithOut()
+  await permissionStore.generateRoutes()
+  permissionStore.getAddRouters.forEach((route) => {
+    router.addRoute(route as unknown as RouteRecordRaw)
+  })
+
+  // 重新匹配动态路由，保留登录前访问的查询参数及锚点。
+  const redirect = typeof from.query.redirect === 'string' ? from.query.redirect : to.fullPath
+  return to.fullPath === redirect
+    ? { path: to.path, query: to.query, hash: to.hash, replace: true }
+    : { ...parseRouteLocation(redirect), replace: true }
 })
 
 router.afterEach((to) => {
